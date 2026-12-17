@@ -3,8 +3,6 @@
 import React from 'react';
 import {
   CheckCircle2,
-  Minus,
-  Plus,
   ShoppingBag,
   Trash2,
   X,
@@ -123,27 +121,15 @@ export default function ShoppingBagDrawer({
                       ₹{item.price * item.qty}
                     </span>
                     <div className="flex items-center gap-2">
-                      <div className="inline-flex items-center border border-[#dceae8] rounded-full">
-                        <button
-                          onClick={() => updateCartQty(item.id, -1)}
-                          className="p-1 text-slate-600 hover:text-[#2f7572]"
-                        >
-                          <Minus className="w-3.5 h-3.5" />
-                        </button>
-                        <span className="px-2 text-xs font-semibold">
-                          {item.qty}
-                        </span>
-                        <button
-                          onClick={() => updateCartQty(item.id, 1)}
-                          className="p-1 text-slate-600 hover:text-[#2f7572]"
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
+                      <span className="px-2.5 py-0.5 rounded-full border border-[#dceae8] bg-[#fafdfd] text-[11px] font-semibold text-[#2f7572]">
+                        Qty: 1
+                      </span>
                       <button
+                        type="button"
                         onClick={() => removeFromCart(item.id)}
-                        className="p-1 text-slate-400 hover:text-rose-500"
+                        className="p-1 text-slate-400 hover:text-rose-500 transition-colors cursor-pointer"
                         aria-label="Remove item"
+                        title="Remove from bag"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>

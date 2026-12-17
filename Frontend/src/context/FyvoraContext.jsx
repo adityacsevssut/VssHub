@@ -67,6 +67,7 @@ export function FyvoraProvider({ children }) {
 
   // Cart & Shopping Bag State
   const [cart, setCart] = useState([]);
+  const [cartHydrated, setCartHydrated] = useState(false);
   const [bagOpen, setBagOpen] = useState(false);
   const [promoInput, setPromoInput] = useState('');
   const [promoApplied, setPromoApplied] = useState(false);
@@ -154,8 +155,17 @@ export function FyvoraProvider({ children }) {
 
     const storedCart = loadJsonStorage('fyvora_cart', []);
     if (Array.isArray(storedCart)) {
-      setCart(storedCart);
+      const uniqueCart = [];
+      const seenIds = new Set();
+      storedCart.forEach((item) => {
+        if (item && item.id && !seenIds.has(item.id)) {
+          seenIds.add(item.id);
+          uniqueCart.push({ ...item, qty: 1 });
+        }
+      });
+      setCart(uniqueCart);
     }
+    setCartHydrated(true);
 
     const customFreelancers = loadJsonStorage('fyvora_custom_freelancers', []);
     if (Array.isArray(customFreelancers) && customFreelancers.length > 0) {
@@ -173,8 +183,9 @@ export function FyvoraProvider({ children }) {
     return () => clearTimeout(bootTimer);
   }, []);
 
-  // Persist non-empty cart locally; remove key when cart is empty
+  // Persist non-empty cart locally; remove key when cart is empty after hydration
   useEffect(() => {
+    if (!cartHydrated) return;
     if (cart.length === 0) {
       try {
         window.localStorage.removeItem('fyvora_cart');
@@ -184,7 +195,7 @@ export function FyvoraProvider({ children }) {
       return;
     }
     saveJsonStorage('fyvora_cart', cart);
-  }, [cart]);
+  }, [cart, cartHydrated]);
 
   // Sync account form defaults whenever currentUser loads/changes
   useEffect(() => {
@@ -437,12 +448,14 @@ export function FyvoraProvider({ children }) {
       return;
     }
 
+    if (cart.some((item) => item.id === product.id)) {
+      showToast(`"${product.title}" is already in your bag`);
+      return;
+    }
+
     setCart((prev) => {
-      const exists = prev.find((item) => item.id === product.id);
-      if (exists) {
-        return prev.map((item) =>
-          item.id === product.id ? { ...item, qty: item.qty + 1 } : item
-        );
+      if (prev.some((item) => item.id === product.id)) {
+        return prev;
       }
       return [...prev, { ...product, qty: 1 }];
     });
@@ -454,7 +467,9 @@ export function FyvoraProvider({ children }) {
     setCart((prev) =>
       prev
         .map((item) =>
-          item.id === id ? { ...item, qty: item.qty + delta } : item
+          item.id === id
+            ? { ...item, qty: Math.min(1, item.qty + delta) }
+            : item
         )
         .filter((item) => item.qty > 0)
     );
@@ -1220,9 +1235,11 @@ export function FyvoraProvider({ children }) {
           <Footer
             currentUser={currentUser}
             openCategoryPage={openCategoryPage}
+            openCustomTemplatePage={openCustomTemplatePage}
             openShopPage={openShopPage}
             goHome={goHome}
             openManageAccountPage={openManageAccountPage}
+            openFreelancersChatPage={openFreelancersChatPage}
             openLoginPage={openLoginPage}
             openAboutPage={openAboutPage}
           />

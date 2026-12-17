@@ -498,26 +498,28 @@ export default function ProductDetailsView({
 
             {/* Desktop Classic Oval Action Row */}
             <div className="hidden sm:flex flex-wrap items-center gap-3 pt-4 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={() => addToCart(selectedProduct)}
-                className="px-7 py-2.5 rounded-full bg-[#fbe3e8] hover:bg-[#f5d2db] border border-[#efc2ce] text-[#2f7572] text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors"
-              >
-                <ShoppingBag className="w-4 h-4" />
-                <span>
-                  {inBagItem
-                    ? `Added (${inBagItem.qty}) · Add More`
-                    : 'Add to Cart'}
-                </span>
-              </button>
-
-              {inBagItem && (
+              {inBagItem ? (
+                <>
+                  <span className="px-6 py-2.5 rounded-full bg-[#ebf6f5] border border-[#cde4e1] text-[#2f7572] text-sm font-semibold inline-flex items-center justify-center gap-2">
+                    <ShoppingBag className="w-4 h-4" />
+                    <span>Added to bag</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setBagOpen(true)}
+                    className="px-5 py-2.5 rounded-full border border-[#cde4e1] hover:border-[#2f7572] bg-white text-[#2f7572] text-sm font-semibold transition-colors cursor-pointer"
+                  >
+                    View Cart
+                  </button>
+                </>
+              ) : (
                 <button
                   type="button"
-                  onClick={() => setBagOpen(true)}
-                  className="px-5 py-2.5 rounded-full border border-[#cde4e1] hover:border-[#2f7572] bg-white text-[#2f7572] text-sm font-semibold transition-colors"
+                  onClick={() => addToCart(selectedProduct)}
+                  className="px-7 py-2.5 rounded-full bg-[#fbe3e8] hover:bg-[#f5d2db] border border-[#efc2ce] text-[#2f7572] text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
-                  View Cart
+                  <ShoppingBag className="w-4 h-4" />
+                  <span>Add to Cart</span>
                 </button>
               )}
 
@@ -631,24 +633,30 @@ export default function ProductDetailsView({
             </a>
           )}
 
-          {inBagItem && (
+          {inBagItem ? (
+            <>
+              <span className="flex-1 py-2.5 px-4 rounded-full bg-[#ebf6f5] border border-[#cde4e1] text-[#2f7572] text-xs font-semibold inline-flex items-center justify-center gap-1.5">
+                <ShoppingBag className="w-3.5 h-3.5" />
+                <span>Added to bag</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setBagOpen(true)}
+                className="py-2.5 px-4 rounded-full border border-[#cde4e1] bg-white text-[#2f7572] text-xs font-semibold transition-colors shrink-0 cursor-pointer"
+              >
+                View Cart
+              </button>
+            </>
+          ) : (
             <button
               type="button"
-              onClick={() => setBagOpen(true)}
-              className="py-2.5 px-3.5 rounded-full border border-[#cde4e1] bg-[#ebf6f5] text-[#2f7572] text-xs font-semibold transition-colors shrink-0"
+              onClick={() => addToCart(selectedProduct)}
+              className="flex-1 py-2.5 px-4 rounded-full bg-[#fbe3e8] hover:bg-[#f5d2db] border border-[#efc2ce] text-[#2f7572] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
             >
-              Cart ({inBagItem.qty})
+              <ShoppingBag className="w-3.5 h-3.5" />
+              <span>Add to Cart</span>
             </button>
           )}
-
-          <button
-            type="button"
-            onClick={() => addToCart(selectedProduct)}
-            className="flex-1 py-2.5 px-4 rounded-full bg-[#fbe3e8] hover:bg-[#f5d2db] border border-[#efc2ce] text-[#2f7572] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
-          >
-            <ShoppingBag className="w-3.5 h-3.5" />
-            <span>{inBagItem ? 'Add More' : 'Add to Cart'}</span>
-          </button>
         </div>
       </div>
     </main>

@@ -8,6 +8,7 @@ import { CATEGORIES } from '@/data/categories';
 
 export default function ShopCatalogView({
   products,
+  cart = [],
   displayedProducts,
   categoryCounts,
   shopSearch,
@@ -168,7 +169,9 @@ export default function ShopCatalogView({
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
-              {displayedProducts.map((item) => (
+              {displayedProducts.map((item) => {
+                const isInCart = cart.some((c) => c.id === item.id);
+                return (
                 <div
                   key={item.id}
                   className="group bg-white border border-[#e5eeee] rounded-xl overflow-hidden flex flex-col hover:border-[#5cbdb9] transition-colors"
@@ -213,16 +216,23 @@ export default function ShopCatalogView({
                           ₹{item.originalPrice}
                         </span>
                       </div>
-                      <button
-                        onClick={() => addToCart(item)}
-                        className="px-3.5 py-1.5 rounded-full bg-[#fbe3e8] hover:bg-[#f6d3db] text-[#2f7572] text-xs font-semibold transition-colors"
-                      >
-                        Add to Bag
-                      </button>
+                      {isInCart ? (
+                        <span className="px-3.5 py-1.5 rounded-full bg-[#ebf6f5] border border-[#cde4e1] text-[#2f7572] text-xs font-semibold">
+                          Added to bag
+                        </span>
+                      ) : (
+                        <button
+                          onClick={() => addToCart(item)}
+                          className="px-3.5 py-1.5 rounded-full bg-[#fbe3e8] hover:bg-[#f6d3db] text-[#2f7572] text-xs font-semibold transition-colors cursor-pointer"
+                        >
+                          Add to Bag
+                        </button>
+                      )}
                     </div>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>

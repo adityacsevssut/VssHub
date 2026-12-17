@@ -32,12 +32,12 @@ export default function Navbar({
   return (
     <>
       <header
-        className={`fixed top-0 left-0 right-0 z-40 transition-colors duration-200 ${
+        className={`fixed top-0 left-0 right-0 z-50 ${
           isTransparentNav
-            ? 'bg-transparent border-b border-transparent'
+            ? 'bg-transparent border-b border-transparent transition-colors duration-200'
             : mobileMenuOpen
               ? 'bg-white border-b border-[#e5eeee]'
-              : 'bg-white/95 backdrop-blur-md border-b border-[#e5eeee]'
+              : 'bg-white/95 backdrop-blur-md border-b border-[#e5eeee] transition-colors duration-200'
         }`}
       >
         <div className="relative max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between">
@@ -267,29 +267,41 @@ export default function Navbar({
             className="md:hidden fixed inset-0 top-16 sm:top-20 bg-slate-900/20 backdrop-blur-[1px] z-30"
             aria-hidden="true"
           />
-          <aside className="md:hidden fixed top-16 sm:top-20 left-0 bottom-0 w-72 max-w-[82vw] bg-white border-r border-[#e5eeee] px-4 py-5 flex flex-col justify-between overflow-y-auto shadow-[14px_0_36px_-18px_rgba(47,117,114,0.22)] z-40">
+          <aside className="md:hidden fixed top-16 sm:top-20 left-0 bottom-0 w-72 max-w-[82vw] bg-white border-r border-[#e5eeee] px-4 py-5 flex flex-col justify-between overflow-y-auto shadow-[8px_8px_24px_-16px_rgba(47,117,114,0.16)] z-40">
             <div className="space-y-1.5">
               <button
                 onClick={() => goHome()}
-                className="block w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-slate-800 hover:bg-[#ebf6f5] transition-colors"
+                className={`block w-full text-left px-3 py-2.5 rounded-lg text-sm transition-colors ${
+                  activePage === 'home'
+                    ? 'bg-[#ebf6f5] text-[#2f7572] font-semibold'
+                    : 'font-medium text-slate-700 hover:bg-[#ebf6f5] hover:text-[#2f7572]'
+                }`}
               >
                 Home
               </button>
               <button
                 onClick={() => goHome('services-section')}
-                className="block w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-slate-800 hover:bg-[#ebf6f5] transition-colors"
+                className={`block w-full text-left px-3 py-2.5 rounded-lg text-sm transition-colors ${
+                  activePage === 'shop'
+                    ? 'bg-[#ebf6f5] text-[#2f7572] font-semibold'
+                    : 'font-medium text-slate-700 hover:bg-[#ebf6f5] hover:text-[#2f7572]'
+                }`}
               >
                 Our Services
               </button>
               <button
                 onClick={() => goHome('freelancers-section')}
-                className="block w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-slate-800 hover:bg-[#ebf6f5] transition-colors"
+                className="block w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-[#ebf6f5] hover:text-[#2f7572] transition-colors"
               >
                 Know Our Freelancers
               </button>
               <button
                 onClick={() => openAboutPage()}
-                className="block w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-slate-800 hover:bg-[#ebf6f5] transition-colors"
+                className={`block w-full text-left px-3 py-2.5 rounded-lg text-sm transition-colors ${
+                  activePage === 'about'
+                    ? 'bg-[#ebf6f5] text-[#2f7572] font-semibold'
+                    : 'font-medium text-slate-700 hover:bg-[#ebf6f5] hover:text-[#2f7572]'
+                }`}
               >
                 About Fyvora
               </button>
@@ -300,7 +312,7 @@ export default function Navbar({
                     setMobileMenuOpen(false);
                     setBagOpen(true);
                   }}
-                  className="w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium text-slate-800 hover:bg-[#ebf6f5] transition-colors"
+                  className="w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-[#ebf6f5] hover:text-[#2f7572] transition-colors"
                 >
                   <span className="inline-flex items-center gap-2.5">
                     <ShoppingBag className="w-4 h-4 text-[#2f7572]" />

@@ -20,6 +20,7 @@ export default function StoreCategoryPage() {
 
   const {
     products,
+    cart,
     wishlistedProducts,
     goHome,
     openProductPage,
@@ -195,6 +196,7 @@ export default function StoreCategoryPage() {
       setSortBy={setSortBy}
       totalCategoryItems={totalCategoryItems}
       displayedProducts={displayedProducts}
+      cart={cart}
       wishlistedProducts={wishlistedProducts}
       goHome={handleBackToStore}
       backLabel="Back to Store"

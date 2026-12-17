@@ -12,6 +12,7 @@ function ShopPageContent() {
 
   const {
     products,
+    cart,
     categoryCounts,
     previousPath,
     goBack,
@@ -69,6 +70,7 @@ function ShopPageContent() {
   return (
     <ShopCatalogView
       products={products}
+      cart={cart}
       displayedProducts={displayedProducts}
       categoryCounts={categoryCounts}
       shopSearch={shopSearch}

@@ -43,6 +43,7 @@ export default function CategoryPageView({
   setSortBy,
   totalCategoryItems = 0,
   displayedProducts,
+  cart = [],
   wishlistedProducts,
   goHome,
   backLabel = 'Back to Home',
@@ -390,6 +391,7 @@ export default function CategoryPageView({
                 ? 0
                 : Math.max(1, Math.round(item.price * 0.9));
               const isSaved = !!wishlistedProducts[item.id];
+              const isInCart = cart.some((c) => c.id === item.id);
 
               return (
                 <div
@@ -493,15 +495,21 @@ export default function CategoryPageView({
                             </a>
                           )}
 
-                          <button
-                            type="button"
-                            onClick={() => addToCart(item)}
-                            aria-label={`Add ${item.title} to cart`}
-                            title="Add to Cart"
-                            className="w-7 h-7 rounded-full bg-[#ebf6f5] hover:bg-[#fbe3e8] text-[#2f7572] inline-flex items-center justify-center shrink-0 transition-colors"
-                          >
-                            <Plus className="w-3.5 h-3.5" />
-                          </button>
+                          {isInCart ? (
+                            <span className="h-7 px-2.5 rounded-full bg-[#ebf6f5] border border-[#cde4e1] text-[10px] sm:text-[11px] font-semibold text-[#2f7572] inline-flex items-center shrink-0">
+                              Added to bag
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => addToCart(item)}
+                              aria-label={`Add ${item.title} to cart`}
+                              title="Add to Cart"
+                              className="w-7 h-7 rounded-full bg-[#ebf6f5] hover:bg-[#fbe3e8] text-[#2f7572] inline-flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       </div>
 
