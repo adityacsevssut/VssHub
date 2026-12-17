@@ -1,0 +1,1290 @@
+'use client';
+
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { usePathname, useRouter } from 'next/navigation';
+import ToastNotification from '@/components/common/ToastNotification';
+import Footer from '@/components/layout/Footer';
+import Navbar from '@/components/layout/Navbar';
+import FyvoraLoader from '@/components/loaders/FyvoraLoader';
+import FreelancerDetailsModal from '@/components/modals/FreelancerDetailsModal';
+import MessageFreelancerModal from '@/components/modals/MessageFreelancerModal';
+import FloatingCartButton from '@/components/store/FloatingCartButton';
+import ShoppingBagDrawer from '@/components/store/ShoppingBagDrawer';
+import {
+  CATEGORIES,
+  CUSTOM_TEMPLATE_CATEGORIES,
+  findStoreCategory,
+} from '@/data/categories';
+import { useDraggableCart } from '@/hooks/useDraggableCart';
+import { useEscapeKey, useOutsideDismiss } from '@/hooks/useOutsideDismiss';
+import { useScrolled } from '@/hooks/useScrolled';
+import {
+  loadJsonStorage,
+  purgeTemporaryStorageOnce,
+  saveJsonStorage,
+  saveRegisteredUserRecord,
+} from '@/lib/storage';
+import { getProductUrl } from '@/lib/catalogService';
+import {
+  buildFreelancerProfile,
+  formatStudentName,
+  getFreelancerCustomMeta,
+  getFreelancerDomainOption,
+  parseHostelInfo,
+} from '@/utils/freelancer';
+
+const FyvoraContext = createContext(null);
+
+export function useFyvora() {
+  const ctx = useContext(FyvoraContext);
+  if (!ctx) {
+    throw new Error('useFyvora must be used within FyvoraProvider');
+  }
+  return ctx;
+}
+
+export function FyvoraProvider({ children }) {
+  const router = useRouter();
+  const pathname = usePathname() || '/';
+  const isScrolled = useScrolled(36);
+
+  // Header & Menu State
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const accountMenuRef = useRef(null);
+
+  // Wishlist & Catalog
+  const products = useMemo(() => [], []);
+  const [wishlistedProducts, setWishlistedProducts] = useState({});
+  const [heroQuery, setHeroQuery] = useState('');
+
+  // Cart & Shopping Bag State
+  const [cart, setCart] = useState([]);
+  const [bagOpen, setBagOpen] = useState(false);
+  const [promoInput, setPromoInput] = useState('');
+  const [promoApplied, setPromoApplied] = useState(false);
+  const [checkoutOrder, setCheckoutOrder] = useState(null);
+  const {
+    cartPos,
+    isDraggingCart,
+    floatingCartRef,
+    handleFloatingCartPointerDown,
+    handleFloatingCartClick,
+  } = useDraggableCart(() => setBagOpen(true));
+
+  // Interactive Campus State & Modals
+  const [freelancers, setFreelancers] = useState([]);
+  const [detailFreelancer, setDetailFreelancer] = useState(null);
+  const [selectedFreelancer, setSelectedFreelancer] = useState(null);
+  const [hireTitle, setHireTitle] = useState('');
+  const [hireMessage, setHireMessage] = useState('');
+  const [freelancerRequests, setFreelancerRequests] = useState([]);
+
+  // Auth & Account State
+  const [authError, setAuthError] = useState('');
+  const [registeredUsers, setRegisteredUsers] = useState({});
+  const [currentUser, setCurrentUser] = useState(null);
+  const [authForm, setAuthForm] = useState({
+    firstName: '',
+    lastName: '',
+    email: '',
+    password: '',
+    confirmPassword: '',
+  });
+  const [studentForm, setStudentForm] = useState({
+    name: '',
+    college: '',
+    branch: 'CSE',
+    year: '3rd Year',
+  });
+  const [freelancerForm, setFreelancerForm] = useState({
+    role: '',
+    domain: '',
+    specialistIn: '',
+    customCoreSkills: [],
+    portfolioUrl: '',
+    telegramUrl: '',
+    linkedinUrl: '',
+    status: 'On Campus',
+    responseTime: '~15m',
+    startingPrice: '99',
+    bio: '',
+    skills: ['', '', '', '', ''],
+    achievements: ['', '', '', '', ''],
+  });
+  const [domainSelectOpen, setDomainSelectOpen] = useState(false);
+  const [specialistSelectOpen, setSpecialistSelectOpen] = useState(false);
+  const domainSelectRef = useRef(null);
+  const specialistSelectRef = useRef(null);
+
+  // Boot Loader & Toast
+  const [isBootLoading, setIsBootLoading] = useState(true);
+  const [toast, setToast] = useState(null);
+
+  const showToast = (message) => {
+    setToast(message);
+  };
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 3200);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  // Hydrate persisted users, active session, cart & custom freelancers on mount
+  useEffect(() => {
+    purgeTemporaryStorageOnce();
+
+    const storedUsers = loadJsonStorage('fyvora_registered_users', {});
+    if (storedUsers && typeof storedUsers === 'object') {
+      setRegisteredUsers(storedUsers);
+    }
+
+    const storedCurrentUser = loadJsonStorage('fyvora_current_user', null);
+    if (storedCurrentUser && typeof storedCurrentUser === 'object') {
+      setCurrentUser(storedCurrentUser);
+    }
+
+    const storedCart = loadJsonStorage('fyvora_cart', []);
+    if (Array.isArray(storedCart)) {
+      setCart(storedCart);
+    }
+
+    const customFreelancers = loadJsonStorage('fyvora_custom_freelancers', []);
+    if (Array.isArray(customFreelancers) && customFreelancers.length > 0) {
+      setFreelancers(customFreelancers);
+    }
+
+    const storedRequests = loadJsonStorage('fyvora_freelancer_requests', []);
+    if (Array.isArray(storedRequests)) {
+      setFreelancerRequests(
+        storedRequests.filter((r) => r && r.freelancerId !== 'test-f1')
+      );
+    }
+
+    const bootTimer = setTimeout(() => setIsBootLoading(false), 650);
+    return () => clearTimeout(bootTimer);
+  }, []);
+
+  // Persist non-empty cart locally; remove key when cart is empty
+  useEffect(() => {
+    if (cart.length === 0) {
+      try {
+        window.localStorage.removeItem('fyvora_cart');
+      } catch {
+        // Ignore storage errors
+      }
+      return;
+    }
+    saveJsonStorage('fyvora_cart', cart);
+  }, [cart]);
+
+  // Sync account form defaults whenever currentUser loads/changes
+  useEffect(() => {
+    if (!currentUser) return;
+    setStudentForm({
+      name: currentUser.name || '',
+      college:
+        currentUser.college && currentUser.college !== 'University Campus'
+          ? currentUser.college
+          : '',
+      branch: currentUser.branch || 'CSE',
+      year: currentUser.year || '3rd Year',
+    });
+
+    const existingFreelancer =
+      freelancers.find(
+        (f) =>
+          f.ownerEmail &&
+          currentUser.email &&
+          f.ownerEmail === currentUser.email.toLowerCase()
+      ) || currentUser.freelancerProfile;
+
+    if (existingFreelancer) {
+      const parsed = parseHostelInfo(existingFreelancer.hostel);
+      const rawPrice = String(existingFreelancer.price || '99').replace(/\D/g, '');
+      const pad5 = (arr = []) => [
+        arr[0] || '',
+        arr[1] || '',
+        arr[2] || '',
+        arr[3] || '',
+        arr[4] || '',
+      ];
+      const matchedDomainOpt = getFreelancerDomainOption(
+        existingFreelancer.domain
+      );
+      const existingSpecialists = matchedDomainOpt
+        ? getFreelancerCustomMeta(existingFreelancer).coreSkills.filter((s) =>
+            matchedDomainOpt.specialists.includes(s)
+          )
+        : [];
+      setFreelancerForm({
+        role: existingFreelancer.role || '',
+        domain: matchedDomainOpt ? matchedDomainOpt.domain : '',
+        specialistIn:
+          existingSpecialists.length > 0
+            ? existingSpecialists.join(', ')
+            : existingFreelancer.specialistIn || '',
+        customCoreSkills:
+          existingSpecialists.length > 0
+            ? existingSpecialists
+            : getFreelancerCustomMeta(existingFreelancer).coreSkills,
+        portfolioUrl: existingFreelancer.portfolioUrl || '',
+        telegramUrl: existingFreelancer.telegramUrl || '',
+        linkedinUrl: existingFreelancer.linkedinUrl || '',
+        status: existingFreelancer.status || 'On Campus',
+        responseTime: parsed.responseTime || '~15m',
+        startingPrice: rawPrice || '99',
+        bio: existingFreelancer.bio || '',
+        skills: pad5(existingFreelancer.skills),
+        achievements: pad5(existingFreelancer.achievements),
+      });
+    } else {
+      setFreelancerForm({
+        role: '',
+        domain: '',
+        specialistIn: '',
+        customCoreSkills: [],
+        portfolioUrl: '',
+        telegramUrl: '',
+        linkedinUrl: '',
+        status: 'On Campus',
+        responseTime: '~15m',
+        startingPrice: '99',
+        bio: '',
+        skills: ['', '', '', '', ''],
+        achievements: ['', '', '', '', ''],
+      });
+    }
+  }, [currentUser, freelancers]);
+
+  // In-app Navigation History Stack (so Back always returns strictly to the previous page)
+  const historyStackRef = useRef([]);
+  const navigatingBackRef = useRef(false);
+  const [previousPath, setPreviousPath] = useState(null);
+
+  // Clean up open menus & record visited route on route changes
+  useEffect(() => {
+    setMobileMenuOpen(false);
+    setAccountMenuOpen(false);
+    setDomainSelectOpen(false);
+    setSpecialistSelectOpen(false);
+
+    const search = typeof window !== 'undefined' ? window.location.search : '';
+    const fullPath = `${pathname}${search}`;
+    const stack = historyStackRef.current;
+
+    if (navigatingBackRef.current) {
+      navigatingBackRef.current = false;
+      if (stack.length >= 2 && stack[stack.length - 2] === fullPath) {
+        stack.pop();
+      } else if (stack[stack.length - 1] !== fullPath) {
+        stack.push(fullPath);
+      }
+    } else if (stack.length >= 2 && stack[stack.length - 2] === fullPath) {
+      stack.pop();
+    } else if (stack[stack.length - 1] !== fullPath) {
+      stack.push(fullPath);
+    }
+
+    setPreviousPath(stack.length >= 2 ? stack[stack.length - 2] : null);
+  }, [pathname]);
+
+  useEscapeKey(() => {
+    if (detailFreelancer) setDetailFreelancer(null);
+    if (selectedFreelancer) setSelectedFreelancer(null);
+    if (bagOpen) setBagOpen(false);
+    if (mobileMenuOpen) setMobileMenuOpen(false);
+    if (accountMenuOpen) setAccountMenuOpen(false);
+    if (domainSelectOpen) setDomainSelectOpen(false);
+    if (specialistSelectOpen) setSpecialistSelectOpen(false);
+  });
+
+  useOutsideDismiss(
+    accountMenuOpen || domainSelectOpen || specialistSelectOpen,
+    [
+      {
+        open: accountMenuOpen,
+        ref: accountMenuRef,
+        onClose: () => setAccountMenuOpen(false),
+      },
+      {
+        open: domainSelectOpen,
+        ref: domainSelectRef,
+        onClose: () => setDomainSelectOpen(false),
+      },
+      {
+        open: specialistSelectOpen,
+        ref: specialistSelectRef,
+        onClose: () => setSpecialistSelectOpen(false),
+      },
+    ]
+  );
+
+  // Route Navigation Helpers
+  const goHome = (scrollToId = null) => {
+    setMobileMenuOpen(false);
+    setAccountMenuOpen(false);
+    if (pathname === '/') {
+      if (scrollToId) {
+        const target = document.getElementById(scrollToId);
+        if (target) {
+          target.scrollIntoView({ behavior: 'smooth' });
+          return;
+        }
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    router.push(scrollToId ? `/#${scrollToId}` : '/');
+  };
+
+  const openCategoryPage = (categoryId) => {
+    const cat = findStoreCategory(categoryId);
+    const slug = cat?.slug || categoryId;
+    setMobileMenuOpen(false);
+    setAccountMenuOpen(false);
+    router.push(`/store/${slug}`);
+  };
+
+  const openCustomTemplatePage = (customCatId) => {
+    setMobileMenuOpen(false);
+    setAccountMenuOpen(false);
+    router.push(`/custom-template/${customCatId}`);
+  };
+
+  const openShopPage = (initialQuery = '') => {
+    setMobileMenuOpen(false);
+    setAccountMenuOpen(false);
+    const trimmed = String(initialQuery || '').trim();
+    router.push(trimmed ? `/shop?q=${encodeURIComponent(trimmed)}` : '/shop');
+  };
+
+  const openProductPage = (product) => {
+    setMobileMenuOpen(false);
+    setAccountMenuOpen(false);
+    router.push(getProductUrl(product, pathname));
+  };
+
+  const goBack = (fallbackUrl = '/') => {
+    setMobileMenuOpen(false);
+    setAccountMenuOpen(false);
+    const search = typeof window !== 'undefined' ? window.location.search : '';
+    const currentFullPath = `${pathname}${search}`;
+    const stack = historyStackRef.current;
+    const prevTarget =
+      stack.length >= 2 ? stack[stack.length - 2] : previousPath;
+    if (prevTarget && prevTarget !== currentFullPath) {
+      navigatingBackRef.current = true;
+      router.push(prevTarget);
+      return;
+    }
+    router.push(fallbackUrl || '/');
+  };
+
+  const openLoginPage = (mode = 'login') => {
+    setAuthError('');
+    setMobileMenuOpen(false);
+    setAccountMenuOpen(false);
+    router.push(mode === 'signup' ? '/login?mode=signup' : '/login');
+  };
+
+  const openManageAccountPage = () => {
+    if (!currentUser) {
+      openLoginPage('login');
+      return;
+    }
+    setDomainSelectOpen(false);
+    setSpecialistSelectOpen(false);
+    setMobileMenuOpen(false);
+    setAccountMenuOpen(false);
+    router.push('/account');
+  };
+
+  const openFreelancersChatPage = () => {
+    if (!currentUser) {
+      openLoginPage('login');
+      return;
+    }
+    setMobileMenuOpen(false);
+    setAccountMenuOpen(false);
+    router.push('/freelancers-chat');
+  };
+
+  const openAboutPage = () => {
+    setMobileMenuOpen(false);
+    setAccountMenuOpen(false);
+    router.push('/about');
+  };
+
+  // Cart Actions
+  const addToCart = (product) => {
+    if (!currentUser) {
+      showToast('Please log in first to buy from Fyvora Store');
+      openLoginPage('login');
+      return;
+    }
+    if (!currentUser.studentCompleted) {
+      showToast('Complete your basic Student details in Manage Your Account first');
+      openManageAccountPage();
+      return;
+    }
+
+    setCart((prev) => {
+      const exists = prev.find((item) => item.id === product.id);
+      if (exists) {
+        return prev.map((item) =>
+          item.id === product.id ? { ...item, qty: item.qty + 1 } : item
+        );
+      }
+      return [...prev, { ...product, qty: 1 }];
+    });
+    setCheckoutOrder(null);
+    showToast(`Added "${product.title}" to your bag`);
+  };
+
+  const updateCartQty = (id, delta) => {
+    setCart((prev) =>
+      prev
+        .map((item) =>
+          item.id === id ? { ...item, qty: item.qty + delta } : item
+        )
+        .filter((item) => item.qty > 0)
+    );
+  };
+
+  const removeFromCart = (id) => {
+    setCart((prev) => prev.filter((item) => item.id !== id));
+  };
+
+  const totalItems = cart.reduce((sum, item) => sum + item.qty, 0);
+  const subtotal = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+  const discount = promoApplied ? Math.round(subtotal * 0.1) : 0;
+  const grandTotal = Math.max(0, subtotal - discount);
+
+  const handleApplyPromo = (e) => {
+    e.preventDefault();
+    if (promoInput.trim().toUpperCase() === 'FYVORA10') {
+      setPromoApplied(true);
+      showToast('FYVORA10 applied — 10% student discount unlocked');
+    } else {
+      showToast('Try code FYVORA10 for 10% off student items');
+    }
+  };
+
+  const handleCheckout = () => {
+    if (cart.length === 0) return;
+    if (!currentUser) {
+      setBagOpen(false);
+      showToast('Please log in first to complete checkout');
+      openLoginPage('login');
+      return;
+    }
+    if (!currentUser.studentCompleted) {
+      setBagOpen(false);
+      showToast('Complete basic Student details in Manage Your Account before buying');
+      openManageAccountPage();
+      return;
+    }
+    const orderId = `FV-${Math.floor(100000 + Math.random() * 900000)}`;
+    setCheckoutOrder({ id: orderId, total: grandTotal, count: totalItems });
+    setCart([]);
+    setPromoApplied(false);
+    setPromoInput('');
+    showToast(`Order ${orderId} confirmed`);
+  };
+
+  // Counts & Rankings
+  const categoryCounts = useMemo(() => {
+    const map = {};
+    CATEGORIES.forEach((c) => {
+      map[c.id] = products.filter((p) => p.categoryId === c.id).length;
+    });
+    return map;
+  }, [products]);
+
+  const customCategoryCounts = useMemo(() => {
+    const map = {};
+    CUSTOM_TEMPLATE_CATEGORIES.forEach((cat) => {
+      map[cat.id] = freelancers.filter((f) =>
+        getFreelancerCustomMeta(f).categories.includes(cat.id)
+      ).length;
+    });
+    return map;
+  }, [freelancers]);
+
+  const freelancerRanks = useMemo(() => {
+    const sorted = [...freelancers].sort(
+      (a, b) =>
+        b.rating - a.rating ||
+        b.projects - a.projects ||
+        (b.kudos || 0) - (a.kudos || 0)
+    );
+    const map = {};
+    sorted.forEach((item, index) => {
+      map[item.id] = index + 1;
+    });
+    return map;
+  }, [freelancers]);
+
+  const detailRank = detailFreelancer
+    ? freelancerRanks[detailFreelancer.id] || freelancers.length
+    : null;
+
+  // Interactive Handlers
+  const toggleWishlist = (product) => {
+    const already = !!wishlistedProducts[product.id];
+    setWishlistedProducts((prev) => ({
+      ...prev,
+      [product.id]: !already,
+    }));
+    showToast(
+      already
+        ? `Removed "${product.title}" from saved items`
+        : `Saved "${product.title}"`
+    );
+  };
+
+  const updateRequestsList = (updater) => {
+    setFreelancerRequests((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      saveJsonStorage('fyvora_freelancer_requests', next);
+      return next;
+    });
+  };
+
+  const FREELANCER_CHAT_BLOCKED_MSG =
+    "You are a freelancer, so you can't communicate with freelancers. Make a student account to chat.";
+
+  const handleSendHire = (e) => {
+    e.preventDefault();
+    if (!selectedFreelancer) return;
+    if (!currentUser) {
+      const targetName = selectedFreelancer.name;
+      setSelectedFreelancer(null);
+      showToast(`Please log in first to send a request to ${targetName}`);
+      openLoginPage('login');
+      return;
+    }
+    if (currentUser.role === 'freelancer') {
+      setSelectedFreelancer(null);
+      showToast(FREELANCER_CHAT_BLOCKED_MSG);
+      return;
+    }
+
+    const baseCost = Number(
+      String(
+        selectedFreelancer.lowestProjectCost ?? selectedFreelancer.price ?? '149'
+      ).replace(/\D/g, '') || 149
+    );
+    const cleanedTitle =
+      hireTitle.trim() ||
+      `${selectedFreelancer.domain || selectedFreelancer.role} Project`;
+    const newReq = {
+      id: `req-${Date.now()}`,
+      freelancerId: selectedFreelancer.id,
+      freelancerOwnerEmail: selectedFreelancer.ownerEmail || '',
+      freelancerName: selectedFreelancer.name,
+      freelancerRole: selectedFreelancer.role,
+      freelancerDomain: selectedFreelancer.domain || selectedFreelancer.role,
+      freelancerCollege:
+        selectedFreelancer.college ||
+        parseHostelInfo(selectedFreelancer.hostel).hall,
+      freelancerBranch: selectedFreelancer.branch,
+      telegramUrl: selectedFreelancer.telegramUrl || '',
+      linkedinUrl: selectedFreelancer.linkedinUrl || '',
+      studentEmail: (currentUser.email || '').toLowerCase(),
+      studentName: currentUser.name || 'Student',
+      projectTitle: cleanedTitle,
+      requirement: hireMessage.trim(),
+      createdAt: new Date().toLocaleDateString('en-IN', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      }),
+      requestAccepted: false,
+      startingPrice: baseCost,
+      totalPrice: baseCost,
+      totalPhases: 2,
+      completedPhases: 0,
+      advanceEnabled: false,
+      advanceAmount: Math.round(baseCost * 0.4),
+      advancePaid: false,
+      advancePaidAmount: 0,
+      advanceVerificationStatus: 'not_paid',
+      finalPaid: false,
+      finalVerificationStatus: 'not_paid',
+      zipFileName: '',
+      zipDataUrl: '',
+    };
+
+    updateRequestsList((prev) => [newReq, ...prev]);
+    showToast(
+      `Request sent to ${selectedFreelancer.name}. Open Freelancers (Chat) in your account menu.`
+    );
+    setSelectedFreelancer(null);
+    setHireTitle('');
+    setHireMessage('');
+  };
+
+  const acceptFreelancerRequest = (
+    reqId,
+    { totalPrice, totalPhases, advanceEnabled } = {}
+  ) => {
+    updateRequestsList((prev) =>
+      prev.map((req) => {
+        if (req.id !== reqId) return req;
+        const resolvedPrice = Math.max(
+          1,
+          Number(totalPrice ?? req.totalPrice) || 149
+        );
+        const resolvedPhases = Math.min(
+          5,
+          Math.max(1, Number(totalPhases ?? req.totalPhases) || 2)
+        );
+        return {
+          ...req,
+          requestAccepted: true,
+          totalPrice: resolvedPrice,
+          totalPhases: resolvedPhases,
+          advanceEnabled:
+            typeof advanceEnabled === 'boolean'
+              ? advanceEnabled
+              : req.advanceEnabled,
+        };
+      })
+    );
+    showToast('Project request accepted — communication & phases unlocked');
+  };
+
+  const updateFreelancerRequest = (reqId, patch) => {
+    updateRequestsList((prev) =>
+      prev.map((req) => (req.id === reqId ? { ...req, ...patch } : req))
+    );
+  };
+
+  const completeNextRequestPhase = (reqId) => {
+    updateRequestsList((prev) =>
+      prev.map((req) => {
+        if (req.id !== reqId || !req.requestAccepted) return req;
+        const nextCompleted = Math.min(
+          req.totalPhases,
+          (req.completedPhases || 0) + 1
+        );
+        return { ...req, completedPhases: nextCompleted };
+      })
+    );
+    showToast('Project milestone updated');
+  };
+
+  const addRequestChatNote = (reqId, text, senderRole = 'student') => {
+    const clean = String(text || '').trim();
+    if (!clean) return;
+    updateRequestsList((prev) =>
+      prev.map((req) => {
+        if (req.id !== reqId || !req.requestAccepted) return req;
+        const note = {
+          id: `msg-${Date.now()}`,
+          sender: senderRole,
+          senderName:
+            senderRole === 'freelancer'
+              ? req.freelancerName
+              : currentUser?.name || req.studentName,
+          text: clean,
+          time: new Date().toLocaleTimeString('en-IN', {
+            hour: '2-digit',
+            minute: '2-digit',
+          }),
+        };
+        return { ...req, messages: [...(req.messages || []), note] };
+      })
+    );
+  };
+
+  const payRequestAdvance = (reqId, rawAmount) => {
+    let paidAmount = 0;
+    updateRequestsList((prev) =>
+      prev.map((req) => {
+        if (
+          req.id !== reqId ||
+          !req.requestAccepted ||
+          !req.advanceEnabled ||
+          req.completedPhases < 1 ||
+          req.advancePaid ||
+          req.finalPaid
+        ) {
+          return req;
+        }
+        const maxAllowed = Math.max(1, Number(req.totalPrice) || 1);
+        const parsed = Number(rawAmount);
+        if (!Number.isFinite(parsed) || parsed <= 0) return req;
+        paidAmount = Math.min(maxAllowed, Math.round(parsed));
+        return {
+          ...req,
+          advancePaid: true,
+          advancePaidAmount: paidAmount,
+          advanceVerificationStatus: 'pending_razorpay_backend',
+        };
+      })
+    );
+    if (paidAmount > 0) {
+      showToast(
+        `Advance of ₹${paidAmount} paid — deducted from final payment`
+      );
+    }
+  };
+
+  const payRequestFinal = (reqId, checkoutSummary = null) => {
+    let paidFinal = null;
+    updateRequestsList((prev) =>
+      prev.map((req) => {
+        if (
+          req.id !== reqId ||
+          !req.requestAccepted ||
+          req.completedPhases < req.totalPhases ||
+          req.finalPaid
+        ) {
+          return req;
+        }
+        const deducted = req.advancePaid ? Number(req.advancePaidAmount) || 0 : 0;
+        const baseSubtotal = Math.max(
+          0,
+          (Number(req.totalPrice) || 0) - deducted
+        );
+        const subtotal = Number(checkoutSummary?.subtotal ?? baseSubtotal);
+        const platformFee = Number(
+          checkoutSummary?.platformFee ??
+            (subtotal > 0 ? Math.max(5, Math.round(subtotal * 0.05)) : 0)
+        );
+        const tax = Number(
+          checkoutSummary?.tax ??
+            (subtotal > 0 ? Math.round((subtotal + platformFee) * 0.18) : 0)
+        );
+        const finalTotal = Number(
+          checkoutSummary?.total ?? subtotal + platformFee + tax
+        );
+        paidFinal = finalTotal;
+        return {
+          ...req,
+          finalPaid: true,
+          finalSubtotal: subtotal,
+          finalPlatformFee: platformFee,
+          finalTax: tax,
+          finalPaidTotal: finalTotal,
+          finalVerificationStatus: 'pending_razorpay_backend',
+        };
+      })
+    );
+    if (paidFinal !== null) {
+      showToast(
+        `Final checkout of ₹${paidFinal} complete — project ZIP ready to download`
+      );
+    }
+  };
+
+  const handleAuthSubmit = (e, mode = 'login') => {
+    e.preventDefault();
+    setAuthError('');
+    const normalizedEmail = authForm.email.trim().toLowerCase();
+    if (!normalizedEmail) return;
+
+    const storedMap = loadJsonStorage('fyvora_registered_users', {});
+    const existingUser =
+      registeredUsers[normalizedEmail] || storedMap[normalizedEmail];
+
+    if (mode === 'signup') {
+      if (!authForm.firstName.trim() || !authForm.lastName.trim()) {
+        setAuthError('Please enter both first name and last name.');
+        return;
+      }
+      if (authForm.password !== authForm.confirmPassword) {
+        setAuthError('Passwords do not match.');
+        return;
+      }
+      const fullName = formatStudentName(
+        `${authForm.firstName} ${authForm.lastName}`
+      );
+      const newRecord = {
+        name: fullName,
+        firstName: authForm.firstName.trim(),
+        lastName: authForm.lastName.trim(),
+        email: authForm.email.trim(),
+        password: authForm.password,
+        role: 'student',
+        studentCompleted: false,
+        college: '',
+        branch: '',
+        year: '',
+        yearBranch: '',
+      };
+
+      setRegisteredUsers((prev) =>
+        saveRegisteredUserRecord(prev, normalizedEmail, newRecord)
+      );
+      setCurrentUser(newRecord);
+      saveJsonStorage('fyvora_current_user', newRecord);
+      setAuthForm({
+        firstName: '',
+        lastName: '',
+        email: '',
+        password: '',
+        confirmPassword: '',
+      });
+      showToast(`Welcome to Fyvora, ${fullName}! Account Type: Student`);
+      router.push('/');
+      return;
+    }
+
+    if (
+      existingUser &&
+      existingUser.password &&
+      existingUser.password !== authForm.password
+    ) {
+      setAuthError('Incorrect email or password.');
+      return;
+    }
+
+    const emailFallbackName =
+      formatStudentName(
+        normalizedEmail.split('@')[0].replace(/[._-]+/g, ' ')
+      ) || 'University Student';
+
+    const signedInUser = existingUser || {
+      name: emailFallbackName,
+      email: authForm.email.trim(),
+      role: 'student',
+      studentCompleted: false,
+      college: '',
+      branch: '',
+      year: '',
+      yearBranch: '',
+    };
+
+    if (!existingUser) {
+      setRegisteredUsers((prev) =>
+        saveRegisteredUserRecord(prev, normalizedEmail, signedInUser)
+      );
+    }
+
+    setCurrentUser(signedInUser);
+    saveJsonStorage('fyvora_current_user', signedInUser);
+    setAuthForm((prev) => ({
+      ...prev,
+      password: '',
+      confirmPassword: '',
+    }));
+    showToast(`Signed in as ${signedInUser.name}`);
+    router.push('/');
+  };
+
+  const handleGoogleDirectLogin = () => {
+    setAuthError(
+      'Google Sign-In requires backend OAuth configuration. Please sign up or log in with email.'
+    );
+    showToast('Google Sign-In will connect when backend OAuth is configured');
+  };
+
+  const handleSaveStudentInfo = (e) => {
+    e.preventDefault();
+    if (!currentUser) return;
+    if (!studentForm.college.trim() || !studentForm.branch || !studentForm.year) {
+      showToast('Please enter College Name, Branch, and Year');
+      return;
+    }
+
+    const updatedName = formatStudentName(studentForm.name) || currentUser.name;
+    const collegeClean = studentForm.college.trim();
+    const yearBranch = `${studentForm.year} ${studentForm.branch}`;
+
+    const updatedUser = {
+      ...currentUser,
+      name: updatedName,
+      college: collegeClean,
+      hostel: collegeClean,
+      branch: studentForm.branch,
+      year: studentForm.year,
+      yearBranch,
+      studentCompleted: true,
+    };
+
+    const normalizedEmail = (updatedUser.email || '').trim().toLowerCase();
+    if (normalizedEmail) {
+      setRegisteredUsers((prev) =>
+        saveRegisteredUserRecord(prev, normalizedEmail, updatedUser)
+      );
+    }
+    setCurrentUser(updatedUser);
+    saveJsonStorage('fyvora_current_user', updatedUser);
+
+    if (updatedUser.role === 'freelancer' && normalizedEmail) {
+      setFreelancers((prev) => {
+        const next = prev.map((f) =>
+          f.ownerEmail === normalizedEmail
+            ? {
+                ...f,
+                name: updatedName,
+                college: collegeClean,
+                branch: yearBranch,
+                hostel: `${collegeClean} • Replies in ${freelancerForm.responseTime || '~15m'}`,
+              }
+            : f
+        );
+        saveJsonStorage('fyvora_custom_freelancers', next);
+        return next;
+      });
+    }
+
+    showToast('Basic Student information saved — Store purchases unlocked');
+  };
+
+  const handleRegisterFreelancer = (e) => {
+    e.preventDefault();
+    if (!currentUser?.studentCompleted) {
+      showToast('Complete Basic Student Information first');
+      return;
+    }
+
+    const requiredSkills = freelancerForm.skills.slice(0, 3).map((s) => s.trim());
+    const requiredAchievements = freelancerForm.achievements
+      .slice(0, 3)
+      .map((a) => a.trim());
+    const selectedDomainOpt = getFreelancerDomainOption(freelancerForm.domain);
+    const chosenSpecialists = selectedDomainOpt
+      ? freelancerForm.customCoreSkills.filter((s) =>
+          selectedDomainOpt.specialists.includes(s)
+        )
+      : [];
+
+    if (!selectedDomainOpt) {
+      showToast('Please select a Main Domain');
+      setDomainSelectOpen(true);
+      return;
+    }
+
+    if (chosenSpecialists.length === 0) {
+      showToast(
+        `Please select at least one ${selectedDomainOpt.domain} specialty`
+      );
+      setSpecialistSelectOpen(true);
+      return;
+    }
+
+    if (
+      !freelancerForm.role.trim() ||
+      !freelancerForm.bio.trim() ||
+      requiredSkills.some((s) => !s) ||
+      requiredAchievements.some((a) => !a)
+    ) {
+      showToast(
+        'Please fill Role, Description, 3 compulsory Skills, and 3 compulsory Achievements'
+      );
+      return;
+    }
+
+    const normalizedEmail = (currentUser.email || '').trim().toLowerCase();
+    const existingCard = freelancers.find(
+      (f) => f.ownerEmail && f.ownerEmail === normalizedEmail
+    );
+
+    const resolvedSpecialistText = chosenSpecialists.join(', ');
+    const cardProfile = buildFreelancerProfile({
+      id: existingCard?.id,
+      ownerEmail: normalizedEmail,
+      name: currentUser.name,
+      college: currentUser.college,
+      branch:
+        currentUser.yearBranch || `${currentUser.year} ${currentUser.branch}`,
+      role: freelancerForm.role,
+      domain: selectedDomainOpt.domain,
+      specialistIn: resolvedSpecialistText,
+      customCategories: [selectedDomainOpt.id],
+      customCoreSkills: chosenSpecialists,
+      portfolioUrl: freelancerForm.portfolioUrl,
+      telegramUrl: freelancerForm.telegramUrl,
+      linkedinUrl: freelancerForm.linkedinUrl,
+      status: freelancerForm.status,
+      responseTime: freelancerForm.responseTime,
+      startingPrice: freelancerForm.startingPrice,
+      bio: freelancerForm.bio,
+      skills: freelancerForm.skills,
+      achievements: freelancerForm.achievements,
+      projects: existingCard?.projects ?? 0,
+      rating: existingCard?.rating ?? 5.0,
+      kudos: existingCard?.kudos ?? 0,
+    });
+
+    setFreelancers((prev) => {
+      const existsIdx = prev.findIndex(
+        (f) => f.ownerEmail && f.ownerEmail === normalizedEmail
+      );
+      const next =
+        existsIdx >= 0
+          ? prev.map((f, idx) => (idx === existsIdx ? cardProfile : f))
+          : [cardProfile, ...prev];
+      saveJsonStorage('fyvora_custom_freelancers', next);
+      return next;
+    });
+
+    const updatedUser = {
+      ...currentUser,
+      role: 'freelancer',
+      freelancerProfile: cardProfile,
+    };
+
+    if (normalizedEmail) {
+      setRegisteredUsers((prev) =>
+        saveRegisteredUserRecord(prev, normalizedEmail, updatedUser)
+      );
+    }
+    setFreelancerForm((p) => ({
+      ...p,
+      domain: selectedDomainOpt.domain,
+      specialistIn: resolvedSpecialistText,
+      customCoreSkills: chosenSpecialists,
+    }));
+    setDomainSelectOpen(false);
+    setSpecialistSelectOpen(false);
+    setCurrentUser(updatedUser);
+    saveJsonStorage('fyvora_current_user', updatedUser);
+    showToast(
+      currentUser.role === 'freelancer'
+        ? 'Freelancer profile updated'
+        : 'Registered as Freelancer! Account Type updated'
+    );
+  };
+
+  const handleLogout = () => {
+    setCurrentUser(null);
+    saveJsonStorage('fyvora_current_user', null);
+    setBagOpen(false);
+    setMobileMenuOpen(false);
+    setAccountMenuOpen(false);
+    if (pathname.startsWith('/account') || pathname.startsWith('/freelancers-chat')) {
+      router.push('/');
+    }
+    showToast('Signed out of Fyvora');
+  };
+
+  // Layout Visibility Flags per Route
+  const isHomeRoute = pathname === '/';
+  const isAboutRoute = pathname.startsWith('/about');
+  const isShopRoute = pathname.startsWith('/shop');
+  const isProductRoute =
+    pathname.startsWith('/product') || pathname.includes('/product/');
+  const isStoreCategoryRoute = pathname.startsWith('/store') && !isProductRoute;
+  const isCustomTemplateRoute = pathname.startsWith('/custom-template');
+  const isLoginRoute = pathname.startsWith('/login');
+  const isAccountRoute = pathname.startsWith('/account');
+  const isFreelancersChatRoute = pathname.startsWith('/freelancers-chat');
+  const isPreviewRoute = pathname.startsWith('/preview');
+
+  const showNavbar = isHomeRoute || (isShopRoute && !isProductRoute);
+  const showFooter = !isProductRoute && !isPreviewRoute;
+  const showFloatingCart =
+    !isLoginRoute &&
+    !isAccountRoute &&
+    !isFreelancersChatRoute &&
+    !isProductRoute &&
+    !isPreviewRoute &&
+    currentUser &&
+    totalItems > 0 &&
+    !bagOpen &&
+    !mobileMenuOpen;
+
+  const isTransparentNav = isHomeRoute && !isScrolled && !mobileMenuOpen;
+  const activeNavKey = isHomeRoute
+    ? 'home'
+    : isAboutRoute
+      ? 'about'
+      : isShopRoute || isStoreCategoryRoute || isCustomTemplateRoute
+        ? 'shop'
+        : '';
+
+  const isFreelancerAccount = currentUser?.role === 'freelancer';
+  const normalizedUserEmail = (currentUser?.email || '').trim().toLowerCase();
+  const visibleFreelancerRequests = useMemo(() => {
+    if (!currentUser) return [];
+    if (isFreelancerAccount) {
+      return freelancerRequests.filter(
+        (r) =>
+          r.freelancerOwnerEmail &&
+          r.freelancerOwnerEmail === normalizedUserEmail
+      );
+    }
+    return freelancerRequests.filter(
+      (r) => !r.studentEmail || r.studentEmail === normalizedUserEmail
+    );
+  }, [currentUser, isFreelancerAccount, normalizedUserEmail, freelancerRequests]);
+
+  const contextValue = {
+    pathname,
+    previousPath,
+    products,
+    freelancers,
+    categoryCounts,
+    customCategoryCounts,
+    freelancerRanks,
+    heroQuery,
+    setHeroQuery,
+    wishlistedProducts,
+    cart,
+    totalItems,
+    bagOpen,
+    setBagOpen,
+    currentUser,
+    authError,
+    setAuthError,
+    authForm,
+    setAuthForm,
+    studentForm,
+    setStudentForm,
+    freelancerForm,
+    setFreelancerForm,
+    domainSelectOpen,
+    setDomainSelectOpen,
+    specialistSelectOpen,
+    setSpecialistSelectOpen,
+    domainSelectRef,
+    specialistSelectRef,
+    isFreelancerModalOpen: !!(detailFreelancer || selectedFreelancer),
+    isFreelancerAccount,
+    freelancerChatBlockedMsg: FREELANCER_CHAT_BLOCKED_MSG,
+    freelancerRequests,
+    visibleFreelancerRequests,
+    hireTitle,
+    setHireTitle,
+    setDetailFreelancer,
+    setSelectedFreelancer,
+    setHireMessage,
+    goHome,
+    goBack,
+    openCategoryPage,
+    openCustomTemplatePage,
+    openShopPage,
+    openProductPage,
+    openLoginPage,
+    openManageAccountPage,
+    openFreelancersChatPage,
+    openAboutPage,
+    toggleWishlist,
+    addToCart,
+    acceptFreelancerRequest,
+    updateFreelancerRequest,
+    completeNextRequestPhase,
+    addRequestChatNote,
+    payRequestAdvance,
+    payRequestFinal,
+    handleAuthSubmit,
+    handleGoogleDirectLogin,
+    handleSaveStudentInfo,
+    handleRegisterFreelancer,
+    handleLogout,
+    showToast,
+  };
+
+  return (
+    <FyvoraContext.Provider value={contextValue}>
+      <div className="min-h-screen bg-white text-slate-800 flex flex-col font-sans">
+        {showNavbar && (
+          <Navbar
+            activePage={activeNavKey}
+            isTransparentNav={isTransparentNav}
+            mobileMenuOpen={mobileMenuOpen}
+            setMobileMenuOpen={setMobileMenuOpen}
+            accountMenuOpen={accountMenuOpen}
+            setAccountMenuOpen={setAccountMenuOpen}
+            accountMenuRef={accountMenuRef}
+            currentUser={currentUser}
+            totalItems={totalItems}
+            goHome={goHome}
+            openLoginPage={openLoginPage}
+            openManageAccountPage={openManageAccountPage}
+            openFreelancersChatPage={openFreelancersChatPage}
+            openAboutPage={openAboutPage}
+            freelancerRequestCount={visibleFreelancerRequests.length}
+            handleLogout={handleLogout}
+            setBagOpen={setBagOpen}
+          />
+        )}
+
+        {children}
+
+        {showFooter && (
+          <Footer
+            currentUser={currentUser}
+            openCategoryPage={openCategoryPage}
+            openShopPage={openShopPage}
+            goHome={goHome}
+            openManageAccountPage={openManageAccountPage}
+            openLoginPage={openLoginPage}
+            openAboutPage={openAboutPage}
+          />
+        )}
+
+        <ShoppingBagDrawer
+          bagOpen={bagOpen}
+          setBagOpen={setBagOpen}
+          cart={cart}
+          totalItems={totalItems}
+          subtotal={subtotal}
+          discount={discount}
+          grandTotal={grandTotal}
+          promoInput={promoInput}
+          setPromoInput={setPromoInput}
+          promoApplied={promoApplied}
+          checkoutOrder={checkoutOrder}
+          setCheckoutOrder={setCheckoutOrder}
+          currentUser={currentUser}
+          updateCartQty={updateCartQty}
+          removeFromCart={removeFromCart}
+          handleApplyPromo={handleApplyPromo}
+          handleCheckout={handleCheckout}
+          openShopPage={openShopPage}
+          openManageAccountPage={openManageAccountPage}
+        />
+
+        <FreelancerDetailsModal
+          detailFreelancer={detailFreelancer}
+          detailRank={detailRank}
+          totalFreelancers={freelancers.length}
+          onClose={() => setDetailFreelancer(null)}
+        />
+
+        <MessageFreelancerModal
+          selectedFreelancer={selectedFreelancer}
+          hireTitle={hireTitle}
+          setHireTitle={setHireTitle}
+          hireMessage={hireMessage}
+          setHireMessage={setHireMessage}
+          onClose={() => {
+            setSelectedFreelancer(null);
+            setHireTitle('');
+          }}
+          onSubmit={handleSendHire}
+        />
+
+        {showFloatingCart && (
+          <FloatingCartButton
+            isCategoryRoute={isStoreCategoryRoute}
+            floatingCartRef={floatingCartRef}
+            cartPos={cartPos}
+            isDraggingCart={isDraggingCart}
+            totalItems={totalItems}
+            onPointerDown={handleFloatingCartPointerDown}
+            onClick={handleFloatingCartClick}
+          />
+        )}
+
+        {isBootLoading && <FyvoraLoader fullScreen />}
+        <ToastNotification message={toast} />
+      </div>
+    </FyvoraContext.Provider>
+  );
+}

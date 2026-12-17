@@ -1,0 +1,223 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-dm-sans), "DM Sans", system-ui, -apple-system, sans-serif;
+  }
+
+  body {
+    background-color: #ffffff;
+    color: #1e293b;
+    font-style: normal;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  * {
+    font-style: normal !important;
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.thin-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(47, 117, 114, 0.25) transparent;
+}
+.thin-scrollbar::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+.thin-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+  margin: 10px 0;
+}
+.thin-scrollbar::-webkit-scrollbar-thumb {
+  background-color: rgba(47, 117, 114, 0.25);
+  border-radius: 9999px;
+}
+.thin-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(47, 117, 114, 0.45);
+}
+
+.protected-media {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+@keyframes fyvora-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.fyvora-marquee-viewport {
+  overflow: hidden;
+}
+
+.animate-fyvora-marquee {
+  display: flex;
+  width: max-content;
+  animation: fyvora-marquee 30s linear infinite;
+  will-change: transform;
+}
+
+.animate-fyvora-marquee-slow {
+  animation-duration: 36s;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .fyvora-marquee-viewport:hover .animate-fyvora-marquee {
+    animation-play-state: paused;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fyvora-marquee-viewport {
+    overflow-x: auto;
+  }
+  .animate-fyvora-marquee {
+    animation: none;
+  }
+  .fyvora-loader-ring {
+    animation: none !important;
+  }
+  .fyvora-lock-shine::after {
+    animation: none !important;
+  }
+}
+
+/* Fyvora 3D Orbital Loader */
+.fyvora-loader-page {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.fyvora-loader-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  position: relative;
+  width: 190px;
+  height: 190px;
+  perspective: 900px;
+}
+
+.fyvora-loader-label {
+  color: #2f7572;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: lowercase;
+}
+
+.fyvora-loader-ring {
+  width: 190px;
+  height: 190px;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  position: absolute;
+  will-change: transform;
+}
+
+.fyvora-loader-ring:nth-child(1) {
+  border-bottom: 8px solid #2f7572;
+  animation: fyvora-rotate1 2s linear infinite;
+}
+
+.fyvora-loader-ring:nth-child(2) {
+  border-bottom: 8px solid #e99eb2;
+  animation: fyvora-rotate2 2s linear infinite;
+}
+
+.fyvora-loader-ring:nth-child(3) {
+  border-bottom: 8px solid #5cbdb9;
+  animation: fyvora-rotate3 2s linear infinite;
+}
+
+.fyvora-loader-ring:nth-child(4) {
+  border-bottom: 8px solid #9bd7d4;
+  animation: fyvora-rotate4 2s linear infinite;
+}
+
+@keyframes fyvora-rotate1 {
+  from {
+    transform: rotateX(50deg) rotateZ(110deg);
+  }
+  to {
+    transform: rotateX(50deg) rotateZ(470deg);
+  }
+}
+
+@keyframes fyvora-rotate2 {
+  from {
+    transform: rotateX(20deg) rotateY(50deg) rotateZ(20deg);
+  }
+  to {
+    transform: rotateX(20deg) rotateY(50deg) rotateZ(380deg);
+  }
+}
+
+@keyframes fyvora-rotate3 {
+  from {
+    transform: rotateX(40deg) rotateY(130deg) rotateZ(450deg);
+  }
+  to {
+    transform: rotateX(40deg) rotateY(130deg) rotateZ(90deg);
+  }
+}
+
+@keyframes fyvora-rotate4 {
+  from {
+    transform: rotateX(70deg) rotateZ(270deg);
+  }
+  to {
+    transform: rotateX(70deg) rotateZ(630deg);
+  }
+}
+
+/* Classic subtle pearl sheen across the Locked Download badge */
+@keyframes fyvora-sheen-sweep {
+  0% {
+    transform: translateX(-140%) skewX(-20deg);
+  }
+  45%,
+  100% {
+    transform: translateX(240%) skewX(-20deg);
+  }
+}
+
+.fyvora-lock-shine {
+  position: relative;
+  overflow: hidden;
+}
+
+.fyvora-lock-shine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 55%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.85),
+    rgba(92, 189, 185, 0.25),
+    transparent
+  );
+  animation: fyvora-sheen-sweep 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
