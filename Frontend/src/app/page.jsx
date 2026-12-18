@@ -3,6 +3,7 @@
 import React, { useEffect } from 'react';
 import CategorySection from '@/components/home/CategorySection';
 import CustomTemplateSection from '@/components/home/CustomTemplateSection';
+import FaqSection from '@/components/home/FaqSection';
 import FreelancersSection from '@/components/home/FreelancersSection';
 import HeroSection from '@/components/home/HeroSection';
 import ReviewsSection from '@/components/home/ReviewsSection';
@@ -62,6 +63,7 @@ export default function HomePage() {
       />
       <ReviewsSection />
       <WhyFyvoraSection />
+      <FaqSection />
     </main>
   );
 }

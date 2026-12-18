@@ -12,6 +12,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import ToastNotification from '@/components/common/ToastNotification';
 import Footer from '@/components/layout/Footer';
 import Navbar from '@/components/layout/Navbar';
+import FyvoraEntranceLoader from '@/components/loaders/FyvoraEntranceLoader';
 import FyvoraLoader from '@/components/loaders/FyvoraLoader';
 import FreelancerDetailsModal from '@/components/modals/FreelancerDetailsModal';
 import MessageFreelancerModal from '@/components/modals/MessageFreelancerModal';
@@ -125,8 +126,12 @@ export function FyvoraProvider({ children }) {
   const domainSelectRef = useRef(null);
   const specialistSelectRef = useRef(null);
 
-  // Boot Loader & Toast
+  // Boot Entrance Splash, Route Loader & Toast
   const [isBootLoading, setIsBootLoading] = useState(true);
+  const [isBootExiting, setIsBootExiting] = useState(false);
+  const [isRouteLoading, setIsRouteLoading] = useState(false);
+  const routeSafetyTimerRef = useRef(null);
+  const routeHideTimerRef = useRef(null);
   const [toast, setToast] = useState(null);
 
   const showToast = (message) => {
@@ -179,8 +184,12 @@ export function FyvoraProvider({ children }) {
       );
     }
 
-    const bootTimer = setTimeout(() => setIsBootLoading(false), 650);
-    return () => clearTimeout(bootTimer);
+    const exitTimer = setTimeout(() => setIsBootExiting(true), 850);
+    const bootTimer = setTimeout(() => setIsBootLoading(false), 1150);
+    return () => {
+      clearTimeout(exitTimer);
+      clearTimeout(bootTimer);
+    };
   }, []);
 
   // Persist non-empty cart locally; remove key when cart is empty after hydration
@@ -306,6 +315,18 @@ export function FyvoraProvider({ children }) {
     }
 
     setPreviousPath(stack.length >= 2 ? stack[stack.length - 2] : null);
+
+    if (routeSafetyTimerRef.current) {
+      clearTimeout(routeSafetyTimerRef.current);
+      routeSafetyTimerRef.current = null;
+    }
+    if (routeHideTimerRef.current) clearTimeout(routeHideTimerRef.current);
+    routeHideTimerRef.current = setTimeout(() => {
+      setIsRouteLoading(false);
+    }, 260);
+    return () => {
+      if (routeHideTimerRef.current) clearTimeout(routeHideTimerRef.current);
+    };
   }, [pathname]);
 
   useEscapeKey(() => {
@@ -340,6 +361,20 @@ export function FyvoraProvider({ children }) {
   );
 
   // Route Navigation Helpers
+  const pushRoute = (targetUrl) => {
+    const nextPath = String(targetUrl || '/').split('#')[0].split('?')[0] || '/';
+    if (nextPath !== pathname) {
+      if (routeHideTimerRef.current) clearTimeout(routeHideTimerRef.current);
+      if (routeSafetyTimerRef.current) clearTimeout(routeSafetyTimerRef.current);
+      setIsRouteLoading(true);
+      routeSafetyTimerRef.current = setTimeout(() => {
+        setIsRouteLoading(false);
+        routeSafetyTimerRef.current = null;
+      }, 4000);
+    }
+    router.push(targetUrl);
+  };
+
   const goHome = (scrollToId = null) => {
     setMobileMenuOpen(false);
     setAccountMenuOpen(false);
@@ -354,7 +389,7 @@ export function FyvoraProvider({ children }) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
-    router.push(scrollToId ? `/#${scrollToId}` : '/');
+    pushRoute(scrollToId ? `/#${scrollToId}` : '/');
   };
 
   const openCategoryPage = (categoryId) => {
@@ -362,26 +397,26 @@ export function FyvoraProvider({ children }) {
     const slug = cat?.slug || categoryId;
     setMobileMenuOpen(false);
     setAccountMenuOpen(false);
-    router.push(`/store/${slug}`);
+    pushRoute(`/store/${slug}`);
   };
 
   const openCustomTemplatePage = (customCatId) => {
     setMobileMenuOpen(false);
     setAccountMenuOpen(false);
-    router.push(`/custom-template/${customCatId}`);
+    pushRoute(`/custom-template/${customCatId}`);
   };
 
   const openShopPage = (initialQuery = '') => {
     setMobileMenuOpen(false);
     setAccountMenuOpen(false);
     const trimmed = String(initialQuery || '').trim();
-    router.push(trimmed ? `/shop?q=${encodeURIComponent(trimmed)}` : '/shop');
+    pushRoute(trimmed ? `/shop?q=${encodeURIComponent(trimmed)}` : '/shop');
   };
 
   const openProductPage = (product) => {
     setMobileMenuOpen(false);
     setAccountMenuOpen(false);
-    router.push(getProductUrl(product, pathname));
+    pushRoute(getProductUrl(product, pathname));
   };
 
   const goBack = (fallbackUrl = '/') => {
@@ -394,17 +429,17 @@ export function FyvoraProvider({ children }) {
       stack.length >= 2 ? stack[stack.length - 2] : previousPath;
     if (prevTarget && prevTarget !== currentFullPath) {
       navigatingBackRef.current = true;
-      router.push(prevTarget);
+      pushRoute(prevTarget);
       return;
     }
-    router.push(fallbackUrl || '/');
+    pushRoute(fallbackUrl || '/');
   };
 
   const openLoginPage = (mode = 'login') => {
     setAuthError('');
     setMobileMenuOpen(false);
     setAccountMenuOpen(false);
-    router.push(mode === 'signup' ? '/login?mode=signup' : '/login');
+    pushRoute(mode === 'signup' ? '/login?mode=signup' : '/login');
   };
 
   const openManageAccountPage = () => {
@@ -416,7 +451,7 @@ export function FyvoraProvider({ children }) {
     setSpecialistSelectOpen(false);
     setMobileMenuOpen(false);
     setAccountMenuOpen(false);
-    router.push('/account');
+    pushRoute('/account');
   };
 
   const openFreelancersChatPage = () => {
@@ -426,13 +461,13 @@ export function FyvoraProvider({ children }) {
     }
     setMobileMenuOpen(false);
     setAccountMenuOpen(false);
-    router.push('/freelancers-chat');
+    pushRoute('/freelancers-chat');
   };
 
   const openAboutPage = () => {
     setMobileMenuOpen(false);
     setAccountMenuOpen(false);
-    router.push('/about');
+    pushRoute('/about');
   };
 
   // Cart Actions
@@ -853,7 +888,7 @@ export function FyvoraProvider({ children }) {
         confirmPassword: '',
       });
       showToast(`Welcome to Fyvora, ${fullName}! Account Type: Student`);
-      router.push('/');
+      pushRoute('/');
       return;
     }
 
@@ -896,7 +931,7 @@ export function FyvoraProvider({ children }) {
       confirmPassword: '',
     }));
     showToast(`Signed in as ${signedInUser.name}`);
-    router.push('/');
+    pushRoute('/');
   };
 
   const handleGoogleDirectLogin = () => {
@@ -1082,7 +1117,7 @@ export function FyvoraProvider({ children }) {
     setMobileMenuOpen(false);
     setAccountMenuOpen(false);
     if (pathname.startsWith('/account') || pathname.startsWith('/freelancers-chat')) {
-      router.push('/');
+      pushRoute('/');
     }
     showToast('Signed out of Fyvora');
   };
@@ -1299,7 +1334,8 @@ export function FyvoraProvider({ children }) {
           />
         )}
 
-        {isBootLoading && <FyvoraLoader fullScreen />}
+        {isBootLoading && <FyvoraEntranceLoader isExiting={isBootExiting} />}
+        {!isBootLoading && isRouteLoading && <FyvoraLoader fullScreen />}
         <ToastNotification message={toast} />
       </div>
     </FyvoraContext.Provider>

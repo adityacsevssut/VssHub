@@ -221,3 +221,25 @@
   animation: fyvora-sheen-sweep 3.2s ease-in-out infinite;
   pointer-events: none;
 }
+
+/* Smooth initial entrance splash reveal */
+@keyframes fyvora-entrance-fade-scale {
+  0% {
+    opacity: 0.72;
+    transform: translateY(4px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.fyvora-entrance-reveal {
+  animation: fyvora-entrance-fade-scale 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fyvora-entrance-reveal {
+    animation: none;
+  }
+}
