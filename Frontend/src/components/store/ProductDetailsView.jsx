@@ -4,6 +4,7 @@ import React from 'react';
 import {
   ChevronLeft,
   ChevronRight,
+  Download,
   ExternalLink,
   Heart,
   ShoppingBag,
@@ -21,10 +22,12 @@ export default function ProductDetailsView({
   productSwipeRef,
   wishlistedProducts,
   cart,
+  purchasedProductIds = [],
   totalItems,
   goBackFromProduct,
   setBagOpen,
   toggleWishlist,
+  downloadFreeProduct,
   addToCart,
   openProductPage,
 }) {
@@ -50,6 +53,7 @@ export default function ProductDetailsView({
     : Math.max(1, Math.round(selectedProduct.price * 0.9));
   const isSaved = !!wishlistedProducts[selectedProduct.id];
   const inBagItem = cart.find((c) => c.id === selectedProduct.id);
+  const isPurchased = purchasedProductIds.includes(selectedProduct.id);
   const productCat = CATEGORIES.find((c) => c.id === selectedProduct.categoryId);
   const relatedItems = products
     .filter(
@@ -498,7 +502,25 @@ export default function ProductDetailsView({
 
             {/* Desktop Classic Oval Action Row */}
             <div className="hidden sm:flex flex-wrap items-center gap-3 pt-4 border-t border-slate-100">
-              {inBagItem ? (
+              {isFreeItem ? (
+                <button
+                  type="button"
+                  onClick={() => downloadFreeProduct(selectedProduct)}
+                  className="px-7 py-2.5 rounded-full bg-[#ebf6f5] hover:bg-[#dcefed] border border-[#cde4e1] hover:border-[#2f7572] text-[#2f7572] text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>Download</span>
+                </button>
+              ) : isPurchased ? (
+                <button
+                  type="button"
+                  onClick={() => downloadFreeProduct(selectedProduct)}
+                  className="px-7 py-2.5 rounded-full bg-[#2f7572] hover:bg-[#245e5b] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>Download ZIP</span>
+                </button>
+              ) : inBagItem ? (
                 <>
                   <span className="px-6 py-2.5 rounded-full bg-[#ebf6f5] border border-[#cde4e1] text-[#2f7572] text-sm font-semibold inline-flex items-center justify-center gap-2">
                     <ShoppingBag className="w-4 h-4" />
@@ -633,7 +655,25 @@ export default function ProductDetailsView({
             </a>
           )}
 
-          {inBagItem ? (
+          {isFreeItem ? (
+            <button
+              type="button"
+              onClick={() => downloadFreeProduct(selectedProduct)}
+              className="flex-1 py-2.5 px-4 rounded-full bg-[#ebf6f5] hover:bg-[#dcefed] border border-[#cde4e1] hover:border-[#2f7572] text-[#2f7572] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Download</span>
+            </button>
+          ) : isPurchased ? (
+            <button
+              type="button"
+              onClick={() => downloadFreeProduct(selectedProduct)}
+              className="flex-1 py-2.5 px-4 rounded-full bg-[#2f7572] hover:bg-[#245e5b] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Download ZIP</span>
+            </button>
+          ) : inBagItem ? (
             <>
               <span className="flex-1 py-2.5 px-4 rounded-full bg-[#ebf6f5] border border-[#cde4e1] text-[#2f7572] text-xs font-semibold inline-flex items-center justify-center gap-1.5">
                 <ShoppingBag className="w-3.5 h-3.5" />

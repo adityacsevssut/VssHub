@@ -155,3 +155,133 @@ export function triggerProjectZipDownload(req) {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2500);
 }
+
+/** Build and download a valid ZIP package for a free or purchased Fyvora Store product. */
+export function triggerProductZipDownload(product) {
+  if (typeof window === 'undefined' || !product) return;
+  const safeSlug = String(product.title || 'fyvora-resource')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+  const filename = `${safeSlug || 'fyvora-resource'}.zip`;
+  const isFree = Number(product.price) === 0;
+
+  const lines = [
+    `FYVORA DIGITAL RESOURCE ARCHIVE`,
+    `===============================`,
+    `Title       : ${product.title}`,
+    `Format      : ${product.format || 'Digital File'}`,
+    `Source      : ${product.seller || 'Fyvora Store'}`,
+    `Access      : ${isFree ? 'Free Resource' : `Verified Purchase (INR ${product.price})`}`,
+    ``,
+    `Description:`,
+    product.description || 'Campus digital resource downloaded from Fyvora.',
+  ];
+
+  if (Array.isArray(product.techStack) && product.techStack.length > 0) {
+    lines.push('', `Tech Stack: ${product.techStack.join(', ')}`);
+  }
+  if (product.whatYouGet) {
+    lines.push(
+      '',
+      `Sheet Summary:`,
+      `- Volume     : ${product.whatYouGet.totalQuestions}`,
+      `- Categories : ${product.whatYouGet.questionCategory}`,
+      `- Solutions  : ${product.whatYouGet.solutionsAvailable}`,
+      `- Topics     : ${product.whatYouGet.topicsCovered}`
+    );
+  }
+  if (product.notesDetails) {
+    lines.push(
+      '',
+      `Notes Summary:`,
+      `- Volume     : ${product.notesDetails.totalNotes}`,
+      `- Category   : ${product.notesDetails.notesCategory}`,
+      `- Visuals    : ${product.notesDetails.visualsIncluded}`,
+      `- Topics     : ${product.notesDetails.topicsCovered}`
+    );
+  }
+
+  const manifest = JSON.stringify(
+    {
+      id: product.id,
+      title: product.title,
+      categoryId: product.categoryId,
+      subType: product.subType || null,
+      format: product.format || 'Digital File',
+      price: 0,
+      techStack: product.techStack || null,
+      whatYouGet: product.whatYouGet || null,
+      notesDetails: product.notesDetails || null,
+      downloadedAt: new Date().toISOString(),
+    },
+    null,
+    2
+  );
+
+  const blob = createProjectZipBlob([
+    { name: 'README.txt', content: lines.join('\n') },
+    { name: 'resource-manifest.json', content: manifest },
+  ]);
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2500);
+}
+
+/** Build and download one combined ZIP bundle containing multiple purchased store products. */
+export function triggerAllPurchasedZipDownload(items = []) {
+  if (typeof window === 'undefined' || !Array.isArray(items) || items.length === 0) return;
+  const files = [
+    {
+      name: 'README.txt',
+      content: [
+        'FYVORA MY PRODUCT — COMPLETE BUNDLE',
+        '===================================',
+        `Included Files: ${items.length}`,
+        '',
+        ...items.map(
+          (item, idx) =>
+            `${idx + 1}. ${item.title} [${item.format || 'Digital File'}] — Order ${item.orderId || 'Verified'}`
+        ),
+      ].join('\n'),
+    },
+  ];
+  items.forEach((item, idx) => {
+    const slug = String(item.title || `resource-${idx + 1}`)
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '');
+    files.push({
+      name: `${String(idx + 1).padStart(2, '0')}-${slug}/resource-info.json`,
+      content: JSON.stringify(
+        {
+          id: item.id,
+          title: item.title,
+          format: item.format,
+          orderId: item.orderId || null,
+          description: item.description,
+          techStack: item.techStack || null,
+          whatYouGet: item.whatYouGet || null,
+          notesDetails: item.notesDetails || null,
+        },
+        null,
+        2
+      ),
+    });
+  });
+
+  const blob = createProjectZipBlob(files);
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'fyvora-my-products-bundle.zip';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2500);
+}

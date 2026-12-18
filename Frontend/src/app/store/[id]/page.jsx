@@ -21,6 +21,7 @@ export default function StoreCategoryPage() {
   const {
     products,
     cart,
+    purchasedProductIds,
     wishlistedProducts,
     goHome,
     openProductPage,
@@ -68,9 +69,7 @@ export default function StoreCategoryPage() {
 
   const hasActiveCategoryFilter =
     (selectedCategoryId === 'resume-cv' && categoryTypeFilter !== 'all') ||
-    ((selectedCategoryId === 'resume-cv' ||
-      selectedCategoryId === 'ppt-templates') &&
-      categoryFreeOnly) ||
+    categoryFreeOnly ||
     (selectedCategoryId === 'dsa-coding' && dsaMainFilter !== 'all') ||
     sortBy === 'price-asc' ||
     sortBy === 'price-desc';
@@ -85,11 +84,7 @@ export default function StoreCategoryPage() {
     activeDsaGroup ? activeDsaGroup.label : null,
     activeDsaSub ? activeDsaSub.label : null,
     activeDsaResourceLabel,
-    (selectedCategoryId === 'resume-cv' ||
-      selectedCategoryId === 'ppt-templates') &&
-    categoryFreeOnly
-      ? 'Free'
-      : null,
+    categoryFreeOnly ? 'Free' : null,
     sortBy === 'price-asc'
       ? 'Low to High'
       : sortBy === 'price-desc'
@@ -111,11 +106,7 @@ export default function StoreCategoryPage() {
     if (selectedCategoryId === 'resume-cv' && categoryTypeFilter !== 'all') {
       list = list.filter((p) => p.subType === categoryTypeFilter);
     }
-    if (
-      (selectedCategoryId === 'resume-cv' ||
-        selectedCategoryId === 'ppt-templates') &&
-      categoryFreeOnly
-    ) {
+    if (categoryFreeOnly) {
       list = list.filter((p) => Number(p.price) === 0);
     }
     if (selectedCategoryId === 'dsa-coding' && dsaMainFilter !== 'all') {
@@ -197,6 +188,7 @@ export default function StoreCategoryPage() {
       totalCategoryItems={totalCategoryItems}
       displayedProducts={displayedProducts}
       cart={cart}
+      purchasedProductIds={purchasedProductIds}
       wishlistedProducts={wishlistedProducts}
       goHome={handleBackToStore}
       backLabel="Back to Store"

@@ -17,9 +17,11 @@ export default function ProductRouteContainer({
     products,
     wishlistedProducts,
     cart,
+    purchasedProductIds,
     totalItems,
     setBagOpen,
     toggleWishlist,
+    downloadFreeProduct,
     addToCart,
     openProductPage,
     goBack,
@@ -70,10 +72,12 @@ export default function ProductRouteContainer({
       productSwipeRef={productSwipeRef}
       wishlistedProducts={wishlistedProducts}
       cart={cart}
+      purchasedProductIds={purchasedProductIds}
       totalItems={totalItems}
       goBackFromProduct={handleBack}
       setBagOpen={setBagOpen}
       toggleWishlist={toggleWishlist}
+      downloadFreeProduct={downloadFreeProduct}
       addToCart={addToCart}
       openProductPage={openProductPage}
     />

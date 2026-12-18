@@ -11,7 +11,7 @@ export default function CategorySection({ categoryCounts, onSelectCategory }) {
       className="scroll-mt-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-6 sm:pt-10 sm:pb-8"
     >
       <div className="mb-4 sm:mb-5">
-        <SectionHeading>FYVORA STORE</SectionHeading>
+        <SectionHeading>Get Pre-Customised Template</SectionHeading>
       </div>
 
       {/* Responsive Grid: 2 columns on mobile (2x2), 4 columns on md+ (4x1) */}

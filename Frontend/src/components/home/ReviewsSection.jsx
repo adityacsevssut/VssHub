@@ -4,8 +4,9 @@ import React, { useEffect, useRef } from 'react';
 import { ChevronLeft, ChevronRight, Star } from 'lucide-react';
 import EmptyPageNotice from '@/components/common/EmptyPageNotice';
 import SectionHeading from '@/components/common/SectionHeading';
+import { STUDENT_REVIEWS } from '@/data/reviews';
 
-export default function ReviewsSection({ reviews = [] }) {
+export default function ReviewsSection({ reviews = STUDENT_REVIEWS }) {
   const reviewTrackRef = useRef(null);
   const reviewTweenRef = useRef(null);
 
@@ -100,11 +101,17 @@ export default function ReviewsSection({ reviews = [] }) {
                       </p>
                     </div>
                     <div className="mt-6 pt-4 border-t border-[#eef5f4] flex items-center gap-3">
-                      <img
-                        src={rev.avatar}
-                        alt={rev.name}
-                        className="w-10 h-10 rounded-full object-cover border border-[#e5eeee]"
-                      />
+                      {rev.avatar ? (
+                        <img
+                          src={rev.avatar}
+                          alt={rev.name}
+                          className="w-10 h-10 rounded-full object-cover border border-[#e5eeee] shrink-0"
+                        />
+                      ) : (
+                        <div className="w-10 h-10 rounded-full bg-[#ebf6f5] border border-[#dceae8] text-[#2f7572] font-bold text-xs flex items-center justify-center shrink-0">
+                          {(rev.name?.trim()?.[0] || 'S').toUpperCase()}
+                        </div>
+                      )}
                       <div>
                         <p className="text-sm font-semibold text-slate-900">
                           {rev.name}

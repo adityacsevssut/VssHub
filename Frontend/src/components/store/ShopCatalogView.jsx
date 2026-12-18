@@ -9,6 +9,7 @@ import { CATEGORIES } from '@/data/categories';
 export default function ShopCatalogView({
   products,
   cart = [],
+  purchasedProductIds = [],
   displayedProducts,
   categoryCounts,
   shopSearch,
@@ -109,6 +110,7 @@ export default function ShopCatalogView({
             <div className="space-y-1.5">
               {[
                 { id: 'all', label: 'All Prices' },
+                { id: 'free', label: 'Free Resources' },
                 { id: 'under100', label: 'Under ₹100' },
                 { id: '100to129', label: '₹100 – ₹129' },
                 { id: '130plus', label: '₹130 & Above' },
@@ -170,7 +172,9 @@ export default function ShopCatalogView({
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
               {displayedProducts.map((item) => {
+                const isFreeItem = Number(item.price) === 0;
                 const isInCart = cart.some((c) => c.id === item.id);
+                const isPurchased = purchasedProductIds.includes(item.id);
                 return (
                 <div
                   key={item.id}
@@ -208,25 +212,47 @@ export default function ShopCatalogView({
                     </div>
 
                     <div className="mt-4 pt-3 border-t border-[#eef5f4] flex items-center justify-between">
-                      <div className="flex items-baseline gap-1.5">
-                        <span className="text-base font-bold text-[#2f7572]">
-                          ₹{item.price}
-                        </span>
-                        <span className="text-xs text-slate-400 line-through">
-                          ₹{item.originalPrice}
-                        </span>
-                      </div>
-                      {isInCart ? (
-                        <span className="px-3.5 py-1.5 rounded-full bg-[#ebf6f5] border border-[#cde4e1] text-[#2f7572] text-xs font-semibold">
-                          Added to bag
-                        </span>
-                      ) : (
+                      {isFreeItem ? (
                         <button
-                          onClick={() => addToCart(item)}
-                          className="px-3.5 py-1.5 rounded-full bg-[#fbe3e8] hover:bg-[#f6d3db] text-[#2f7572] text-xs font-semibold transition-colors cursor-pointer"
+                          type="button"
+                          onClick={() => openProductPage(item)}
+                          className="w-full py-2 px-4 rounded-full bg-[#ebf6f5] hover:bg-[#dcefed] border border-[#cde4e1] hover:border-[#2f7572] text-[#2f7572] text-xs font-bold text-center transition-colors cursor-pointer"
                         >
-                          Add to Bag
+                          Free
                         </button>
+                      ) : (
+                        <>
+                          <div className="flex items-baseline gap-1.5">
+                            <span className="text-base font-bold text-[#2f7572]">
+                              ₹{item.price}
+                            </span>
+                            {item.originalPrice > item.price && (
+                              <span className="text-xs text-slate-400 line-through">
+                                ₹{item.originalPrice}
+                              </span>
+                            )}
+                          </div>
+                          {isPurchased ? (
+                            <button
+                              type="button"
+                              onClick={() => openProductPage(item)}
+                              className="px-3.5 py-1.5 rounded-full bg-[#2f7572] hover:bg-[#245e5b] text-white text-xs font-semibold transition-colors cursor-pointer"
+                            >
+                              Purchased
+                            </button>
+                          ) : isInCart ? (
+                            <span className="px-3.5 py-1.5 rounded-full bg-[#ebf6f5] border border-[#cde4e1] text-[#2f7572] text-xs font-semibold">
+                              Added to bag
+                            </span>
+                          ) : (
+                            <button
+                              onClick={() => addToCart(item)}
+                              className="px-3.5 py-1.5 rounded-full bg-[#fbe3e8] hover:bg-[#f6d3db] text-[#2f7572] text-xs font-semibold transition-colors cursor-pointer"
+                            >
+                              Add to Bag
+                            </button>
+                          )}
+                        </>
                       )}
                     </div>
                   </div>

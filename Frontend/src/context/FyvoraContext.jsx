@@ -23,6 +23,8 @@ import {
   CUSTOM_TEMPLATE_CATEGORIES,
   findStoreCategory,
 } from '@/data/categories';
+import { SEED_FREELANCERS } from '@/data/freelancers';
+import { INITIAL_PRODUCTS } from '@/data/products';
 import { useDraggableCart } from '@/hooks/useDraggableCart';
 import { useEscapeKey, useOutsideDismiss } from '@/hooks/useOutsideDismiss';
 import { useScrolled } from '@/hooks/useScrolled';
@@ -40,6 +42,7 @@ import {
   getFreelancerDomainOption,
   parseHostelInfo,
 } from '@/utils/freelancer';
+import { triggerProductZipDownload } from '@/utils/zipBuilder';
 
 const FyvoraContext = createContext(null);
 
@@ -62,12 +65,13 @@ export function FyvoraProvider({ children }) {
   const accountMenuRef = useRef(null);
 
   // Wishlist & Catalog
-  const products = useMemo(() => [], []);
+  const products = useMemo(() => INITIAL_PRODUCTS, []);
   const [wishlistedProducts, setWishlistedProducts] = useState({});
   const [heroQuery, setHeroQuery] = useState('');
 
-  // Cart & Shopping Bag State
+  // Cart, Purchases & Shopping Bag State
   const [cart, setCart] = useState([]);
+  const [purchasedByUser, setPurchasedByUser] = useState({});
   const [cartHydrated, setCartHydrated] = useState(false);
   const [bagOpen, setBagOpen] = useState(false);
   const [promoInput, setPromoInput] = useState('');
@@ -82,7 +86,7 @@ export function FyvoraProvider({ children }) {
   } = useDraggableCart(() => setBagOpen(true));
 
   // Interactive Campus State & Modals
-  const [freelancers, setFreelancers] = useState([]);
+  const [freelancers, setFreelancers] = useState(SEED_FREELANCERS);
   const [detailFreelancer, setDetailFreelancer] = useState(null);
   const [selectedFreelancer, setSelectedFreelancer] = useState(null);
   const [hireTitle, setHireTitle] = useState('');
@@ -172,9 +176,25 @@ export function FyvoraProvider({ children }) {
     }
     setCartHydrated(true);
 
+    const storedPurchases = loadJsonStorage('fyvora_purchased_products', {});
+    if (
+      storedPurchases &&
+      typeof storedPurchases === 'object' &&
+      !Array.isArray(storedPurchases)
+    ) {
+      setPurchasedByUser(storedPurchases);
+    }
+
     const customFreelancers = loadJsonStorage('fyvora_custom_freelancers', []);
     if (Array.isArray(customFreelancers) && customFreelancers.length > 0) {
-      setFreelancers(customFreelancers);
+      const merged = [...customFreelancers];
+      const existingIds = new Set(merged.map((item) => item?.id).filter(Boolean));
+      SEED_FREELANCERS.forEach((seed) => {
+        if (!existingIds.has(seed.id)) {
+          merged.push(seed);
+        }
+      });
+      setFreelancers(merged);
     }
 
     const storedRequests = loadJsonStorage('fyvora_freelancer_requests', []);
@@ -435,11 +455,60 @@ export function FyvoraProvider({ children }) {
     pushRoute(fallbackUrl || '/');
   };
 
-  const openLoginPage = (mode = 'login') => {
+  const resolvePostAuthDestination = () => {
+    const search = typeof window !== 'undefined' ? window.location.search : '';
+    const redir =
+      typeof window !== 'undefined'
+        ? new URLSearchParams(search).get('redirect')
+        : null;
+    if (
+      redir &&
+      redir.startsWith('/') &&
+      !redir.startsWith('//') &&
+      !redir.startsWith('/login')
+    ) {
+      return redir;
+    }
+    if (
+      previousPath &&
+      previousPath.startsWith('/') &&
+      !previousPath.startsWith('/login')
+    ) {
+      return previousPath;
+    }
+    return '/';
+  };
+
+  const openLoginPage = (mode = 'login', redirectTarget = null) => {
     setAuthError('');
     setMobileMenuOpen(false);
     setAccountMenuOpen(false);
-    pushRoute(mode === 'signup' ? '/login?mode=signup' : '/login');
+    const search = typeof window !== 'undefined' ? window.location.search : '';
+    const currentFullPath = `${pathname}${search}`;
+    const existingRedirect =
+      typeof window !== 'undefined'
+        ? new URLSearchParams(search).get('redirect')
+        : null;
+    const rawReturn =
+      redirectTarget ||
+      (pathname !== '/login'
+        ? currentFullPath
+        : existingRedirect ||
+          (previousPath && !previousPath.startsWith('/login')
+            ? previousPath
+            : null));
+    const params = new URLSearchParams();
+    if (mode === 'signup') params.set('mode', 'signup');
+    if (
+      rawReturn &&
+      rawReturn.startsWith('/') &&
+      !rawReturn.startsWith('//') &&
+      !rawReturn.startsWith('/login')
+    ) {
+      params.set('redirect', rawReturn);
+    }
+    const qs = params.toString();
+    pushRoute(qs ? `/login?${qs}` : '/login');
   };
 
   const openManageAccountPage = () => {
@@ -464,14 +533,63 @@ export function FyvoraProvider({ children }) {
     pushRoute('/freelancers-chat');
   };
 
+  const openMyProductPage = () => {
+    if (!currentUser) {
+      openLoginPage('login', '/my-product');
+      return;
+    }
+    setBagOpen(false);
+    setMobileMenuOpen(false);
+    setAccountMenuOpen(false);
+    pushRoute('/my-product');
+  };
+
   const openAboutPage = () => {
     setMobileMenuOpen(false);
     setAccountMenuOpen(false);
     pushRoute('/about');
   };
 
-  // Cart Actions
+  // Direct ZIP Download & Paid Cart Actions
+  const downloadFreeProduct = (product) => {
+    if (!product) return;
+    triggerProductZipDownload(product);
+    showToast(`Downloading "${product.title}" ZIP`);
+  };
+
+  const normalizedPurchaseEmail = (currentUser?.email || '')
+    .trim()
+    .toLowerCase();
+  const purchasedProducts = useMemo(() => {
+    if (!normalizedPurchaseEmail) return [];
+    const list = purchasedByUser[normalizedPurchaseEmail];
+    if (!Array.isArray(list)) return [];
+    const resolved = [];
+    const seen = new Set();
+    list.forEach((entry) => {
+      const id = typeof entry === 'string' ? entry : entry?.id;
+      if (!id || seen.has(id)) return;
+      seen.add(id);
+      const base = products.find((p) => p.id === id);
+      if (typeof entry === 'string') {
+        if (base) resolved.push(base);
+      } else {
+        resolved.push(base ? { ...base, ...entry } : entry);
+      }
+    });
+    return resolved;
+  }, [normalizedPurchaseEmail, purchasedByUser, products]);
+
+  const purchasedProductIds = useMemo(
+    () => purchasedProducts.map((p) => p.id),
+    [purchasedProducts]
+  );
+
   const addToCart = (product) => {
+    if (Number(product?.price) === 0 || purchasedProductIds.includes(product?.id)) {
+      downloadFreeProduct(product);
+      return;
+    }
     if (!currentUser) {
       showToast('Please log in first to buy from Fyvora Store');
       openLoginPage('login');
@@ -543,12 +661,40 @@ export function FyvoraProvider({ children }) {
       openManageAccountPage();
       return;
     }
+    const paidItems = [...cart];
     const orderId = `FV-${Math.floor(100000 + Math.random() * 900000)}`;
-    setCheckoutOrder({ id: orderId, total: grandTotal, count: totalItems });
+    const purchasedAt = new Date().toISOString();
+    const emailKey = (currentUser.email || '').trim().toLowerCase();
+    if (emailKey) {
+      setPurchasedByUser((prev) => {
+        const existing = Array.isArray(prev[emailKey]) ? prev[emailKey] : [];
+        const newRecords = paidItems.map((item) => ({
+          ...item,
+          orderId,
+          purchasedAt,
+        }));
+        const newIdSet = new Set(newRecords.map((r) => r.id));
+        const dedupedOld = existing.filter((oldItem) => {
+          const oldId = typeof oldItem === 'string' ? oldItem : oldItem?.id;
+          return oldId && !newIdSet.has(oldId);
+        });
+        const nextMap = { ...prev, [emailKey]: [...newRecords, ...dedupedOld] };
+        saveJsonStorage('fyvora_purchased_products', nextMap);
+        return nextMap;
+      });
+    }
+    // Backend Razorpay verification hook: once POST /api/store-orders/verify succeeds, return unlocked items + orderId
+    setCheckoutOrder({
+      id: orderId,
+      total: grandTotal,
+      count: totalItems,
+      items: paidItems,
+      paymentVerified: true,
+    });
     setCart([]);
     setPromoApplied(false);
     setPromoInput('');
-    showToast(`Order ${orderId} confirmed`);
+    showToast(`Order ${orderId} confirmed — Check My Product to download`);
   };
 
   // Counts & Rankings
@@ -888,7 +1034,7 @@ export function FyvoraProvider({ children }) {
         confirmPassword: '',
       });
       showToast(`Welcome to Fyvora, ${fullName}! Account Type: Student`);
-      pushRoute('/');
+      pushRoute(resolvePostAuthDestination());
       return;
     }
 
@@ -931,7 +1077,7 @@ export function FyvoraProvider({ children }) {
       confirmPassword: '',
     }));
     showToast(`Signed in as ${signedInUser.name}`);
-    pushRoute('/');
+    pushRoute(resolvePostAuthDestination());
   };
 
   const handleGoogleDirectLogin = () => {
@@ -1116,7 +1262,11 @@ export function FyvoraProvider({ children }) {
     setBagOpen(false);
     setMobileMenuOpen(false);
     setAccountMenuOpen(false);
-    if (pathname.startsWith('/account') || pathname.startsWith('/freelancers-chat')) {
+    if (
+      pathname.startsWith('/account') ||
+      pathname.startsWith('/freelancers-chat') ||
+      pathname.startsWith('/my-product')
+    ) {
       pushRoute('/');
     }
     showToast('Signed out of Fyvora');
@@ -1133,6 +1283,7 @@ export function FyvoraProvider({ children }) {
   const isLoginRoute = pathname.startsWith('/login');
   const isAccountRoute = pathname.startsWith('/account');
   const isFreelancersChatRoute = pathname.startsWith('/freelancers-chat');
+  const isMyProductRoute = pathname.startsWith('/my-product');
   const isPreviewRoute = pathname.startsWith('/preview');
 
   const showNavbar = isHomeRoute || (isShopRoute && !isProductRoute);
@@ -1141,6 +1292,7 @@ export function FyvoraProvider({ children }) {
     !isLoginRoute &&
     !isAccountRoute &&
     !isFreelancersChatRoute &&
+    !isMyProductRoute &&
     !isProductRoute &&
     !isPreviewRoute &&
     currentUser &&
@@ -1183,6 +1335,8 @@ export function FyvoraProvider({ children }) {
     freelancerRanks,
     heroQuery,
     setHeroQuery,
+    purchasedProducts,
+    purchasedProductIds,
     wishlistedProducts,
     cart,
     totalItems,
@@ -1221,9 +1375,11 @@ export function FyvoraProvider({ children }) {
     openProductPage,
     openLoginPage,
     openManageAccountPage,
+    openMyProductPage,
     openFreelancersChatPage,
     openAboutPage,
     toggleWishlist,
+    downloadFreeProduct,
     addToCart,
     acceptFreelancerRequest,
     updateFreelancerRequest,
@@ -1256,8 +1412,10 @@ export function FyvoraProvider({ children }) {
             goHome={goHome}
             openLoginPage={openLoginPage}
             openManageAccountPage={openManageAccountPage}
+            openMyProductPage={openMyProductPage}
             openFreelancersChatPage={openFreelancersChatPage}
             openAboutPage={openAboutPage}
+            purchasedCount={purchasedProducts.length}
             freelancerRequestCount={visibleFreelancerRequests.length}
             handleLogout={handleLogout}
             setBagOpen={setBagOpen}
@@ -1298,6 +1456,7 @@ export function FyvoraProvider({ children }) {
           removeFromCart={removeFromCart}
           handleApplyPromo={handleApplyPromo}
           handleCheckout={handleCheckout}
+          openMyProductPage={openMyProductPage}
           openShopPage={openShopPage}
           openManageAccountPage={openManageAccountPage}
         />

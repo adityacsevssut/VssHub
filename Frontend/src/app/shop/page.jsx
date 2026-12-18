@@ -13,6 +13,7 @@ function ShopPageContent() {
   const {
     products,
     cart,
+    purchasedProductIds,
     categoryCounts,
     previousPath,
     goBack,
@@ -42,11 +43,13 @@ function ShopPageContent() {
         (p) =>
           p.title.toLowerCase().includes(q) ||
           p.description.toLowerCase().includes(q) ||
-          p.seller.toLowerCase().includes(q) ||
-          p.badge.toLowerCase().includes(q)
+          (p.seller || '').toLowerCase().includes(q) ||
+          (p.badge || '').toLowerCase().includes(q)
       );
     }
-    if (budgetFilter === 'under100') {
+    if (budgetFilter === 'free') {
+      list = list.filter((p) => Number(p.price) === 0);
+    } else if (budgetFilter === 'under100') {
       list = list.filter((p) => p.price < 100);
     } else if (budgetFilter === '100to129') {
       list = list.filter((p) => p.price >= 100 && p.price <= 129);
@@ -71,6 +74,7 @@ function ShopPageContent() {
     <ShopCatalogView
       products={products}
       cart={cart}
+      purchasedProductIds={purchasedProductIds}
       displayedProducts={displayedProducts}
       categoryCounts={categoryCounts}
       shopSearch={shopSearch}
