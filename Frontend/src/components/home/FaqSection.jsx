@@ -10,7 +10,7 @@ export default function FaqSection() {
   return (
     <section
       id="faq-section"
-      className="bg-white py-10 sm:py-14 border-t border-[#e5eeee]"
+      className="scroll-mt-20 bg-white py-10 sm:py-14 border-t border-[#e5eeee]"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-10 items-start">
