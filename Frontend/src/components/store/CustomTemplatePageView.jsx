@@ -4,16 +4,12 @@ import React, { useState } from 'react';
 import {
   AlertCircle,
   Check,
-  ChevronRight,
-  Lock,
-  MessageSquare,
   SlidersHorizontal,
-  Star,
   X,
 } from 'lucide-react';
 import BackButton from '@/components/common/BackButton';
 import EmptyPageNotice from '@/components/common/EmptyPageNotice';
-import { getFreelancerCustomMeta, parseHostelInfo } from '@/utils/freelancer';
+import FreelancerCard from '@/components/common/FreelancerCard';
 
 const EMPTY_CUSTOM_TEXT = {
   'graphic-design': 'Graphic designers joining soon.',
@@ -263,167 +259,27 @@ export default function CustomTemplatePageView({
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
             {displayedCustomFreelancers.map((f) => {
               const rank = freelancerRanks[f.id] || freelancers.length;
-              const parsedHostel = parseHostelInfo(f.hostel);
-              const collegeName = f.college || parsedHostel.hall;
-              const lowestCostDigits = String(
-                f.lowestProjectCost ?? f.price ?? '99'
-              ).replace(/\D/g, '');
-              const lowestCostLabel = `₹${lowestCostDigits || '99'}`;
-              const meta = getFreelancerCustomMeta(f);
-              const categorySpecificSkills =
-                activeCustomCategoryObj.filters.length > 0
-                  ? meta.coreSkills.filter((skill) =>
-                      activeCustomCategoryObj.filters.includes(skill)
-                    )
-                  : meta.coreSkills;
-              const displayCoreSkills =
-                categorySpecificSkills.length > 0
-                  ? categorySpecificSkills
-                  : meta.coreSkills;
 
               return (
-                <div
-                  key={f.id}
-                  className="group bg-white border border-[#dceae8] hover:border-[#5cbdb9] rounded-2xl overflow-hidden flex flex-col justify-between shadow-[0_10px_28px_-20px_rgba(47,117,114,0.28)] hover:shadow-[0_18px_38px_-18px_rgba(47,117,114,0.36)] hover:-translate-y-0.5 transition-all duration-200"
-                >
-                  {/* Top Studio Header Band */}
-                  <div className="px-5 pt-4 pb-4 bg-gradient-to-br from-[#f3faf9] via-[#fafdfd] to-[#fdf5f7]/75 border-b border-[#e7f1ef]">
-                    <div className="flex items-center justify-between gap-2 mb-3.5">
-                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#2f7572]">
-                        <Star className="w-3.5 h-3.5 fill-[#5cbdb9] text-[#5cbdb9]" />
-                        <span>{Number(f.rating).toFixed(1)}</span>
-                        <span className="text-slate-400 font-normal">
-                          · {f.projects} projects
-                        </span>
-                      </span>
-                      <span className="px-2.5 py-0.5 rounded-full bg-white border border-[#d6e8e5] text-[11px] font-bold text-[#2f7572] tabular-nums shadow-sm">
-                        #{rank}/{freelancers.length}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-3.5">
-                      <div className="relative shrink-0 p-[2px] rounded-full bg-gradient-to-tr from-[#5cbdb9] via-[#9dd9d6] to-[#f7cfd8]">
-                        {f.avatar ? (
-                          <img
-                            src={f.avatar}
-                            alt={f.name}
-                            className="w-14 h-14 rounded-full object-cover ring-2 ring-white"
-                          />
-                        ) : (
-                          <div className="w-14 h-14 rounded-full bg-[#ebf6f5] text-[#2f7572] font-bold text-base flex items-center justify-center ring-2 ring-white">
-                            {(f.name?.trim()?.[0] || 'F').toUpperCase()}
-                          </div>
-                        )}
-                        <span
-                          title={f.status}
-                          className={`absolute bottom-0.5 right-0.5 w-3 h-3 rounded-full ring-2 ring-white ${
-                            f.status === 'On Campus'
-                              ? 'bg-emerald-500'
-                              : 'bg-[#5cbdb9]'
-                          }`}
-                        />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <h3 className="text-base font-bold tracking-tight text-slate-900 truncate">
-                          {f.name}
-                        </h3>
-                        <p className="text-xs font-semibold text-[#2f7572] truncate mt-0.5">
-                          {f.role}
-                        </p>
-                        <p className="text-[11px] font-medium text-slate-500 truncate mt-1">
-                          {f.branch} · {collegeName}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Middle Body + Classic Recessed Price Bar + Two Actions */}
-                  <div className="p-5 pt-4 flex-1 flex flex-col justify-between gap-4">
-                    {displayCoreSkills.length > 0 && (
-                      <div>
-                        <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400 mb-2">
-                          Core Specialties
-                        </p>
-                        <div className="flex flex-wrap gap-1.5">
-                          {displayCoreSkills.map((skill) => {
-                            const isHighlighted =
-                              customTemplateFilters.includes(skill);
-                            return (
-                              <span
-                                key={skill}
-                                className={`px-2.5 py-1 rounded-md text-[11px] border transition-colors ${
-                                  isHighlighted
-                                    ? 'border-[#5cbdb9] bg-[#ebf6f5] text-[#2f7572] font-semibold'
-                                    : 'border-[#e4eeec] bg-[#f9fcfc] text-slate-700 font-medium'
-                                }`}
-                              >
-                                {skill}
-                              </span>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="space-y-3.5 pt-1">
-                      <div className="px-3.5 py-2.5 rounded-xl bg-[#f6fbfa] border border-[#e3efed] flex items-center justify-between gap-3">
-                        <div className="min-w-0">
-                          <span className="block text-[11px] font-medium text-slate-500">
-                            Starting From
-                          </span>
-                          {parsedHostel.responseTime && (
-                            <span className="block text-[10px] text-slate-400">
-                              Replies in {parsedHostel.responseTime}
-                            </span>
-                          )}
-                        </div>
-                        <span className="text-base font-bold tracking-tight text-[#2f7572] tabular-nums shrink-0">
-                          {lowestCostLabel}
-                        </span>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-2.5">
-                        {isFreelancerAccount ? (
-                          <button
-                            type="button"
-                            aria-disabled="true"
-                            title="Blocked for Freelancer accounts"
-                            onClick={() => {
-                              setBlockedAlertOpen(true);
-                              showToast?.(freelancerChatBlockedMsg);
-                            }}
-                            className="py-2.5 px-3.5 rounded-full border border-slate-200 bg-slate-100 hover:bg-rose-50 hover:border-rose-200 text-slate-500 hover:text-rose-700 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-not-allowed"
-                          >
-                            <Lock className="w-3.5 h-3.5 shrink-0" />
-                            <span>Blocked</span>
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setHireMessage('');
-                              setSelectedFreelancer(f);
-                            }}
-                            className="py-2.5 px-3.5 rounded-full border border-[#2f7572]/35 bg-white hover:bg-[#2f7572] hover:border-[#2f7572] hover:text-white text-[#2f7572] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer"
-                          >
-                            <MessageSquare className="w-3.5 h-3.5 shrink-0" />
-                            <span>Message</span>
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => setDetailFreelancer(f)}
-                          className="py-2.5 px-3.5 rounded-full bg-[#fbe3e8] hover:bg-[#f5cdd7] border border-[#f2c4cf] text-[#2f7572] text-xs font-semibold inline-flex items-center justify-center gap-1 transition-all cursor-pointer"
-                        >
-                          <span>Details</span>
-                          <ChevronRight className="w-3.5 h-3.5 opacity-80 shrink-0" />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
+                <div key={f.id} className="w-full max-w-[295px] mx-auto sm:max-w-none">
+                  <FreelancerCard
+                    freelancer={f}
+                    rank={rank}
+                    totalFreelancers={freelancers.length}
+                    isFreelancerAccount={isFreelancerAccount}
+                    onMessage={(target) => {
+                      setHireMessage('');
+                      setSelectedFreelancer(target);
+                    }}
+                    onBlockedClick={() => {
+                      setBlockedAlertOpen(true);
+                      showToast?.(freelancerChatBlockedMsg);
+                    }}
+                    onDetails={setDetailFreelancer}
+                  />
                 </div>
               );
             })}

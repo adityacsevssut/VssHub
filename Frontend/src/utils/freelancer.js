@@ -127,6 +127,39 @@ export function normalizeTelegramUrl(raw) {
   return normalizePortfolioUrl(trimmed);
 }
 
+const SEED_PORTRAIT_MAP = {
+  'f-aarav-behera': '/images/freelancers/aarav-behera.jpg',
+  'f-ananya-panda': '/images/freelancers/ananya-panda.jpg',
+  'f-rohan-das': '/images/freelancers/rohan-das.jpg',
+  'f-sneha-nair': '/images/freelancers/sneha-nair.jpg',
+  'f-karan-malhotra': '/images/freelancers/karan-malhotra.jpg',
+  'f-priya-sharma': '/images/freelancers/priya-sharma.jpg',
+  'f-vikram-joshi': '/images/freelancers/vikram-joshi.jpg',
+};
+
+const DOMAIN_PORTRAIT_MAP = {
+  'website-design': '/images/freelancers/aarav-behera.jpg',
+  'graphic-design': '/images/freelancers/ananya-panda.jpg',
+  'video-editing': '/images/freelancers/karan-malhotra.jpg',
+  'placement-mentorship': '/images/freelancers/priya-sharma.jpg',
+};
+
+/** Resolve a portrait image path for any seeded or newly registered freelancer. */
+export function resolveFreelancerPortrait(freelancer = {}) {
+  const explicit = String(freelancer?.avatar || '').trim();
+  if (explicit && (explicit.startsWith('/') || /^https?:\/\//i.test(explicit))) {
+    return explicit;
+  }
+  if (freelancer?.id && SEED_PORTRAIT_MAP[freelancer.id]) {
+    return SEED_PORTRAIT_MAP[freelancer.id];
+  }
+  const domainKey = resolveCustomDomainId(freelancer?.domain || '');
+  if (domainKey && DOMAIN_PORTRAIT_MAP[domainKey]) {
+    return DOMAIN_PORTRAIT_MAP[domainKey];
+  }
+  return '/images/freelancers/rohan-das.jpg';
+}
+
 /** Build a normalized freelancer card entry from registration details (Rank & Completed remain system-managed). */
 export function buildFreelancerProfile({
   id,
@@ -142,6 +175,7 @@ export function buildFreelancerProfile({
   portfolioUrl = '',
   telegramUrl = '',
   linkedinUrl = '',
+  avatar = '',
   status = 'On Campus',
   responseTime = '~15m',
   startingPrice = '99',
@@ -205,6 +239,10 @@ export function buildFreelancerProfile({
     bio:
       bio?.trim() ||
       `Student creator from ${branchLabel} at ${collegeLabel}.`,
-    avatar: '',
+    avatar: resolveFreelancerPortrait({
+      id,
+      domain: domainLabel,
+      avatar,
+    }),
   };
 }

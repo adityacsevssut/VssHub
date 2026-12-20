@@ -1,73 +1,42 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
+import { AlertCircle, X } from 'lucide-react';
 import EmptyPageNotice from '@/components/common/EmptyPageNotice';
+import FreelancerCard from '@/components/common/FreelancerCard';
 import SectionHeading from '@/components/common/SectionHeading';
-import { parseHostelInfo } from '@/utils/freelancer';
 
 export default function FreelancersSection({
   freelancers,
   freelancerRanks,
   isPaused,
+  isFreelancerAccount = false,
+  freelancerChatBlockedMsg = "You are a freelancer, so you can't communicate with freelancers. Make a student account to chat.",
+  showToast,
+  onSelectMessage,
   onSelectDetails,
 }) {
+  const [blockedAlertOpen, setBlockedAlertOpen] = useState(false);
+
+  const handleBlockedClick = () => {
+    setBlockedAlertOpen(true);
+    showToast?.(freelancerChatBlockedMsg);
+  };
+
   const renderCard = (f, keyPrefix) => {
     const rank = freelancerRanks[f.id] || freelancers.length;
-    const collegeName = f.college || parseHostelInfo(f.hostel).hall;
-    const domainLabel = f.domain || f.role;
-    const initial = (f.name?.trim()?.[0] || 'F').toUpperCase();
 
     return (
-      <div
-        key={`${keyPrefix}-${f.id}`}
-        className="relative w-[250px] sm:w-[270px] shrink-0 bg-white border border-[#e5eeee] rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4 hover:border-[#5cbdb9] transition-colors"
-      >
-        <span className="absolute top-3.5 right-4 text-[11px] font-semibold text-[#2f7572] tabular-nums">
-          #{rank}/{freelancers.length}
-        </span>
-        <div className="flex items-center gap-3.5 pr-9">
-          {f.avatar ? (
-            <img
-              src={f.avatar}
-              alt={f.name}
-              className="w-12 h-12 rounded-full object-cover border border-[#e5eeee] shrink-0"
-            />
-          ) : (
-            <div className="w-12 h-12 rounded-full bg-[#ebf6f5] border border-[#dceae8] text-[#2f7572] font-bold text-sm flex items-center justify-center shrink-0">
-              {initial}
-            </div>
-          )}
-          <div className="min-w-0 flex-1">
-            <h3 className="text-sm sm:text-base font-bold text-slate-900 truncate">
-              {f.name}
-            </h3>
-            <p className="text-xs font-medium text-[#2f7572] truncate mt-0.5">
-              {f.role}
-            </p>
-            <p className="text-[11px] text-slate-500 truncate mt-0.5">
-              {f.branch}
-            </p>
-            <p className="text-[11px] font-medium text-slate-600 truncate mt-0.5">
-              {collegeName}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center justify-between gap-2">
-          <span
-            title={domainLabel}
-            className="flex-1 min-w-0 py-2 px-3 rounded-full border border-[#dceae8] bg-[#f8fbfb] text-[#2f7572] text-[11px] sm:text-xs font-semibold text-center truncate"
-          >
-            {domainLabel}
-          </span>
-          <button
-            type="button"
-            onClick={() => onSelectDetails(f)}
-            className="shrink-0 py-2 px-4 sm:px-5 rounded-full bg-[#fbe3e8] hover:bg-[#f6d3db] text-[#2f7572] text-xs font-semibold transition-colors cursor-pointer"
-          >
-            Details
-          </button>
-        </div>
+      <div key={`${keyPrefix}-${f.id}`} className="w-[225px] sm:w-[240px] shrink-0">
+        <FreelancerCard
+          freelancer={f}
+          rank={rank}
+          totalFreelancers={freelancers.length}
+          isFreelancerAccount={isFreelancerAccount}
+          onMessage={onSelectMessage}
+          onBlockedClick={handleBlockedClick}
+          onDetails={onSelectDetails}
+        />
       </div>
     );
   };
@@ -81,6 +50,26 @@ export default function FreelancersSection({
         <div className="mb-4 sm:mb-5">
           <SectionHeading>Know Our Freelancers</SectionHeading>
         </div>
+
+        {blockedAlertOpen && isFreelancerAccount && (
+          <div
+            role="alert"
+            className="mb-5 rounded-xl border border-rose-200 bg-rose-50/85 px-4 py-3 flex items-center justify-between gap-3 text-xs sm:text-sm text-rose-800"
+          >
+            <span className="inline-flex items-center gap-2 font-medium">
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+              <span>{freelancerChatBlockedMsg}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setBlockedAlertOpen(false)}
+              aria-label="Dismiss notice"
+              className="p-1 rounded-full hover:bg-rose-100 text-rose-600 shrink-0 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
 
         {freelancers.length === 0 ? (
           <EmptyPageNotice

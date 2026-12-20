@@ -4,6 +4,7 @@ export const SEED_FREELANCERS = [
   buildFreelancerProfile({
     id: 'f-aarav-behera',
     name: 'Aarav Behera',
+    avatar: '/images/freelancers/aarav-behera.jpg',
     college: 'VSSUT Burla',
     branch: '4th Year CSE',
     role: 'Full-Stack Web & Portfolio Developer',
@@ -34,6 +35,7 @@ export const SEED_FREELANCERS = [
   buildFreelancerProfile({
     id: 'f-ananya-panda',
     name: 'Ananya Panda',
+    avatar: '/images/freelancers/ananya-panda.jpg',
     college: 'VSSUT Burla',
     branch: '3rd Year ETC',
     role: 'Brand & Visual Designer',
@@ -60,6 +62,7 @@ export const SEED_FREELANCERS = [
   buildFreelancerProfile({
     id: 'f-rohan-das',
     name: 'Rohan Das',
+    avatar: '/images/freelancers/rohan-das.jpg',
     college: 'NIT Rourkela',
     branch: '4th Year Mechanical',
     role: 'Resume, CV & Poster Designer',
@@ -86,6 +89,7 @@ export const SEED_FREELANCERS = [
   buildFreelancerProfile({
     id: 'f-sneha-nair',
     name: 'Sneha Nair',
+    avatar: '/images/freelancers/sneha-nair.jpg',
     college: 'CET Bhubaneswar',
     branch: '3rd Year IT',
     role: 'Python & Frontend Web Builder',
@@ -112,6 +116,7 @@ export const SEED_FREELANCERS = [
   buildFreelancerProfile({
     id: 'f-karan-malhotra',
     name: 'Karan Malhotra',
+    avatar: '/images/freelancers/karan-malhotra.jpg',
     college: 'VIT Vellore',
     branch: '3rd Year CSE',
     role: 'Campus Filmmaker & Video Editor',
@@ -143,6 +148,7 @@ export const SEED_FREELANCERS = [
   buildFreelancerProfile({
     id: 'f-priya-sharma',
     name: 'Priya Sharma',
+    avatar: '/images/freelancers/priya-sharma.jpg',
     college: 'NIT Warangal',
     branch: '4th Year CSE',
     role: 'SDE Placement Mentor',
@@ -174,6 +180,7 @@ export const SEED_FREELANCERS = [
   buildFreelancerProfile({
     id: 'f-vikram-joshi',
     name: 'Vikramaditya Joshi',
+    avatar: '/images/freelancers/vikram-joshi.jpg',
     college: 'IIIT Bhubaneswar',
     branch: '4th Year IT',
     role: 'Off-Campus & Internship Mentor',

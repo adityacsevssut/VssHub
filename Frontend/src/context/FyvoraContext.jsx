@@ -187,7 +187,13 @@ export function FyvoraProvider({ children }) {
 
     const customFreelancers = loadJsonStorage('fyvora_custom_freelancers', []);
     if (Array.isArray(customFreelancers) && customFreelancers.length > 0) {
-      const merged = [...customFreelancers];
+      const seedById = new Map(SEED_FREELANCERS.map((s) => [s.id, s]));
+      const merged = customFreelancers.map((item) => {
+        const seedMatch = item?.id ? seedById.get(item.id) : null;
+        return item && !item.avatar && seedMatch?.avatar
+          ? { ...item, avatar: seedMatch.avatar }
+          : item;
+      });
       const existingIds = new Set(merged.map((item) => item?.id).filter(Boolean));
       SEED_FREELANCERS.forEach((seed) => {
         if (!existingIds.has(seed.id)) {

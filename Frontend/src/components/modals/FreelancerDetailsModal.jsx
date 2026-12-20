@@ -49,7 +49,7 @@ export default function FreelancerDetailsModal({
             <img
               src={detailFreelancer.avatar}
               alt={detailFreelancer.name}
-              className="w-14 h-14 rounded-full object-cover border border-[#e5eeee] shrink-0"
+              className="w-14 h-14 rounded-full object-cover object-top border border-[#e5eeee] shrink-0"
             />
           ) : (
             <div className="w-14 h-14 rounded-full bg-[#ebf6f5] border border-[#dceae8] text-[#2f7572] font-bold text-lg flex items-center justify-center shrink-0">
