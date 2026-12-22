@@ -25,7 +25,6 @@ export default function HeroSection() {
       {/* Anchored Dynamic Live Search Bar */}
       <div className="absolute inset-x-0 bottom-7 sm:bottom-10 px-4 flex justify-center z-20">
         <LiveSearchBar
-          direction="up"
           placeholder="Search coding kits, resumes, PPTs..."
           className="w-full max-w-xl"
         />
