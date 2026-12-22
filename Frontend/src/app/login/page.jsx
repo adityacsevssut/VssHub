@@ -1,54 +1,38 @@
 'use client';
 
-import React, { Suspense, useEffect, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
-import AuthView from '@/components/account/AuthView';
+import React, { Suspense, useEffect } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import FyvoraLoader from '@/components/loaders/FyvoraLoader';
 import { useFyvora } from '@/context/FyvoraContext';
 
-function LoginPageContent() {
+function LoginPageRedirectContent() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const modeParam = searchParams?.get('mode') === 'signup' ? 'signup' : 'login';
+  const rawRedirect = searchParams?.get('redirect') || '';
 
-  const {
-    authError,
-    setAuthError,
-    authForm,
-    setAuthForm,
-    handleAuthSubmit,
-    handleGoogleDirectLogin,
-    previousPath,
-    goBack,
-  } = useFyvora();
-  const backLabel = previousPath && previousPath !== '/' ? 'Back' : 'Back to Home';
-
-  const [authMode, setAuthMode] = useState(modeParam);
+  const { openLoginPage } = useFyvora();
 
   useEffect(() => {
-    setAuthMode(modeParam);
-    setAuthError('');
-  }, [modeParam, setAuthError]);
+    const safeTarget =
+      rawRedirect.startsWith('/') &&
+      !rawRedirect.startsWith('//') &&
+      !rawRedirect.startsWith('/login')
+        ? rawRedirect
+        : '/';
+    openLoginPage(modeParam, safeTarget === '/' ? null : safeTarget);
+    router.replace(safeTarget);
+    // Run once when arriving at legacy /login route
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  return (
-    <AuthView
-      authMode={authMode}
-      setAuthMode={setAuthMode}
-      authError={authError}
-      setAuthError={setAuthError}
-      authForm={authForm}
-      setAuthForm={setAuthForm}
-      handleAuthSubmit={(e) => handleAuthSubmit(e, authMode)}
-      handleGoogleDirectLogin={handleGoogleDirectLogin}
-      goHome={() => goBack('/')}
-      backLabel={backLabel}
-    />
-  );
+  return <FyvoraLoader fullScreen />;
 }
 
 export default function LoginPage() {
   return (
     <Suspense fallback={<FyvoraLoader fullScreen />}>
-      <LoginPageContent />
+      <LoginPageRedirectContent />
     </Suspense>
   );
 }

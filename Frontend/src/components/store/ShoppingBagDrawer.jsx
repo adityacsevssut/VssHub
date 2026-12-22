@@ -30,7 +30,7 @@ export default function ShoppingBagDrawer({
   handleApplyPromo,
   handleCheckout,
   openMyProductPage,
-  openShopPage,
+  goHome,
   openManageAccountPage,
 }) {
   if (!bagOpen) return null;
@@ -115,11 +115,11 @@ export default function ShoppingBagDrawer({
               <button
                 onClick={() => {
                   setBagOpen(false);
-                  openShopPage();
+                  goHome('services-section');
                 }}
                 className="mt-5 px-5 py-2.5 rounded-full bg-[#fbe3e8] text-[#2f7572] text-xs font-semibold"
               >
-                Explore Shop
+                Browse Templates
               </button>
             </div>
           ) : (

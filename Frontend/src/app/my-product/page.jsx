@@ -11,8 +11,8 @@ export default function MyProductPage() {
     purchasedProducts,
     previousPath,
     goBack,
+    goHome,
     openLoginPage,
-    openShopPage,
     openProductPage,
     downloadFreeProduct,
     showToast,
@@ -52,7 +52,7 @@ export default function MyProductPage() {
       purchasedProducts={purchasedProducts}
       backLabel={backLabel}
       goBack={() => goBack('/')}
-      openShopPage={openShopPage}
+      goHome={goHome}
       openProductPage={openProductPage}
       downloadProductZip={downloadFreeProduct}
       showToast={showToast}

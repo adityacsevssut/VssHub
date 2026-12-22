@@ -12,8 +12,6 @@ import { useFyvora } from '@/context/FyvoraContext';
 
 export default function HomePage() {
   const {
-    heroQuery,
-    setHeroQuery,
     categoryCounts,
     customCategoryCounts,
     freelancers,
@@ -24,7 +22,6 @@ export default function HomePage() {
     showToast,
     openCategoryPage,
     openCustomTemplatePage,
-    openShopPage,
     setDetailFreelancer,
     setSelectedFreelancer,
     setHireMessage,
@@ -40,18 +37,9 @@ export default function HomePage() {
     return () => clearTimeout(t);
   }, []);
 
-  const handleHeroSearch = (e) => {
-    e.preventDefault();
-    openShopPage(heroQuery);
-  };
-
   return (
     <main className="flex-1">
-      <HeroSection
-        heroQuery={heroQuery}
-        setHeroQuery={setHeroQuery}
-        onSubmit={handleHeroSearch}
-      />
+      <HeroSection />
       <CategorySection
         categoryCounts={categoryCounts}
         onSelectCategory={openCategoryPage}

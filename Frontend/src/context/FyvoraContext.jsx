@@ -14,6 +14,7 @@ import Footer from '@/components/layout/Footer';
 import Navbar from '@/components/layout/Navbar';
 import FyvoraEntranceLoader from '@/components/loaders/FyvoraEntranceLoader';
 import FyvoraLoader from '@/components/loaders/FyvoraLoader';
+import AuthModal from '@/components/modals/AuthModal';
 import FreelancerDetailsModal from '@/components/modals/FreelancerDetailsModal';
 import MessageFreelancerModal from '@/components/modals/MessageFreelancerModal';
 import FloatingCartButton from '@/components/store/FloatingCartButton';
@@ -94,6 +95,9 @@ export function FyvoraProvider({ children }) {
   const [freelancerRequests, setFreelancerRequests] = useState([]);
 
   // Auth & Account State
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalMode, setAuthModalMode] = useState('login');
+  const [authModalRedirect, setAuthModalRedirect] = useState(null);
   const [authError, setAuthError] = useState('');
   const [registeredUsers, setRegisteredUsers] = useState({});
   const [currentUser, setCurrentUser] = useState(null);
@@ -356,6 +360,11 @@ export function FyvoraProvider({ children }) {
   }, [pathname]);
 
   useEscapeKey(() => {
+    if (authModalOpen) {
+      setAuthModalOpen(false);
+      setAuthModalRedirect(null);
+      setAuthError('');
+    }
     if (detailFreelancer) setDetailFreelancer(null);
     if (selectedFreelancer) setSelectedFreelancer(null);
     if (bagOpen) setBagOpen(false);
@@ -432,13 +441,6 @@ export function FyvoraProvider({ children }) {
     pushRoute(`/custom-template/${customCatId}`);
   };
 
-  const openShopPage = (initialQuery = '') => {
-    setMobileMenuOpen(false);
-    setAccountMenuOpen(false);
-    const trimmed = String(initialQuery || '').trim();
-    pushRoute(trimmed ? `/shop?q=${encodeURIComponent(trimmed)}` : '/shop');
-  };
-
   const openProductPage = (product) => {
     setMobileMenuOpen(false);
     setAccountMenuOpen(false);
@@ -485,41 +487,35 @@ export function FyvoraProvider({ children }) {
     return '/';
   };
 
+  const closeAuthModal = () => {
+    setAuthModalOpen(false);
+    setAuthModalRedirect(null);
+    setAuthError('');
+  };
+
   const openLoginPage = (mode = 'login', redirectTarget = null) => {
     setAuthError('');
     setMobileMenuOpen(false);
     setAccountMenuOpen(false);
-    const search = typeof window !== 'undefined' ? window.location.search : '';
-    const currentFullPath = `${pathname}${search}`;
-    const existingRedirect =
-      typeof window !== 'undefined'
-        ? new URLSearchParams(search).get('redirect')
+    setBagOpen(false);
+    const cleanTarget =
+      redirectTarget &&
+      typeof redirectTarget === 'string' &&
+      redirectTarget.startsWith('/') &&
+      !redirectTarget.startsWith('//') &&
+      !redirectTarget.startsWith('/login')
+        ? redirectTarget
         : null;
-    const rawReturn =
-      redirectTarget ||
-      (pathname !== '/login'
-        ? currentFullPath
-        : existingRedirect ||
-          (previousPath && !previousPath.startsWith('/login')
-            ? previousPath
-            : null));
-    const params = new URLSearchParams();
-    if (mode === 'signup') params.set('mode', 'signup');
-    if (
-      rawReturn &&
-      rawReturn.startsWith('/') &&
-      !rawReturn.startsWith('//') &&
-      !rawReturn.startsWith('/login')
-    ) {
-      params.set('redirect', rawReturn);
-    }
-    const qs = params.toString();
-    pushRoute(qs ? `/login?${qs}` : '/login');
+    setAuthModalMode(mode === 'signup' ? 'signup' : 'login');
+    setAuthModalRedirect(
+      cleanTarget && cleanTarget !== pathname ? cleanTarget : null
+    );
+    setAuthModalOpen(true);
   };
 
   const openManageAccountPage = () => {
     if (!currentUser) {
-      openLoginPage('login');
+      openLoginPage('login', '/account');
       return;
     }
     setDomainSelectOpen(false);
@@ -531,7 +527,7 @@ export function FyvoraProvider({ children }) {
 
   const openFreelancersChatPage = () => {
     if (!currentUser) {
-      openLoginPage('login');
+      openLoginPage('login', '/freelancers-chat');
       return;
     }
     setMobileMenuOpen(false);
@@ -991,8 +987,20 @@ export function FyvoraProvider({ children }) {
     }
   };
 
-  const handleAuthSubmit = (e, mode = 'login') => {
+  const finalizePostAuth = () => {
+    const dest =
+      authModalRedirect ||
+      (pathname === '/login' ? resolvePostAuthDestination() : null);
+    setAuthModalOpen(false);
+    setAuthModalRedirect(null);
+    if (dest && dest !== pathname) {
+      pushRoute(dest);
+    }
+  };
+
+  const handleAuthSubmit = (e, modeOverride = null) => {
     e.preventDefault();
+    const mode = modeOverride || authModalMode;
     setAuthError('');
     const normalizedEmail = authForm.email.trim().toLowerCase();
     if (!normalizedEmail) return;
@@ -1040,7 +1048,7 @@ export function FyvoraProvider({ children }) {
         confirmPassword: '',
       });
       showToast(`Welcome to Fyvora, ${fullName}! Account Type: Student`);
-      pushRoute(resolvePostAuthDestination());
+      finalizePostAuth();
       return;
     }
 
@@ -1083,7 +1091,7 @@ export function FyvoraProvider({ children }) {
       confirmPassword: '',
     }));
     showToast(`Signed in as ${signedInUser.name}`);
-    pushRoute(resolvePostAuthDestination());
+    finalizePostAuth();
   };
 
   const handleGoogleDirectLogin = () => {
@@ -1281,7 +1289,6 @@ export function FyvoraProvider({ children }) {
   // Layout Visibility Flags per Route
   const isHomeRoute = pathname === '/';
   const isAboutRoute = pathname.startsWith('/about');
-  const isShopRoute = pathname.startsWith('/shop');
   const isProductRoute =
     pathname.startsWith('/product') || pathname.includes('/product/');
   const isStoreCategoryRoute = pathname.startsWith('/store') && !isProductRoute;
@@ -1292,7 +1299,7 @@ export function FyvoraProvider({ children }) {
   const isMyProductRoute = pathname.startsWith('/my-product');
   const isPreviewRoute = pathname.startsWith('/preview');
 
-  const showNavbar = isHomeRoute || (isShopRoute && !isProductRoute);
+  const showNavbar = isHomeRoute;
   const showFooter = !isProductRoute && !isPreviewRoute;
   const showFloatingCart =
     !isLoginRoute &&
@@ -1311,7 +1318,7 @@ export function FyvoraProvider({ children }) {
     ? 'home'
     : isAboutRoute
       ? 'about'
-      : isShopRoute || isStoreCategoryRoute || isCustomTemplateRoute
+      : isStoreCategoryRoute || isCustomTemplateRoute
         ? 'shop'
         : '';
 
@@ -1377,9 +1384,11 @@ export function FyvoraProvider({ children }) {
     goBack,
     openCategoryPage,
     openCustomTemplatePage,
-    openShopPage,
     openProductPage,
     openLoginPage,
+    openAuthModal: openLoginPage,
+    closeAuthModal,
+    authModalOpen,
     openManageAccountPage,
     openMyProductPage,
     openFreelancersChatPage,
@@ -1435,7 +1444,6 @@ export function FyvoraProvider({ children }) {
             currentUser={currentUser}
             openCategoryPage={openCategoryPage}
             openCustomTemplatePage={openCustomTemplatePage}
-            openShopPage={openShopPage}
             goHome={goHome}
             openManageAccountPage={openManageAccountPage}
             openFreelancersChatPage={openFreelancersChatPage}
@@ -1463,7 +1471,7 @@ export function FyvoraProvider({ children }) {
           handleApplyPromo={handleApplyPromo}
           handleCheckout={handleCheckout}
           openMyProductPage={openMyProductPage}
-          openShopPage={openShopPage}
+          goHome={goHome}
           openManageAccountPage={openManageAccountPage}
         />
 
@@ -1485,6 +1493,19 @@ export function FyvoraProvider({ children }) {
             setHireTitle('');
           }}
           onSubmit={handleSendHire}
+        />
+
+        <AuthModal
+          isOpen={authModalOpen}
+          authMode={authModalMode}
+          setAuthMode={setAuthModalMode}
+          authError={authError}
+          setAuthError={setAuthError}
+          authForm={authForm}
+          setAuthForm={setAuthForm}
+          onClose={closeAuthModal}
+          onSubmit={(e) => handleAuthSubmit(e, authModalMode)}
+          onGoogleLogin={handleGoogleDirectLogin}
         />
 
         {showFloatingCart && (

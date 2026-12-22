@@ -6,7 +6,6 @@ export default function Footer({
   currentUser,
   openCategoryPage,
   openCustomTemplatePage,
-  openShopPage,
   goHome,
   openManageAccountPage,
   openFreelancersChatPage,
@@ -37,15 +36,6 @@ export default function Footer({
                   </button>
                 </li>
               ))}
-              <li>
-                <button
-                  type="button"
-                  onClick={() => openShopPage()}
-                  className={linkClass}
-                >
-                  All Store Items
-                </button>
-              </li>
             </ul>
           </div>
 
@@ -105,7 +95,7 @@ export default function Footer({
               <li>
                 <button
                   type="button"
-                  onClick={() => openShopPage()}
+                  onClick={() => goHome('services-section')}
                   className={linkClass}
                 >
                   Student Discount (FYVORA10)

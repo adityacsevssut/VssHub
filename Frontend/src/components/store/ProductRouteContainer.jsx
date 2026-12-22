@@ -11,7 +11,7 @@ import { getProductById } from '@/lib/catalogService';
 export default function ProductRouteContainer({
   productId,
   fallbackCategorySlug = null,
-  defaultFallback = '/shop',
+  defaultFallback = '/#services-section',
 }) {
   const {
     products,

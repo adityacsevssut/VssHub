@@ -17,7 +17,7 @@ export default function MyProductView({
   purchasedProducts = [],
   backLabel = 'Back to Home',
   goBack,
-  openShopPage,
+  goHome,
   openProductPage,
   downloadProductZip,
   showToast,
@@ -82,10 +82,10 @@ export default function MyProductView({
             <div>
               <button
                 type="button"
-                onClick={() => openShopPage()}
+                onClick={() => goHome('services-section')}
                 className="px-6 py-2.5 rounded-full bg-[#fbe3e8] hover:bg-[#f6d3db] text-[#2f7572] text-sm font-semibold transition-colors cursor-pointer"
               >
-                Explore Store
+                Browse Templates
               </button>
             </div>
           </div>
