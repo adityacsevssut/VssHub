@@ -25,8 +25,8 @@ export default function FyvoraEntranceLoader({ isExiting = false }) {
           onContextMenu={(e) => e.preventDefault()}
         />
         <p className="mt-5 max-w-md text-center text-[13px] sm:text-[15px] tracking-normal text-slate-600 font-medium leading-relaxed">
-          Connecting <span className="font-bold text-[#2f7572]">College Students</span> Across Campuses Through{' '}
-          <span className="font-bold text-[#2f7572]">Skills &amp; Opportunities.</span>
+          Where <span className="font-bold text-[#2f7572]">Talent</span> Meets{' '}
+          <span className="font-bold text-[#2f7572]">Opportunity.</span>
         </p>
       </div>
     </div>

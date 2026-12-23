@@ -239,7 +239,40 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .fyvora-entrance-reveal {
+  .fyvora-entrance-reveal,
+  .fyvora-toast-enter,
+  .fyvora-toast-progress {
     animation: none;
   }
+}
+
+/* White & Fyvora-Green Toast Entrance and Countdown Bar */
+@keyframes fyvora-toast-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes fyvora-toast-progress {
+  from {
+    width: 100%;
+  }
+  to {
+    width: 0%;
+  }
+}
+
+.fyvora-toast-enter {
+  animation: fyvora-toast-enter 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.fyvora-toast-progress {
+  animation-name: fyvora-toast-progress;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
 }

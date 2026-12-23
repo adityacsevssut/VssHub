@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Check,
+  Clock,
   CreditCard,
   Download,
   FileArchive,
@@ -15,6 +16,10 @@ import BackButton from '@/components/common/BackButton';
 import FinalCheckoutCard, {
   computeFinalCheckoutBreakdown,
 } from '@/components/account/FinalCheckoutCard';
+import {
+  FREELANCER_RESPONSE_OPTIONS,
+  FREELANCER_STATUS_OPTIONS,
+} from '@/data/categories';
 import { triggerProjectZipDownload } from '@/utils/zipBuilder';
 
 function TelegramIcon({ className = 'w-4 h-4' }) {
@@ -107,6 +112,9 @@ export default function FreelancersChatView({
   completeNextRequestPhase,
   payRequestAdvance,
   payRequestFinal,
+  freelancerStatus = 'On Campus',
+  freelancerResponseTime = '~15m',
+  onUpdateAvailability,
   showToast,
 }) {
   const [selectedReqId, setSelectedReqId] = useState(
@@ -204,15 +212,73 @@ export default function FreelancersChatView({
             </div>
           </div>
 
-          {freelancerRequests.length > 0 && (
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#ebf6f5] border border-[#dceae8] text-xs font-semibold text-[#2f7572]">
-              <MessagesSquare className="w-3.5 h-3.5" />
-              <span>
-                {freelancerRequests.length}{' '}
-                {freelancerRequests.length === 1 ? 'Active Thread' : 'Active Threads'}
-              </span>
-            </div>
-          )}
+          <div className="flex flex-col items-start sm:items-end gap-2.5">
+            {isFreelancerView && (
+              <div className="flex flex-wrap items-center gap-1.5 bg-[#f4fbfa] border border-[#dceae8] rounded-xl p-1.5 shadow-[0_2px_10px_-6px_rgba(47,117,114,0.2)]">
+                {FREELANCER_STATUS_OPTIONS.map((opt) => {
+                  const isActive = freelancerStatus === opt;
+                  const dotColor =
+                    opt === 'On Campus'
+                      ? 'bg-emerald-500'
+                      : opt === 'In Class'
+                        ? 'bg-amber-500'
+                        : 'bg-[#5cbdb9]';
+                  return (
+                    <button
+                      key={opt}
+                      type="button"
+                      onClick={() =>
+                        onUpdateAvailability?.({
+                          status: opt,
+                          responseTime: freelancerResponseTime,
+                        })
+                      }
+                      aria-pressed={isActive}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
+                        isActive
+                          ? 'bg-white text-[#2f7572] border border-[#cfe2df] shadow-xs'
+                          : 'text-slate-600 border border-transparent hover:text-[#2f7572] hover:bg-white/60'
+                      }`}
+                    >
+                      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotColor}`} />
+                      <span>{opt}</span>
+                    </button>
+                  );
+                })}
+                <div className="inline-flex items-center gap-1 pl-2 pr-1.5 py-1 rounded-lg bg-white border border-[#dceae8] text-[11px] font-semibold text-[#2f7572]">
+                  <Clock className="w-3 h-3 shrink-0 text-[#2f7572]" />
+                  <span>Replies</span>
+                  <select
+                    aria-label="Typical reply time"
+                    value={freelancerResponseTime}
+                    onChange={(e) =>
+                      onUpdateAvailability?.({
+                        status: freelancerStatus,
+                        responseTime: e.target.value,
+                      })
+                    }
+                    className="bg-transparent text-[#2f7572] font-semibold focus:outline-none cursor-pointer"
+                  >
+                    {FREELANCER_RESPONSE_OPTIONS.map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            )}
+
+            {freelancerRequests.length > 0 && (
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#ebf6f5] border border-[#dceae8] text-xs font-semibold text-[#2f7572]">
+                <MessagesSquare className="w-3.5 h-3.5" />
+                <span>
+                  {freelancerRequests.length}{' '}
+                  {freelancerRequests.length === 1 ? 'Active Thread' : 'Active Threads'}
+                </span>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 

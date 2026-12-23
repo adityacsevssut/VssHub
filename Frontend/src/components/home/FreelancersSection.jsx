@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
-import { AlertCircle, X } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { AlertCircle, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import EmptyPageNotice from '@/components/common/EmptyPageNotice';
 import FreelancerCard from '@/components/common/FreelancerCard';
+import InteractiveMarquee from '@/components/common/InteractiveMarquee';
 import SectionHeading from '@/components/common/SectionHeading';
 
 export default function FreelancersSection({
@@ -17,6 +18,7 @@ export default function FreelancersSection({
   onSelectDetails,
 }) {
   const [blockedAlertOpen, setBlockedAlertOpen] = useState(false);
+  const marqueeControllerRef = useRef(null);
 
   const handleBlockedClick = () => {
     setBlockedAlertOpen(true);
@@ -47,8 +49,28 @@ export default function FreelancersSection({
       className="scroll-mt-20 bg-white py-6 sm:py-8"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="mb-4 sm:mb-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 mb-4 sm:mb-5">
           <SectionHeading>Know Our Freelancers</SectionHeading>
+          {freelancers.length > 1 && (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => marqueeControllerRef.current?.scrollBy(-260)}
+                className="w-9 h-9 rounded-full border border-[#cde4e1] hover:border-[#5cbdb9] flex items-center justify-center text-[#2f7572] bg-white transition-colors cursor-pointer"
+                aria-label="Scroll freelancers left"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => marqueeControllerRef.current?.scrollBy(260)}
+                className="w-9 h-9 rounded-full border border-[#cde4e1] hover:border-[#5cbdb9] flex items-center justify-center text-[#2f7572] bg-white transition-colors cursor-pointer"
+                aria-label="Scroll freelancers right"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          )}
         </div>
 
         {blockedAlertOpen && isFreelancerAccount && (
@@ -81,18 +103,13 @@ export default function FreelancersSection({
         ) : freelancers.length === 1 ? (
           <div className="flex pb-2">{renderCard(freelancers[0], 'single')}</div>
         ) : (
-          <div className="fyvora-marquee-viewport no-scrollbar pb-2">
-            <div
-              className="animate-fyvora-marquee"
-              style={isPaused ? { animationPlayState: 'paused' } : undefined}
-            >
-              {[0, 1].map((dupIdx) => (
-                <div key={dupIdx} className="flex gap-5 pr-5 shrink-0">
-                  {freelancers.map((f) => renderCard(f, dupIdx))}
-                </div>
-              ))}
-            </div>
-          </div>
+          <InteractiveMarquee
+            controllerRef={marqueeControllerRef}
+            speedPxPerSec={38}
+            isPaused={isPaused}
+          >
+            {(dupKey) => freelancers.map((f) => renderCard(f, dupKey))}
+          </InteractiveMarquee>
         )}
       </div>
     </section>

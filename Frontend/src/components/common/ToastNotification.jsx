@@ -1,16 +1,63 @@
-import React from 'react';
-import { Check } from 'lucide-react';
+'use client';
 
-export default function ToastNotification({ message }) {
+import React from 'react';
+import { BadgeCheck, OctagonAlert, X } from 'lucide-react';
+
+const WARNING_PATTERN =
+  /please|first|before|invalid|wrong|can't|cannot|already|blocked|required|not yet|try code/i;
+
+export default function ToastNotification({
+  message,
+  onClose,
+  durationMs = 3200,
+}) {
   if (!message) return null;
+
+  const isWarning = WARNING_PATTERN.test(String(message));
 
   return (
     <div
       role="status"
-      className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[70] w-max max-w-[92vw] sm:max-w-lg px-4 py-2.5 rounded-2xl sm:rounded-full bg-[#2f7572] text-white text-xs sm:text-sm font-medium shadow-lg flex items-center gap-2"
+      aria-live="polite"
+      className="fyvora-toast-enter fixed top-3 right-3 sm:top-5 sm:right-6 z-[80] w-fit max-w-[calc(100vw-1.5rem)] sm:min-w-[320px] sm:max-w-[420px] rounded-md bg-white border border-[#cfe3e0] shadow-[0_14px_34px_-10px_rgba(15,23,42,0.18)] overflow-hidden"
     >
-      <Check className="w-4 h-4 text-[#fbe3e8] shrink-0" />
-      <span className="leading-snug">{message}</span>
+      <div className="px-3.5 py-2.5 sm:px-4 sm:py-3.5 pr-2.5 sm:pr-3 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+          {isWarning ? (
+            <OctagonAlert
+              className="w-4 h-4 sm:w-5 sm:h-5 text-[#2f7572] shrink-0"
+              strokeWidth={2}
+            />
+          ) : (
+            <BadgeCheck
+              className="w-4 h-4 sm:w-5 sm:h-5 text-[#2f7572] shrink-0"
+              strokeWidth={2}
+            />
+          )}
+          <span className="text-xs sm:text-sm font-medium text-[#2f7572] leading-snug break-words">
+            {message}
+          </span>
+        </div>
+
+        {typeof onClose === 'function' && (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close notification"
+            className="p-1 rounded text-[#2f7572]/70 hover:text-[#2f7572] hover:bg-[#ebf6f5] transition-colors shrink-0 cursor-pointer"
+          >
+            <X className="w-4 h-4" strokeWidth={2} />
+          </button>
+        )}
+      </div>
+
+      {/* Animated Bottom Progress Bar */}
+      <div className="h-[3px] w-full bg-[#e5eeee]">
+        <div
+          className="fyvora-toast-progress h-full bg-[#2f7572]"
+          style={{ animationDuration: `${durationMs}ms` }}
+        />
+      </div>
     </div>
   );
 }

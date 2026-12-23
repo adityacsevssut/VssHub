@@ -156,15 +156,6 @@ export default function Footer({
                   Manage Your Account
                 </button>
               </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={() => openAboutPage?.()}
-                  className={linkClass}
-                >
-                  Milestones & ZIP Delivery
-                </button>
-              </li>
             </ul>
           </div>
 

@@ -122,6 +122,7 @@ export function FyvoraProvider({ children }) {
     portfolioUrl: '',
     telegramUrl: '',
     linkedinUrl: '',
+    avatar: '',
     status: 'On Campus',
     responseTime: '~15m',
     startingPrice: '99',
@@ -140,17 +141,23 @@ export function FyvoraProvider({ children }) {
   const [isRouteLoading, setIsRouteLoading] = useState(false);
   const routeSafetyTimerRef = useRef(null);
   const routeHideTimerRef = useRef(null);
-  const [toast, setToast] = useState(null);
+  const [toastState, setToastState] = useState(null);
+  const toastSeqRef = useRef(0);
 
   const showToast = (message) => {
-    setToast(message);
+    if (!message) {
+      setToastState(null);
+      return;
+    }
+    toastSeqRef.current += 1;
+    setToastState({ id: toastSeqRef.current, message });
   };
 
   useEffect(() => {
-    if (!toast) return;
-    const t = setTimeout(() => setToast(null), 3200);
+    if (!toastState) return;
+    const t = setTimeout(() => setToastState(null), 3200);
     return () => clearTimeout(t);
-  }, [toast]);
+  }, [toastState]);
 
   // Hydrate persisted users, active session, cart & custom freelancers on mount
   useEffect(() => {
@@ -289,8 +296,9 @@ export function FyvoraProvider({ children }) {
         portfolioUrl: existingFreelancer.portfolioUrl || '',
         telegramUrl: existingFreelancer.telegramUrl || '',
         linkedinUrl: existingFreelancer.linkedinUrl || '',
+        avatar: existingFreelancer.avatar || '',
         status: existingFreelancer.status || 'On Campus',
-        responseTime: parsed.responseTime || '~15m',
+        responseTime: (parsed.responseTime || '~15m').replace(/\s*mins$/i, 'm'),
         startingPrice: rawPrice || '99',
         bio: existingFreelancer.bio || '',
         skills: pad5(existingFreelancer.skills),
@@ -305,6 +313,7 @@ export function FyvoraProvider({ children }) {
         portfolioUrl: '',
         telegramUrl: '',
         linkedinUrl: '',
+        avatar: '',
         status: 'On Campus',
         responseTime: '~15m',
         startingPrice: '99',
@@ -1219,6 +1228,7 @@ export function FyvoraProvider({ children }) {
       portfolioUrl: freelancerForm.portfolioUrl,
       telegramUrl: freelancerForm.telegramUrl,
       linkedinUrl: freelancerForm.linkedinUrl,
+      avatar: freelancerForm.avatar,
       status: freelancerForm.status,
       responseTime: freelancerForm.responseTime,
       startingPrice: freelancerForm.startingPrice,
@@ -1268,6 +1278,71 @@ export function FyvoraProvider({ children }) {
         ? 'Freelancer profile updated'
         : 'Registered as Freelancer! Account Type updated'
     );
+  };
+
+  const updateFreelancerAvailability = ({ status, responseTime }) => {
+    const nextStatus = status || freelancerForm.status || 'On Campus';
+    const nextReply = (
+      responseTime ||
+      freelancerForm.responseTime ||
+      '~15m'
+    ).replace(/\s*mins$/i, 'm');
+
+    setFreelancerForm((prev) => ({
+      ...prev,
+      status: nextStatus,
+      responseTime: nextReply,
+    }));
+
+    if (!currentUser) return;
+    const normalizedEmail = (currentUser.email || '').trim().toLowerCase();
+    const existingCard =
+      freelancers.find(
+        (f) => f.ownerEmail && f.ownerEmail === normalizedEmail
+      ) || currentUser.freelancerProfile;
+
+    if (existingCard) {
+      const parsed = parseHostelInfo(existingCard.hostel);
+      const collegeHall =
+        existingCard.college ||
+        parsed.hall ||
+        currentUser.college ||
+        'University Campus';
+      const updatedHostel = `${collegeHall} • Replies in ${nextReply}`;
+      const updatedCard = {
+        ...existingCard,
+        status: nextStatus,
+        hostel: updatedHostel,
+      };
+
+      setFreelancers((prev) => {
+        const idx = prev.findIndex(
+          (f) =>
+            f.id === existingCard.id ||
+            (f.ownerEmail && f.ownerEmail === normalizedEmail)
+        );
+        const next =
+          idx >= 0
+            ? prev.map((f, i) => (i === idx ? updatedCard : f))
+            : [updatedCard, ...prev];
+        saveJsonStorage('fyvora_custom_freelancers', next);
+        return next;
+      });
+
+      const updatedUser = {
+        ...currentUser,
+        freelancerProfile: updatedCard,
+      };
+      if (normalizedEmail) {
+        setRegisteredUsers((prev) =>
+          saveRegisteredUserRecord(prev, normalizedEmail, updatedUser)
+        );
+      }
+      setCurrentUser(updatedUser);
+      saveJsonStorage('fyvora_current_user', updatedUser);
+    }
+
+    showToast(`Availability set to ${nextStatus}`);
   };
 
   const handleLogout = () => {
@@ -1406,6 +1481,7 @@ export function FyvoraProvider({ children }) {
     handleGoogleDirectLogin,
     handleSaveStudentInfo,
     handleRegisterFreelancer,
+    updateFreelancerAvailability,
     handleLogout,
     showToast,
   };
@@ -1522,7 +1598,12 @@ export function FyvoraProvider({ children }) {
 
         {isBootLoading && <FyvoraEntranceLoader isExiting={isBootExiting} />}
         {!isBootLoading && isRouteLoading && <FyvoraLoader fullScreen />}
-        <ToastNotification message={toast} />
+        <ToastNotification
+          key={toastState?.id || 'idle'}
+          message={toastState?.message || null}
+          durationMs={3200}
+          onClose={() => setToastState(null)}
+        />
       </div>
     </FyvoraContext.Provider>
   );

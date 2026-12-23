@@ -139,133 +139,142 @@ export default function Navbar({
             </button>
           </nav>
 
-          {/* Top-Right Actions: Login Icon (logged out) or Desktop Cart (when non-empty) + Account Icon (logged in) */}
+          {/* Top-Right Actions: Login Icon (logged out) or Account Menu (logged in) */}
           <div className="flex items-center gap-2 sm:gap-2.5">
             {currentUser ? (
-              <>
-                {totalItems > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAccountMenuOpen(false);
-                      setMobileMenuOpen(false);
-                      setBagOpen(true);
-                    }}
-                    aria-label="Open Cart"
-                    className="hidden md:inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-[#dceae8] bg-white/85 backdrop-blur-sm hover:border-[#5cbdb9] transition-colors text-sm font-medium text-slate-800"
-                  >
-                    <ShoppingBag className="w-4 h-4 text-[#2f7572]" />
-                    <span>Cart</span>
-                    <span className="min-w-[22px] h-[22px] px-1.5 rounded-full bg-[#fbe3e8] text-[#2f7572] text-xs font-semibold inline-flex items-center justify-center">
-                      {totalItems}
-                    </span>
-                  </button>
-                )}
+              <div className="relative" ref={accountMenuRef}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setAccountMenuOpen((v) => !v);
+                  }}
+                  aria-label="Account"
+                  aria-expanded={accountMenuOpen}
+                  title="Account"
+                  className={`relative -mr-1 p-1.5 inline-flex items-center justify-center transition-opacity focus:outline-none ${
+                    accountMenuOpen
+                      ? 'text-[#1d4d4b]'
+                      : 'text-[#2f7572] hover:opacity-75'
+                  }`}
+                >
+                  <User className="w-5 h-5" strokeWidth={2} />
+                  {totalItems > 0 && (
+                    <span
+                      className="absolute top-1 right-0.5 w-2 h-2 rounded-full bg-[#5cbdb9] ring-2 ring-white"
+                      aria-hidden="true"
+                    />
+                  )}
+                </button>
 
-                <div className="relative" ref={accountMenuRef}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMobileMenuOpen(false);
-                      setAccountMenuOpen((v) => !v);
-                    }}
-                    aria-label="Account"
-                    aria-expanded={accountMenuOpen}
-                    title="Account"
-                    className={`-mr-1 p-1.5 inline-flex items-center justify-center transition-opacity focus:outline-none ${
-                      accountMenuOpen
-                        ? 'text-[#1d4d4b]'
-                        : 'text-[#2f7572] hover:opacity-75'
-                    }`}
-                  >
-                    <User className="w-5 h-5" strokeWidth={2} />
-                  </button>
+                {accountMenuOpen && (
+                  <div className="absolute right-0 top-full mt-2 w-60 max-w-[calc(100vw-2rem)] rounded-xl bg-white shadow-[0_14px_38px_-10px_rgba(15,23,42,0.16)] py-2 z-50">
+                    <div className="px-4 py-2.5 border-b border-slate-100">
+                      <p className="text-sm font-semibold text-slate-900 break-words leading-snug">
+                        {currentUser.name}
+                      </p>
+                      <p className="text-xs text-[#2f7572] font-medium mt-0.5">
+                        Account Type :{' '}
+                        {currentUser.role === 'freelancer'
+                          ? 'Freelancer'
+                          : 'Student'}
+                      </p>
+                    </div>
 
-                  {accountMenuOpen && (
-                    <div className="absolute right-0 top-full mt-2 w-60 max-w-[calc(100vw-2rem)] rounded-xl bg-white shadow-[0_14px_38px_-10px_rgba(15,23,42,0.16)] py-2 z-50">
-                      <div className="px-4 py-2.5 border-b border-slate-100">
-                        <p className="text-sm font-semibold text-slate-900 break-words leading-snug">
-                          {currentUser.name}
-                        </p>
-                        <p className="text-xs text-[#2f7572] font-medium mt-0.5">
-                          Account Type :{' '}
-                          {currentUser.role === 'freelancer'
-                            ? 'Freelancer'
-                            : 'Student'}
-                        </p>
-                      </div>
+                    <div className="py-1">
+                      <button
+                        type="button"
+                        onClick={openManageAccountPage}
+                        className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-[#f4fbfa] hover:text-[#2f7572] transition-colors text-left"
+                      >
+                        <SlidersHorizontal
+                          className="w-4 h-4 text-[#2f7572] shrink-0"
+                          strokeWidth={1.75}
+                        />
+                        <span>Manage Your Account</span>
+                      </button>
 
-                      <div className="py-1">
-                        <button
-                          type="button"
-                          onClick={openManageAccountPage}
-                          className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-[#f4fbfa] hover:text-[#2f7572] transition-colors text-left"
-                        >
-                          <SlidersHorizontal
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAccountMenuOpen(false);
+                          setMobileMenuOpen(false);
+                          setBagOpen(true);
+                        }}
+                        aria-label="Open Cart"
+                        className="w-full flex items-center justify-between gap-2 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-[#f4fbfa] hover:text-[#2f7572] transition-colors text-left"
+                      >
+                        <span className="inline-flex items-center gap-3 min-w-0">
+                          <ShoppingBag
                             className="w-4 h-4 text-[#2f7572] shrink-0"
                             strokeWidth={1.75}
                           />
-                          <span>Manage Your Account</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={openMyProductPage}
-                          className="w-full flex items-center justify-between gap-2 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-[#f4fbfa] hover:text-[#2f7572] transition-colors text-left"
-                        >
-                          <span className="inline-flex items-center gap-3 min-w-0">
-                            <Package
-                              className="w-4 h-4 text-[#2f7572] shrink-0"
-                              strokeWidth={1.75}
-                            />
-                            <span className="truncate">My Product</span>
+                          <span className="truncate">Cart</span>
+                        </span>
+                        {totalItems > 0 && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-[#fbe3e8] text-[#2f7572] text-[11px] font-semibold tabular-nums shrink-0">
+                            {totalItems}
                           </span>
-                          {purchasedCount > 0 && (
-                            <span className="px-1.5 py-0.5 rounded-full bg-[#ebf6f5] text-[#2f7572] text-[11px] font-semibold tabular-nums shrink-0">
-                              {purchasedCount}
-                            </span>
-                          )}
-                        </button>
+                        )}
+                      </button>
 
-                        <button
-                          type="button"
-                          onClick={openFreelancersChatPage}
-                          className="w-full flex items-center justify-between gap-2 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-[#f4fbfa] hover:text-[#2f7572] transition-colors text-left"
-                        >
-                          <span className="inline-flex items-center gap-3 min-w-0">
-                            <MessagesSquare
-                              className="w-4 h-4 text-[#2f7572] shrink-0"
-                              strokeWidth={1.75}
-                            />
-                            <span className="truncate">
-                              {currentUser.role === 'freelancer'
-                                ? 'Client Chat'
-                                : 'Freelancers (Chat)'}
-                            </span>
-                          </span>
-                          {freelancerRequestCount > 0 && (
-                            <span className="px-1.5 py-0.5 rounded-full bg-[#ebf6f5] text-[#2f7572] text-[11px] font-semibold tabular-nums shrink-0">
-                              {freelancerRequestCount}
-                            </span>
-                          )}
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={handleLogout}
-                          className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-rose-600 hover:bg-rose-50/70 hover:text-rose-700 transition-colors text-left"
-                        >
-                          <LogOut
-                            className="w-4 h-4 shrink-0"
+                      <button
+                        type="button"
+                        onClick={openMyProductPage}
+                        className="w-full flex items-center justify-between gap-2 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-[#f4fbfa] hover:text-[#2f7572] transition-colors text-left"
+                      >
+                        <span className="inline-flex items-center gap-3 min-w-0">
+                          <Package
+                            className="w-4 h-4 text-[#2f7572] shrink-0"
                             strokeWidth={1.75}
                           />
-                          <span>Log Out</span>
-                        </button>
-                      </div>
+                          <span className="truncate">My Product</span>
+                        </span>
+                        {purchasedCount > 0 && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-[#ebf6f5] text-[#2f7572] text-[11px] font-semibold tabular-nums shrink-0">
+                            {purchasedCount}
+                          </span>
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={openFreelancersChatPage}
+                        className="w-full flex items-center justify-between gap-2 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-[#f4fbfa] hover:text-[#2f7572] transition-colors text-left"
+                      >
+                        <span className="inline-flex items-center gap-3 min-w-0">
+                          <MessagesSquare
+                            className="w-4 h-4 text-[#2f7572] shrink-0"
+                            strokeWidth={1.75}
+                          />
+                          <span className="truncate">
+                            {currentUser.role === 'freelancer'
+                              ? 'Client Chat'
+                              : 'Freelancers (Chat)'}
+                          </span>
+                        </span>
+                        {freelancerRequestCount > 0 && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-[#ebf6f5] text-[#2f7572] text-[11px] font-semibold tabular-nums shrink-0">
+                            {freelancerRequestCount}
+                          </span>
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleLogout}
+                        className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-rose-600 hover:bg-rose-50/70 hover:text-rose-700 transition-colors text-left"
+                      >
+                        <LogOut
+                          className="w-4 h-4 shrink-0"
+                          strokeWidth={1.75}
+                        />
+                        <span>Log Out</span>
+                      </button>
                     </div>
-                  )}
-                </div>
-              </>
+                  </div>
+                )}
+              </div>
             ) : (
               <button
                 type="button"
@@ -327,26 +336,6 @@ export default function Navbar({
               >
                 About Fyvora
               </button>
-              {currentUser && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    setBagOpen(true);
-                  }}
-                  className="w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-[#ebf6f5] hover:text-[#2f7572] transition-colors"
-                >
-                  <span className="inline-flex items-center gap-2.5">
-                    <ShoppingBag className="w-4 h-4 text-[#2f7572]" />
-                    <span>Cart</span>
-                  </span>
-                  {totalItems > 0 && (
-                    <span className="min-w-[20px] h-[20px] px-1.5 rounded-full bg-[#fbe3e8] text-[#2f7572] text-xs font-semibold inline-flex items-center justify-center">
-                      {totalItems}
-                    </span>
-                  )}
-                </button>
-              )}
             </div>
 
             {!currentUser && (

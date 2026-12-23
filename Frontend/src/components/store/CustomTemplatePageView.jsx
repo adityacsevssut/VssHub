@@ -259,17 +259,25 @@ export default function CustomTemplatePageView({
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
+          <div
+            className={`grid gap-5 ${
+              displayedCustomFreelancers.length === 1
+                ? 'grid-cols-1 max-w-2xl'
+                : 'grid-cols-1 lg:grid-cols-2'
+            }`}
+          >
             {displayedCustomFreelancers.map((f) => {
               const rank = freelancerRanks[f.id] || freelancers.length;
 
               return (
-                <div key={f.id} className="w-full max-w-[295px] mx-auto sm:max-w-none">
+                <div key={f.id} className="w-full">
                   <FreelancerCard
                     freelancer={f}
                     rank={rank}
                     totalFreelancers={freelancers.length}
                     isFreelancerAccount={isFreelancerAccount}
+                    highlightedSkills={customTemplateFilters}
+                    variant="extended"
                     onMessage={(target) => {
                       setHireMessage('');
                       setSelectedFreelancer(target);

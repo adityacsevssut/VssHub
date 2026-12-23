@@ -4,10 +4,13 @@ import React from 'react';
 import FreelancersChatView from '@/components/account/FreelancersChatView';
 import BackButton from '@/components/common/BackButton';
 import { useFyvora } from '@/context/FyvoraContext';
+import { parseHostelInfo } from '@/utils/freelancer';
 
 export default function FreelancersChatPage() {
   const {
     currentUser,
+    freelancers,
+    freelancerForm,
     isFreelancerAccount,
     visibleFreelancerRequests,
     previousPath,
@@ -18,8 +21,23 @@ export default function FreelancersChatPage() {
     completeNextRequestPhase,
     payRequestAdvance,
     payRequestFinal,
+    updateFreelancerAvailability,
     showToast,
   } = useFyvora();
+
+  const normalizedEmail = (currentUser?.email || '').trim().toLowerCase();
+  const activeFreelancerProfile = currentUser
+    ? freelancers.find(
+        (f) => f.ownerEmail && f.ownerEmail === normalizedEmail
+      ) || currentUser.freelancerProfile
+    : null;
+  const activeStatus =
+    activeFreelancerProfile?.status || freelancerForm?.status || 'On Campus';
+  const activeResponseTime = (
+    parseHostelInfo(activeFreelancerProfile?.hostel || '').responseTime ||
+    freelancerForm?.responseTime ||
+    '~15m'
+  ).replace(/\s*mins$/i, 'm');
 
   const backLabel = previousPath && previousPath !== '/' ? 'Back' : 'Back to Home';
 
@@ -63,6 +81,9 @@ export default function FreelancersChatPage() {
       completeNextRequestPhase={completeNextRequestPhase}
       payRequestAdvance={payRequestAdvance}
       payRequestFinal={payRequestFinal}
+      freelancerStatus={activeStatus}
+      freelancerResponseTime={activeResponseTime}
+      onUpdateAvailability={updateFreelancerAvailability}
       showToast={showToast}
     />
   );

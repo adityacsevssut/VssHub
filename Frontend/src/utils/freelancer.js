@@ -147,7 +147,12 @@ const DOMAIN_PORTRAIT_MAP = {
 /** Resolve a portrait image path for any seeded or newly registered freelancer. */
 export function resolveFreelancerPortrait(freelancer = {}) {
   const explicit = String(freelancer?.avatar || '').trim();
-  if (explicit && (explicit.startsWith('/') || /^https?:\/\//i.test(explicit))) {
+  if (
+    explicit &&
+    (explicit.startsWith('/') ||
+      /^https?:\/\//i.test(explicit) ||
+      /^data:image\/(png|jpe?g|webp|gif);base64,/i.test(explicit))
+  ) {
     return explicit;
   }
   if (freelancer?.id && SEED_PORTRAIT_MAP[freelancer.id]) {
@@ -158,6 +163,56 @@ export function resolveFreelancerPortrait(freelancer = {}) {
     return DOMAIN_PORTRAIT_MAP[domainKey];
   }
   return '/images/freelancers/rohan-das.jpg';
+}
+
+/** Resize an uploaded portrait image file cleanly into a compact Data URL for card & profile preview. */
+export function resizeProfileImageFile(
+  file,
+  { maxWidth = 600, maxHeight = 750, quality = 0.84 } = {}
+) {
+  return new Promise((resolve, reject) => {
+    if (!file || !/^image\/(png|jpe?g|webp)$/i.test(file.type || '')) {
+      reject(new Error('Please choose a JPG, PNG, or WebP image file.'));
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      reject(new Error('Image must be smaller than 10 MB.'));
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Could not read the selected image.'));
+    reader.onload = () => {
+      const src = typeof reader.result === 'string' ? reader.result : '';
+      if (!src) {
+        reject(new Error('Could not read image contents.'));
+        return;
+      }
+      const img = new Image();
+      img.onerror = () => reject(new Error('Invalid image file.'));
+      img.onload = () => {
+        const scale = Math.min(
+          1,
+          maxWidth / (img.naturalWidth || maxWidth),
+          maxHeight / (img.naturalHeight || maxHeight)
+        );
+        const w = Math.max(1, Math.round((img.naturalWidth || maxWidth) * scale));
+        const h = Math.max(1, Math.round((img.naturalHeight || maxHeight) * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(src);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.src = src;
+    };
+    reader.readAsDataURL(file);
+  });
 }
 
 /** Build a normalized freelancer card entry from registration details (Rank & Completed remain system-managed). */

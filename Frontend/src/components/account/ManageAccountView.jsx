@@ -1,14 +1,17 @@
 'use client';
 
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import {
   AlertCircle,
+  Camera,
   Check,
   CheckCircle2,
   ChevronDown,
   ExternalLink,
   Lock,
   LogOut,
+  Trash2,
+  Upload,
   User,
   X,
 } from 'lucide-react';
@@ -20,7 +23,11 @@ import {
   FREELANCER_STATUS_OPTIONS,
   YEAR_OPTIONS,
 } from '@/data/categories';
-import { getFreelancerDomainOption } from '@/utils/freelancer';
+import {
+  getFreelancerDomainOption,
+  resizeProfileImageFile,
+  resolveFreelancerPortrait,
+} from '@/utils/freelancer';
 
 export default function ManageAccountView({
   currentUser,
@@ -37,9 +44,13 @@ export default function ManageAccountView({
   handleSaveStudentInfo,
   handleRegisterFreelancer,
   handleLogout,
+  showToast,
   goHome,
   backLabel = 'Back to Home',
 }) {
+  const photoInputRef = useRef(null);
+  const [photoUploading, setPhotoUploading] = useState(false);
+
   const fieldLabelClass = 'block text-[13px] font-semibold text-slate-700 mb-1.5';
   const inputBoxClass =
     'w-full px-3.5 py-2.5 rounded-lg border border-[#cfe2df] bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#2f7572] focus:ring-2 focus:ring-[#2f7572]/10 transition-all';
@@ -47,6 +58,34 @@ export default function ManageAccountView({
     'w-full appearance-none px-3.5 py-2.5 pr-9 rounded-lg border border-[#cfe2df] bg-white text-sm text-slate-900 focus:outline-none focus:border-[#2f7572] focus:ring-2 focus:ring-[#2f7572]/10 transition-all cursor-pointer';
 
   const activeDomainOption = getFreelancerDomainOption(freelancerForm.domain);
+  const hasCustomPhoto =
+    Boolean(freelancerForm.avatar) &&
+    !String(freelancerForm.avatar).startsWith('/images/freelancers/');
+  const previewPortraitUrl = resolveFreelancerPortrait({
+    id: currentUser?.freelancerProfile?.id,
+    domain: freelancerForm.domain || currentUser?.freelancerProfile?.domain,
+    avatar: freelancerForm.avatar,
+  });
+
+  const handlePhotoUploadChange = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setPhotoUploading(true);
+    try {
+      const dataUrl = await resizeProfileImageFile(file);
+      setFreelancerForm((p) => ({ ...p, avatar: dataUrl }));
+      showToast?.(
+        currentUser?.role === 'freelancer'
+          ? 'Profile picture updated — click Update Freelancer Profile to save'
+          : 'Profile picture added'
+      );
+    } catch (err) {
+      showToast?.(err?.message || 'Could not upload profile picture');
+    } finally {
+      setPhotoUploading(false);
+    }
+  };
   const selectedSpecialists = activeDomainOption
     ? freelancerForm.customCoreSkills.filter((skill) =>
         activeDomainOption.specialists.includes(skill)
@@ -286,6 +325,82 @@ export default function ManageAccountView({
                   <span className="font-semibold text-slate-900 text-sm">
                     {currentUser.yearBranch}
                   </span>
+                </div>
+              </div>
+
+              {/* 0. Profile Picture Upload & Edit */}
+              <div className="space-y-3">
+                <div className="pb-2 border-b border-[#edf3f2]">
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Profile Picture
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Shown on your portrait freelancer card across the Homepage and Custom Services.
+                  </p>
+                </div>
+
+                <div className="flex flex-col sm:flex-row sm:items-center gap-4 p-4 rounded-xl border border-[#dfecea] bg-[#fafdfd]">
+                  <div className="relative w-24 aspect-[5/6] rounded-xl overflow-hidden border border-[#cfe2df] bg-[#ebf6f5] shrink-0">
+                    <img
+                      src={previewPortraitUrl}
+                      alt={`${currentUser.name} portrait preview`}
+                      className="w-full h-full object-cover object-top"
+                    />
+                    <span className="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded-full bg-black/45 backdrop-blur-sm text-[10px] font-semibold text-white">
+                      {hasCustomPhoto ? 'Uploaded' : 'Default'}
+                    </span>
+                  </div>
+
+                  <div className="flex-1 min-w-0 space-y-2.5">
+                    <input
+                      ref={photoInputRef}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      onChange={handlePhotoUploadChange}
+                      className="hidden"
+                      aria-label="Upload freelancer profile picture"
+                    />
+
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <button
+                        type="button"
+                        disabled={photoUploading}
+                        onClick={() => photoInputRef.current?.click()}
+                        className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#2f7572] hover:bg-[#245e5b] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                      >
+                        {hasCustomPhoto ? (
+                          <Camera className="w-4 h-4 shrink-0" />
+                        ) : (
+                          <Upload className="w-4 h-4 shrink-0" />
+                        )}
+                        <span>
+                          {photoUploading
+                            ? 'Processing...'
+                            : hasCustomPhoto
+                              ? 'Change Picture'
+                              : 'Upload Profile Picture'}
+                        </span>
+                      </button>
+
+                      {hasCustomPhoto && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFreelancerForm((p) => ({ ...p, avatar: '' }));
+                            showToast?.('Reverted to default portrait');
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#e3d2d6] bg-white hover:bg-rose-50 text-rose-700 text-xs sm:text-sm font-medium transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                          <span>Remove</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <p className="text-[11px] text-slate-500">
+                      Portrait photo recommended (JPG, PNG, or WebP, max 10 MB). You can replace or remove it anytime.
+                    </p>
+                  </div>
                 </div>
               </div>
 
