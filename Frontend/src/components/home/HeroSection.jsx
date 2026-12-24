@@ -16,8 +16,8 @@ export default function HeroSection() {
     const mq = window.matchMedia('(min-width: 768px)');
     const applySource = () => {
       const nextSrc = mq.matches
-        ? '/videos/hero-desktop-v5.mp4'
-        : '/videos/hero-mobile-v5.mp4';
+        ? '/videos/hero-desktop-v6.mp4'
+        : '/videos/hero-mobile-v6.mp4';
       setVideoSrc((prev) => {
         if (prev !== nextSrc) {
           setVideoReady(false);
