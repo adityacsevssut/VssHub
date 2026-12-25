@@ -11,7 +11,7 @@ const dmSans = DM_Sans({
 });
 
 export const metadata = {
-  title: "Fyvora — University Student Freelancing & Campus Store",
+  title: "Student Freelancing, Templates & Placement Prep | FYVORA",
   description:
     "Student-led freelancing platform and digital essentials marketplace built for students across any university.",
 };
