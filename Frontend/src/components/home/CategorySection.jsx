@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { ArrowUpRight } from 'lucide-react';
 import SectionHeading from '@/components/common/SectionHeading';
 import { CATEGORIES } from '@/data/categories';
 
@@ -18,26 +19,48 @@ export default function CategorySection({ categoryCounts, onSelectCategory }) {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
         {CATEGORIES.map((cat) => {
           const count = categoryCounts[cat.id] || 0;
+          const templateCountLabel =
+            count > 0
+              ? `${count} ${count === 1 ? 'Template' : 'Templates'}`
+              : 'Adding soon';
+
           return (
             <button
               key={cat.id}
+              type="button"
               onClick={() => onSelectCategory(cat.id)}
-              className="group text-left rounded-xl border border-[#e5eeee] bg-white hover:border-[#5cbdb9] hover:bg-[#ebf6f5]/45 transition-all duration-200 flex flex-col overflow-hidden"
+              className="group relative aspect-[6/5] sm:aspect-[5/4] w-full text-left rounded-2xl border border-[#dceae8] hover:border-[#5cbdb9] bg-slate-900 overflow-hidden shadow-[0_10px_26px_-16px_rgba(15,23,42,0.28)] hover:shadow-[0_18px_36px_-14px_rgba(47,117,114,0.38)] hover:-translate-y-0.5 transition-all duration-300 cursor-pointer select-none"
             >
-              <div className="w-full aspect-[4/3] overflow-hidden bg-[#f4f8f7] border-b border-[#edf4f3]">
-                <img
-                  src={cat.image}
-                  alt={cat.name}
-                  className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
-                />
-              </div>
-              <div className="p-3 sm:p-4 flex-1 flex flex-col justify-end min-w-0">
-                <h3 className="text-xs sm:text-sm font-semibold text-slate-900 leading-snug group-hover:text-[#2f7572] transition-colors break-words">
-                  {cat.name}
-                </h3>
-                <p className="text-[11px] sm:text-xs text-slate-500 mt-1">
-                  {count > 0 ? `${count} items` : 'Adding soon'}
-                </p>
+              {/* Full-bleed category showcase image */}
+              <img
+                src={cat.image}
+                alt={cat.name}
+                className="absolute inset-0 w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.05]"
+              />
+
+              {/* Classic bottom gradient scrim so overlaid title and count remain sharp */}
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[58%] bg-gradient-to-t from-slate-950/90 via-slate-950/45 to-transparent" />
+
+              {/* Hairline inner frame */}
+              <div className="pointer-events-none absolute inset-0 rounded-2xl ring-1 ring-inset ring-white/15" />
+
+              {/* Overlaid title & template count */}
+              <div className="absolute inset-x-0 bottom-0 z-10 p-3 sm:p-4 flex items-end justify-between gap-2">
+                <div className="min-w-0">
+                  <h3 className="text-xs sm:text-[15px] font-bold text-white leading-snug tracking-tight drop-shadow-sm group-hover:text-[#9ee0dc] transition-colors break-words">
+                    {cat.name}
+                  </h3>
+                  <p className="text-[11px] sm:text-xs font-medium text-white/85 mt-0.5 tabular-nums">
+                    {templateCountLabel}
+                  </p>
+                </div>
+
+                <span
+                  aria-hidden="true"
+                  className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-white/15 group-hover:bg-[#5cbdb9] border border-white/35 group-hover:border-[#5cbdb9] text-white flex items-center justify-center shrink-0 backdrop-blur-sm transition-colors"
+                >
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </span>
               </div>
             </button>
           );
