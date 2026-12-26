@@ -161,9 +161,35 @@ export function FyvoraProvider({ children }) {
     return () => clearTimeout(t);
   }, [toastState]);
 
+  const clearActiveUserSessionState = () => {
+    setCurrentUser(null);
+    saveJsonStorage('fyvora_current_user', null);
+    setCart([]);
+    setWishlistedProducts({});
+    saveJsonStorage('fyvora_wishlist', {});
+    setCheckoutOrder(null);
+    setPromoInput('');
+    setPromoApplied(false);
+    setBagOpen(false);
+    setDetailFreelancer(null);
+    setSelectedFreelancer(null);
+    setHireTitle('');
+    setHireMessage('');
+    setSetPasswordModalOpen(false);
+    setStudentForm({ name: '', college: '', branch: 'CSE', year: '3rd Year' });
+  };
+
   // Hydrate persisted users, active session, cart & custom freelancers on mount
   useEffect(() => {
     purgeTemporaryStorageOnce();
+
+    // Remove legacy shared global cart/wishlist keys so items can never leak across accounts
+    try {
+      window.localStorage.removeItem('fyvora_cart');
+      window.localStorage.removeItem('fyvora_wishlist');
+    } catch {
+      // Ignore storage errors
+    }
 
     const storedUsers = loadJsonStorage('fyvora_registered_users', {});
     if (storedUsers && typeof storedUsers === 'object') {
@@ -171,6 +197,11 @@ export function FyvoraProvider({ children }) {
     }
 
     const storedCurrentUser = loadJsonStorage('fyvora_current_user', null);
+    const initialEmail =
+      storedCurrentUser && typeof storedCurrentUser === 'object'
+        ? String(storedCurrentUser.email || '').trim().toLowerCase()
+        : '';
+
     if (storedCurrentUser && typeof storedCurrentUser === 'object') {
       setCurrentUser(storedCurrentUser);
     }
@@ -199,23 +230,27 @@ export function FyvoraProvider({ children }) {
         })
         .catch((err) => {
           if (err?.status === 401) {
-            setCurrentUser(null);
-            saveJsonStorage('fyvora_current_user', null);
+            clearActiveUserSessionState();
           }
         });
     }
 
-    const storedCart = loadJsonStorage('fyvora_cart', []);
-    if (Array.isArray(storedCart)) {
+    if (initialEmail) {
+      const cartsByUser = loadJsonStorage('fyvora_cart_by_user', {});
+      const userCart = Array.isArray(cartsByUser?.[initialEmail])
+        ? cartsByUser[initialEmail]
+        : [];
       const uniqueCart = [];
       const seenIds = new Set();
-      storedCart.forEach((item) => {
+      userCart.forEach((item) => {
         if (item && item.id && !seenIds.has(item.id)) {
           seenIds.add(item.id);
           uniqueCart.push({ ...item, qty: 1 });
         }
       });
       setCart(uniqueCart);
+    } else {
+      setCart([]);
     }
     setCartHydrated(true);
 
@@ -261,19 +296,74 @@ export function FyvoraProvider({ children }) {
     };
   }, []);
 
-  // Persist non-empty cart locally; remove key when cart is empty after hydration
+  // Load user-scoped cart whenever the signed-in account changes
   useEffect(() => {
     if (!cartHydrated) return;
-    if (cart.length === 0) {
-      try {
-        window.localStorage.removeItem('fyvora_cart');
-      } catch {
-        // Ignore storage errors
-      }
+    const emailKey = (currentUser?.email || '').trim().toLowerCase();
+    if (!emailKey) {
+      setCart([]);
+      setWishlistedProducts({});
       return;
     }
-    saveJsonStorage('fyvora_cart', cart);
-  }, [cart, cartHydrated]);
+    const cartsByUser = loadJsonStorage('fyvora_cart_by_user', {});
+    const userCart = Array.isArray(cartsByUser?.[emailKey])
+      ? cartsByUser[emailKey]
+      : [];
+    const uniqueCart = [];
+    const seenIds = new Set();
+    userCart.forEach((item) => {
+      if (item && item.id && !seenIds.has(item.id)) {
+        seenIds.add(item.id);
+        uniqueCart.push({ ...item, qty: 1 });
+      }
+    });
+    setCart(uniqueCart);
+  }, [currentUser?.email, cartHydrated]);
+
+  // Hydrate persisted wishlist strictly from PostgreSQL for the authenticated user (never merge anonymous/other-user items)
+  useEffect(() => {
+    if (!currentUser || currentUser.authSource !== 'backend') {
+      if (!currentUser) setWishlistedProducts({});
+      return;
+    }
+    let cancelled = false;
+    apiRequest('/users/me/wishlist')
+      .then((res) => {
+        if (cancelled) return;
+        const serverIds = Array.isArray(res?.data?.productIds)
+          ? res.data.productIds
+          : [];
+        const nextMap = {};
+        serverIds.forEach((id) => {
+          nextMap[id] = true;
+        });
+        setWishlistedProducts(nextMap);
+      })
+      .catch(() => {
+        if (!cancelled) setWishlistedProducts({});
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUser?.id, currentUser?.authSource]);
+
+  // Persist cart scoped strictly per signed-in user email
+  useEffect(() => {
+    if (!cartHydrated) return;
+    const emailKey = (currentUser?.email || '').trim().toLowerCase();
+    if (!emailKey) return;
+    const existingMap = loadJsonStorage('fyvora_cart_by_user', {});
+    const nextMap =
+      existingMap && typeof existingMap === 'object' && !Array.isArray(existingMap)
+        ? { ...existingMap }
+        : {};
+    if (cart.length === 0) {
+      delete nextMap[emailKey];
+    } else {
+      nextMap[emailKey] = cart;
+    }
+    saveJsonStorage('fyvora_cart_by_user', nextMap);
+  }, [cart, cartHydrated, currentUser?.email]);
 
   // Sync account form defaults whenever currentUser loads/changes
   useEffect(() => {
@@ -579,6 +669,17 @@ export function FyvoraProvider({ children }) {
     pushRoute('/freelancers-chat');
   };
 
+  const openWishlistPage = () => {
+    if (!currentUser) {
+      openLoginPage('login', '/wishlist');
+      return;
+    }
+    setBagOpen(false);
+    setMobileMenuOpen(false);
+    setAccountMenuOpen(false);
+    pushRoute('/wishlist');
+  };
+
   const openMyProductPage = () => {
     if (!currentUser) {
       openLoginPage('login', '/my-product');
@@ -596,9 +697,14 @@ export function FyvoraProvider({ children }) {
     pushRoute('/about');
   };
 
-  // Direct ZIP Download & Paid Cart Actions
+  // Direct ZIP Download & Paid Cart Actions (Login required before any user activity)
   const downloadFreeProduct = (product) => {
     if (!product) return;
+    if (!currentUser) {
+      showToast('Please log in first to download files from Fyvora');
+      openLoginPage('login');
+      return;
+    }
     triggerProductZipDownload(product);
     showToast(`Downloading "${product.title}" ZIP`);
   };
@@ -780,18 +886,44 @@ export function FyvoraProvider({ children }) {
     ? freelancerRanks[detailFreelancer.id] || freelancers.length
     : null;
 
+  const wishlistProducts = useMemo(
+    () => products.filter((p) => Boolean(wishlistedProducts[p.id])),
+    [products, wishlistedProducts]
+  );
+
   // Interactive Handlers
   const toggleWishlist = (product) => {
+    if (!product?.id) return;
+    if (!currentUser) {
+      showToast('Please log in first to save items to your wishlist');
+      openLoginPage('login');
+      return;
+    }
     const already = !!wishlistedProducts[product.id];
-    setWishlistedProducts((prev) => ({
-      ...prev,
-      [product.id]: !already,
-    }));
+    const nextValue = !already;
+    const prevSnapshot = { ...wishlistedProducts };
+    const nextMap = { ...wishlistedProducts };
+    if (nextValue) {
+      nextMap[product.id] = true;
+    } else {
+      delete nextMap[product.id];
+    }
+
+    setWishlistedProducts(nextMap);
     showToast(
       already
-        ? `Removed "${product.title}" from saved items`
-        : `Saved "${product.title}"`
+        ? `Removed "${product.title}" from wishlist`
+        : `Saved "${product.title}" to wishlist`
     );
+
+    if (currentUser.authSource === 'backend') {
+      apiRequest(`/users/me/wishlist/${encodeURIComponent(product.id)}`, {
+        method: nextValue ? 'PUT' : 'DELETE',
+      }).catch((err) => {
+        setWishlistedProducts(prevSnapshot);
+        showToast(err?.message || 'Could not update wishlist right now.');
+      });
+    }
   };
 
   const updateRequestsList = (updater) => {
@@ -804,6 +936,22 @@ export function FyvoraProvider({ children }) {
 
   const FREELANCER_CHAT_BLOCKED_MSG =
     "You are a freelancer, so you can't communicate with freelancers. Make a student account to chat.";
+
+  const openMessageFreelancer = (freelancer) => {
+    if (!freelancer) return;
+    if (!currentUser) {
+      showToast(`Please log in first to message ${freelancer.name}`);
+      openLoginPage('login');
+      return;
+    }
+    if (currentUser.role === 'freelancer') {
+      showToast(FREELANCER_CHAT_BLOCKED_MSG);
+      return;
+    }
+    setHireTitle('');
+    setHireMessage('');
+    setSelectedFreelancer(freelancer);
+  };
 
   const handleSendHire = (e) => {
     e.preventDefault();
@@ -876,13 +1024,27 @@ export function FyvoraProvider({ children }) {
     setHireMessage('');
   };
 
+  const getActiveEmail = () => (currentUser?.email || '').trim().toLowerCase();
+
+  const isOwnedByFreelancer = (req, email) =>
+    Boolean(email && req.freelancerOwnerEmail && req.freelancerOwnerEmail === email);
+
+  const isOwnedByStudent = (req, email) =>
+    Boolean(email && req.studentEmail && req.studentEmail === email);
+
   const acceptFreelancerRequest = (
     reqId,
     { totalPrice, totalPhases, advanceEnabled } = {}
   ) => {
+    const email = getActiveEmail();
+    if (!currentUser || !email) {
+      showToast('Please log in first to manage project requests');
+      openLoginPage('login');
+      return;
+    }
     updateRequestsList((prev) =>
       prev.map((req) => {
-        if (req.id !== reqId) return req;
+        if (req.id !== reqId || !isOwnedByFreelancer(req, email)) return req;
         const resolvedPrice = Math.max(
           1,
           Number(totalPrice ?? req.totalPrice) || 149
@@ -907,15 +1069,39 @@ export function FyvoraProvider({ children }) {
   };
 
   const updateFreelancerRequest = (reqId, patch) => {
+    const email = getActiveEmail();
+    if (!currentUser || !email) {
+      showToast('Please log in first to update project requests');
+      openLoginPage('login');
+      return;
+    }
     updateRequestsList((prev) =>
-      prev.map((req) => (req.id === reqId ? { ...req, ...patch } : req))
+      prev.map((req) => {
+        if (req.id !== reqId) return req;
+        if (!isOwnedByFreelancer(req, email) && !isOwnedByStudent(req, email)) {
+          return req;
+        }
+        return { ...req, ...patch };
+      })
     );
   };
 
   const completeNextRequestPhase = (reqId) => {
+    const email = getActiveEmail();
+    if (!currentUser || !email) {
+      showToast('Please log in first to update project milestones');
+      openLoginPage('login');
+      return;
+    }
     updateRequestsList((prev) =>
       prev.map((req) => {
-        if (req.id !== reqId || !req.requestAccepted) return req;
+        if (
+          req.id !== reqId ||
+          !req.requestAccepted ||
+          !isOwnedByFreelancer(req, email)
+        ) {
+          return req;
+        }
         const nextCompleted = Math.min(
           req.totalPhases,
           (req.completedPhases || 0) + 1
@@ -927,11 +1113,23 @@ export function FyvoraProvider({ children }) {
   };
 
   const addRequestChatNote = (reqId, text, senderRole = 'student') => {
+    const email = getActiveEmail();
+    if (!currentUser || !email) {
+      showToast('Please log in first to send messages');
+      openLoginPage('login');
+      return;
+    }
     const clean = String(text || '').trim();
     if (!clean) return;
     updateRequestsList((prev) =>
       prev.map((req) => {
-        if (req.id !== reqId || !req.requestAccepted) return req;
+        if (
+          req.id !== reqId ||
+          !req.requestAccepted ||
+          (!isOwnedByFreelancer(req, email) && !isOwnedByStudent(req, email))
+        ) {
+          return req;
+        }
         const note = {
           id: `msg-${Date.now()}`,
           sender: senderRole,
@@ -951,11 +1149,18 @@ export function FyvoraProvider({ children }) {
   };
 
   const payRequestAdvance = (reqId, rawAmount) => {
+    const email = getActiveEmail();
+    if (!currentUser || !email) {
+      showToast('Please log in first to make a payment');
+      openLoginPage('login');
+      return;
+    }
     let paidAmount = 0;
     updateRequestsList((prev) =>
       prev.map((req) => {
         if (
           req.id !== reqId ||
+          !isOwnedByStudent(req, email) ||
           !req.requestAccepted ||
           !req.advanceEnabled ||
           req.completedPhases < 1 ||
@@ -984,11 +1189,18 @@ export function FyvoraProvider({ children }) {
   };
 
   const payRequestFinal = (reqId, checkoutSummary = null) => {
+    const email = getActiveEmail();
+    if (!currentUser || !email) {
+      showToast('Please log in first to complete payment');
+      openLoginPage('login');
+      return;
+    }
     let paidFinal = null;
     updateRequestsList((prev) =>
       prev.map((req) => {
         if (
           req.id !== reqId ||
+          !isOwnedByStudent(req, email) ||
           !req.requestAccepted ||
           req.completedPhases < req.totalPhases ||
           req.finalPaid
@@ -1526,15 +1738,14 @@ export function FyvoraProvider({ children }) {
     if (currentUser?.authSource === 'backend') {
       await apiRequest('/auth/logout', { method: 'POST' }).catch(() => {});
     }
-    setCurrentUser(null);
-    saveJsonStorage('fyvora_current_user', null);
-    setBagOpen(false);
+    clearActiveUserSessionState();
     setMobileMenuOpen(false);
     setAccountMenuOpen(false);
     if (
       pathname.startsWith('/account') ||
       pathname.startsWith('/freelancers-chat') ||
-      pathname.startsWith('/my-product')
+      pathname.startsWith('/my-product') ||
+      pathname.startsWith('/wishlist')
     ) {
       pushRoute('/');
     }
@@ -1582,16 +1793,16 @@ export function FyvoraProvider({ children }) {
   const isFreelancerAccount = currentUser?.role === 'freelancer';
   const normalizedUserEmail = (currentUser?.email || '').trim().toLowerCase();
   const visibleFreelancerRequests = useMemo(() => {
-    if (!currentUser) return [];
+    if (!currentUser || !normalizedUserEmail) return [];
     if (isFreelancerAccount) {
       return freelancerRequests.filter(
         (r) =>
-          r.freelancerOwnerEmail &&
+          Boolean(r.freelancerOwnerEmail) &&
           r.freelancerOwnerEmail === normalizedUserEmail
       );
     }
     return freelancerRequests.filter(
-      (r) => !r.studentEmail || r.studentEmail === normalizedUserEmail
+      (r) => Boolean(r.studentEmail) && r.studentEmail === normalizedUserEmail
     );
   }, [currentUser, isFreelancerAccount, normalizedUserEmail, freelancerRequests]);
 
@@ -1608,6 +1819,8 @@ export function FyvoraProvider({ children }) {
     purchasedProducts,
     purchasedProductIds,
     wishlistedProducts,
+    wishlistProducts,
+    wishlistCount: wishlistProducts.length,
     cart,
     totalItems,
     bagOpen,
@@ -1636,6 +1849,7 @@ export function FyvoraProvider({ children }) {
     setHireTitle,
     setDetailFreelancer,
     setSelectedFreelancer,
+    openMessageFreelancer,
     setHireMessage,
     goHome,
     goBack,
@@ -1647,6 +1861,7 @@ export function FyvoraProvider({ children }) {
     closeAuthModal,
     authModalOpen,
     openManageAccountPage,
+    openWishlistPage,
     openMyProductPage,
     openFreelancersChatPage,
     openAboutPage,
@@ -1691,9 +1906,11 @@ export function FyvoraProvider({ children }) {
             goHome={goHome}
             openLoginPage={openLoginPage}
             openManageAccountPage={openManageAccountPage}
+            openWishlistPage={openWishlistPage}
             openMyProductPage={openMyProductPage}
             openFreelancersChatPage={openFreelancersChatPage}
             openAboutPage={openAboutPage}
+            wishlistCount={wishlistProducts.length}
             purchasedCount={purchasedProducts.length}
             freelancerRequestCount={visibleFreelancerRequests.length}
             handleLogout={handleLogout}

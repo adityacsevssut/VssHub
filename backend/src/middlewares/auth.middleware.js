@@ -21,7 +21,7 @@ function extractAccessToken(req) {
 /**
  * Enforces valid JWT authentication plus live DB check for account status & token_version.
  */
-export const authenticate = asyncHandler(async (req, _res, next) => {
+export const authenticate = asyncHandler(async (req, res, next) => {
   const token = extractAccessToken(req);
   if (!token) {
     throw new AppError('Authentication required', 401, 'AUTH_REQUIRED');
@@ -37,6 +37,9 @@ export const authenticate = asyncHandler(async (req, _res, next) => {
   if (Number(user.token_version) !== Number(payload.tv ?? -1)) {
     throw new AppError('Session has been revoked. Please sign in again.', 401, 'TOKEN_REVOKED');
   }
+
+  // Prevent browsers/proxies from caching user-specific responses across accounts
+  res.set('Cache-Control', 'private, no-store');
 
   req.user = {
     id: user.id,

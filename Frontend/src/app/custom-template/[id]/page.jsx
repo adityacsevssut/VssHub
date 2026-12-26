@@ -23,8 +23,7 @@ export default function CustomTemplateCategoryPage() {
     showToast,
     goHome,
     setDetailFreelancer,
-    setSelectedFreelancer,
-    setHireMessage,
+    openMessageFreelancer,
   } = useFyvora();
 
   const [customTemplateFilters, setCustomTemplateFilters] = useState([]);
@@ -158,8 +157,7 @@ export default function CustomTemplateCategoryPage() {
       goHome={handleBackToCustomTemplates}
       backLabel="Back to Custom Templates"
       setDetailFreelancer={setDetailFreelancer}
-      setSelectedFreelancer={setSelectedFreelancer}
-      setHireMessage={setHireMessage}
+      openMessageFreelancer={openMessageFreelancer}
     />
   );
 }

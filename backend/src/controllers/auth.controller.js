@@ -11,11 +11,13 @@ import {
 } from '../utils/tokens.js';
 
 function setAuthCookies(res, { accessToken, refreshToken }) {
+  res.set('Cache-Control', 'private, no-store');
   res.cookie(ACCESS_COOKIE_NAME, accessToken, getAccessCookieOptions());
   res.cookie(REFRESH_COOKIE_NAME, refreshToken, getRefreshCookieOptions());
 }
 
 function clearAuthCookies(res) {
+  res.set('Cache-Control', 'private, no-store');
   res.clearCookie(ACCESS_COOKIE_NAME, getClearCookieOptions('/'));
   res.clearCookie(
     REFRESH_COOKIE_NAME,

@@ -2,6 +2,7 @@
 
 import React from 'react';
 import {
+  Heart,
   ShoppingBag,
   User,
   LogIn,
@@ -24,9 +25,11 @@ export default function Navbar({
   goHome,
   openLoginPage,
   openManageAccountPage,
+  openWishlistPage,
   openMyProductPage,
   openFreelancersChatPage,
   openAboutPage,
+  wishlistCount = 0,
   purchasedCount = 0,
   freelancerRequestCount = 0,
   handleLogout,
@@ -214,6 +217,25 @@ export default function Navbar({
                         {totalItems > 0 && (
                           <span className="px-1.5 py-0.5 rounded-full bg-[#fbe3e8] text-[#2f7572] text-[11px] font-semibold tabular-nums shrink-0">
                             {totalItems}
+                          </span>
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={openWishlistPage}
+                        className="w-full flex items-center justify-between gap-2 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-[#f4fbfa] hover:text-[#2f7572] transition-colors text-left"
+                      >
+                        <span className="inline-flex items-center gap-3 min-w-0">
+                          <Heart
+                            className="w-4 h-4 text-[#2f7572] shrink-0"
+                            strokeWidth={1.75}
+                          />
+                          <span className="truncate">Wishlist</span>
+                        </span>
+                        {wishlistCount > 0 && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-[#ebf6f5] text-[#2f7572] text-[11px] font-semibold tabular-nums shrink-0">
+                            {wishlistCount}
                           </span>
                         )}
                       </button>

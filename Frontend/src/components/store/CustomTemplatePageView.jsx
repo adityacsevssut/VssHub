@@ -35,8 +35,7 @@ export default function CustomTemplatePageView({
   goHome,
   backLabel = 'Back to Home',
   setDetailFreelancer,
-  setSelectedFreelancer,
-  setHireMessage,
+  openMessageFreelancer,
 }) {
   const resetCustomFilters = () => {
     setCustomTemplateFilters([]);
@@ -251,10 +250,7 @@ export default function CustomTemplatePageView({
                     isFreelancerAccount={isFreelancerAccount}
                     highlightedSkills={customTemplateFilters}
                     variant="extended"
-                    onMessage={(target) => {
-                      setHireMessage('');
-                      setSelectedFreelancer(target);
-                    }}
+                    onMessage={(target) => openMessageFreelancer?.(target)}
                     onBlockedClick={() => {
                       showToast?.(freelancerChatBlockedMsg);
                     }}

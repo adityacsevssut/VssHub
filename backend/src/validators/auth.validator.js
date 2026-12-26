@@ -77,3 +77,14 @@ export const updateProfileSchema = {
       message: 'Provide at least one profile field to update',
     }),
 };
+
+export const wishlistProductParamSchema = {
+  params: z.object({
+    productId: z
+      .string({ required_error: 'Product ID is required' })
+      .trim()
+      .min(1, 'Product ID is required')
+      .max(120, 'Product ID is too long')
+      .regex(/^[a-zA-Z0-9_-]+$/, 'Invalid product ID format'),
+  }),
+};
