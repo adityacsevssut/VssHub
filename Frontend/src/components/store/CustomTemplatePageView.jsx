@@ -1,12 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
-import {
-  AlertCircle,
-  Check,
-  SlidersHorizontal,
-  X,
-} from 'lucide-react';
+import React from 'react';
+import { Check, SlidersHorizontal } from 'lucide-react';
 import BackButton from '@/components/common/BackButton';
 import EmptyPageNotice from '@/components/common/EmptyPageNotice';
 import FreelancerCard from '@/components/common/FreelancerCard';
@@ -43,8 +38,6 @@ export default function CustomTemplatePageView({
   setSelectedFreelancer,
   setHireMessage,
 }) {
-  const [blockedAlertOpen, setBlockedAlertOpen] = useState(false);
-
   const resetCustomFilters = () => {
     setCustomTemplateFilters([]);
     setCustomTemplateSort('rank');
@@ -213,26 +206,6 @@ export default function CustomTemplatePageView({
         </div>
         )}
 
-        {blockedAlertOpen && isFreelancerAccount && (
-          <div
-            role="alert"
-            className="mb-5 rounded-xl border border-rose-200 bg-rose-50/85 px-4 py-3 flex items-center justify-between gap-3 text-xs sm:text-sm text-rose-800"
-          >
-            <span className="inline-flex items-center gap-2 font-medium">
-              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-              <span>{freelancerChatBlockedMsg}</span>
-            </span>
-            <button
-              type="button"
-              onClick={() => setBlockedAlertOpen(false)}
-              aria-label="Dismiss notice"
-              className="p-1 rounded-full hover:bg-rose-100 text-rose-600 shrink-0 cursor-pointer"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        )}
-
         {/* Classic Freelancer Cards Grid */}
         {totalServiceFreelancers === 0 ? (
           <EmptyPageNotice
@@ -283,7 +256,6 @@ export default function CustomTemplatePageView({
                       setSelectedFreelancer(target);
                     }}
                     onBlockedClick={() => {
-                      setBlockedAlertOpen(true);
                       showToast?.(freelancerChatBlockedMsg);
                     }}
                     onDetails={setDetailFreelancer}

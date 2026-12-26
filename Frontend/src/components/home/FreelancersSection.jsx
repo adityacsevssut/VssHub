@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
-import { AlertCircle, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import React, { useRef } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import EmptyPageNotice from '@/components/common/EmptyPageNotice';
 import FreelancerCard from '@/components/common/FreelancerCard';
 import InteractiveMarquee from '@/components/common/InteractiveMarquee';
@@ -17,11 +17,9 @@ export default function FreelancersSection({
   onSelectMessage,
   onSelectDetails,
 }) {
-  const [blockedAlertOpen, setBlockedAlertOpen] = useState(false);
   const marqueeControllerRef = useRef(null);
 
   const handleBlockedClick = () => {
-    setBlockedAlertOpen(true);
     showToast?.(freelancerChatBlockedMsg);
   };
 
@@ -72,26 +70,6 @@ export default function FreelancersSection({
             </div>
           )}
         </div>
-
-        {blockedAlertOpen && isFreelancerAccount && (
-          <div
-            role="alert"
-            className="mb-5 rounded-xl border border-rose-200 bg-rose-50/85 px-4 py-3 flex items-center justify-between gap-3 text-xs sm:text-sm text-rose-800"
-          >
-            <span className="inline-flex items-center gap-2 font-medium">
-              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-              <span>{freelancerChatBlockedMsg}</span>
-            </span>
-            <button
-              type="button"
-              onClick={() => setBlockedAlertOpen(false)}
-              aria-label="Dismiss notice"
-              className="p-1 rounded-full hover:bg-rose-100 text-rose-600 shrink-0 cursor-pointer"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        )}
 
         {freelancers.length === 0 ? (
           <EmptyPageNotice

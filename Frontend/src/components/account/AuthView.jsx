@@ -4,28 +4,28 @@ import React from 'react';
 import AuthModal from '@/components/modals/AuthModal';
 
 export default function AuthView({
-  authMode,
-  setAuthMode,
-  authError,
-  setAuthError,
   authForm,
   setAuthForm,
+  isBusy,
   handleAuthSubmit,
   handleGoogleDirectLogin,
+  handleRequestResetOtp,
+  handleVerifyResetOtp,
+  handleConfirmResetPassword,
   goHome,
 }) {
   return (
     <AuthModal
       isOpen
-      authMode={authMode}
-      setAuthMode={setAuthMode}
-      authError={authError}
-      setAuthError={setAuthError}
       authForm={authForm}
       setAuthForm={setAuthForm}
+      isBusy={isBusy}
       onClose={() => goHome?.()}
       onSubmit={handleAuthSubmit}
       onGoogleLogin={handleGoogleDirectLogin}
+      onRequestResetOtp={handleRequestResetOtp}
+      onVerifyResetOtp={handleVerifyResetOtp}
+      onConfirmResetPassword={handleConfirmResetPassword}
     />
   );
 }

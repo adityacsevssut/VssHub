@@ -35,7 +35,9 @@ import {
   saveJsonStorage,
   saveRegisteredUserRecord,
 } from '@/lib/storage';
+import { apiRequest } from '@/lib/apiClient';
 import { getProductUrl } from '@/lib/catalogService';
+import { startSupabaseGoogleLogin } from '@/lib/supabaseAuth';
 import {
   buildFreelancerProfile,
   formatStudentName,
@@ -98,15 +100,13 @@ export function FyvoraProvider({ children }) {
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalMode, setAuthModalMode] = useState('login');
   const [authModalRedirect, setAuthModalRedirect] = useState(null);
+  const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState('');
   const [registeredUsers, setRegisteredUsers] = useState({});
   const [currentUser, setCurrentUser] = useState(null);
   const [authForm, setAuthForm] = useState({
-    firstName: '',
-    lastName: '',
     email: '',
     password: '',
-    confirmPassword: '',
   });
   const [studentForm, setStudentForm] = useState({
     name: '',
@@ -172,6 +172,36 @@ export function FyvoraProvider({ children }) {
     if (storedCurrentUser && typeof storedCurrentUser === 'object') {
       setCurrentUser(storedCurrentUser);
     }
+
+    // Revalidate active HttpOnly cookie session against backend API
+    apiRequest('/auth/me')
+      .then((res) => {
+        const apiUser = res?.data?.user;
+        if (!apiUser) return;
+        const normalizedEmail = (apiUser.email || '').trim().toLowerCase();
+        const storedCustom = loadJsonStorage('fyvora_custom_freelancers', []);
+        const matchedFreelancer = Array.isArray(storedCustom)
+          ? storedCustom.find((f) => f?.ownerEmail === normalizedEmail)
+          : null;
+        const hydrated = {
+          ...apiUser,
+          authSource: 'backend',
+          ...(matchedFreelancer
+            ? { role: 'freelancer', freelancerProfile: matchedFreelancer }
+            : {}),
+        };
+        setCurrentUser(hydrated);
+        saveJsonStorage('fyvora_current_user', hydrated);
+      })
+      .catch((err) => {
+        if (
+          err?.status === 401 &&
+          storedCurrentUser?.authSource === 'backend'
+        ) {
+          setCurrentUser(null);
+          saveJsonStorage('fyvora_current_user', null);
+        }
+      });
 
     const storedCart = loadJsonStorage('fyvora_cart', []);
     if (Array.isArray(storedCart)) {
@@ -515,7 +545,7 @@ export function FyvoraProvider({ children }) {
       !redirectTarget.startsWith('/login')
         ? redirectTarget
         : null;
-    setAuthModalMode(mode === 'signup' ? 'signup' : 'login');
+    setAuthModalMode('login');
     setAuthModalRedirect(
       cleanTarget && cleanTarget !== pathname ? cleanTarget : null
     );
@@ -1007,107 +1037,171 @@ export function FyvoraProvider({ children }) {
     }
   };
 
-  const handleAuthSubmit = (e, modeOverride = null) => {
-    e.preventDefault();
-    const mode = modeOverride || authModalMode;
-    setAuthError('');
-    const normalizedEmail = authForm.email.trim().toLowerCase();
-    if (!normalizedEmail) return;
-
-    const storedMap = loadJsonStorage('fyvora_registered_users', {});
-    const existingUser =
-      registeredUsers[normalizedEmail] || storedMap[normalizedEmail];
-
-    if (mode === 'signup') {
-      if (!authForm.firstName.trim() || !authForm.lastName.trim()) {
-        setAuthError('Please enter both first name and last name.');
-        return;
-      }
-      if (authForm.password !== authForm.confirmPassword) {
-        setAuthError('Passwords do not match.');
-        return;
-      }
-      const fullName = formatStudentName(
-        `${authForm.firstName} ${authForm.lastName}`
-      );
-      const newRecord = {
-        name: fullName,
-        firstName: authForm.firstName.trim(),
-        lastName: authForm.lastName.trim(),
-        email: authForm.email.trim(),
-        password: authForm.password,
-        role: 'student',
-        studentCompleted: false,
-        college: '',
-        branch: '',
-        year: '',
-        yearBranch: '',
-      };
-
-      setRegisteredUsers((prev) =>
-        saveRegisteredUserRecord(prev, normalizedEmail, newRecord)
-      );
-      setCurrentUser(newRecord);
-      saveJsonStorage('fyvora_current_user', newRecord);
-      setAuthForm({
-        firstName: '',
-        lastName: '',
-        email: '',
-        password: '',
-        confirmPassword: '',
-      });
-      showToast(`Welcome to Fyvora, ${fullName}! Account Type: Student`);
-      finalizePostAuth();
-      return;
-    }
-
-    if (
-      existingUser &&
-      existingUser.password &&
-      existingUser.password !== authForm.password
-    ) {
-      setAuthError('Incorrect email or password.');
-      return;
-    }
-
-    const emailFallbackName =
-      formatStudentName(
-        normalizedEmail.split('@')[0].replace(/[._-]+/g, ' ')
-      ) || 'University Student';
-
-    const signedInUser = existingUser || {
-      name: emailFallbackName,
-      email: authForm.email.trim(),
-      role: 'student',
-      studentCompleted: false,
-      college: '',
-      branch: '',
-      year: '',
-      yearBranch: '',
+  const mergeBackendUser = (apiUser) => {
+    const normalizedEmail = (apiUser?.email || '').trim().toLowerCase();
+    const matchedFreelancer = freelancers.find(
+      (f) => f.ownerEmail && f.ownerEmail === normalizedEmail
+    );
+    return {
+      ...apiUser,
+      authSource: 'backend',
+      ...(matchedFreelancer
+        ? { role: 'freelancer', freelancerProfile: matchedFreelancer }
+        : {}),
     };
-
-    if (!existingUser) {
-      setRegisteredUsers((prev) =>
-        saveRegisteredUserRecord(prev, normalizedEmail, signedInUser)
-      );
-    }
-
-    setCurrentUser(signedInUser);
-    saveJsonStorage('fyvora_current_user', signedInUser);
-    setAuthForm((prev) => ({
-      ...prev,
-      password: '',
-      confirmPassword: '',
-    }));
-    showToast(`Signed in as ${signedInUser.name}`);
-    finalizePostAuth();
   };
 
-  const handleGoogleDirectLogin = () => {
-    setAuthError(
-      'Google Sign-In requires backend OAuth configuration. Please sign up or log in with email.'
-    );
-    showToast('Google Sign-In will connect when backend OAuth is configured');
+  const handleAuthSubmit = async (e) => {
+    e.preventDefault();
+    setAuthError('');
+    const normalizedEmail = authForm.email.trim().toLowerCase();
+    if (!normalizedEmail || !authForm.password) {
+      showToast('Please enter your email and password.');
+      return;
+    }
+
+    setAuthBusy(true);
+    try {
+      const res = await apiRequest('/auth/login', {
+        method: 'POST',
+        body: { email: normalizedEmail, password: authForm.password },
+      });
+      const signedInUser = mergeBackendUser(res?.data?.user);
+      setCurrentUser(signedInUser);
+      saveJsonStorage('fyvora_current_user', signedInUser);
+      setAuthForm((prev) => ({ ...prev, password: '' }));
+      showToast(`Signed in as ${signedInUser.name}`);
+      finalizePostAuth();
+    } catch (err) {
+      showToast(err?.message || 'Unable to sign in. Please try again.');
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleGoogleDirectLogin = async () => {
+    setAuthError('');
+    setAuthBusy(true);
+    try {
+      const redirectAfter =
+        authModalRedirect ||
+        (pathname && pathname !== '/login' && pathname !== '/auth/callback'
+          ? pathname
+          : '/');
+      await startSupabaseGoogleLogin({ redirectAfter });
+    } catch (err) {
+      setAuthBusy(false);
+      showToast(err?.message || 'Unable to start Google Sign-In right now.');
+    }
+  };
+
+  const completeGoogleLogin = async (supabaseAccessToken) => {
+    setAuthBusy(true);
+    try {
+      const res = await apiRequest('/auth/google', {
+        method: 'POST',
+        body: { supabaseAccessToken },
+      });
+      const signedInUser = mergeBackendUser(res?.data?.user);
+      setCurrentUser(signedInUser);
+      saveJsonStorage('fyvora_current_user', signedInUser);
+      setAuthModalOpen(false);
+      setAuthModalRedirect(null);
+      showToast(`Welcome, ${signedInUser.name}! Signed in with Google`);
+      return true;
+    } catch (err) {
+      showToast(err?.message || 'Google Sign-In verification failed.');
+      return false;
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleRequestResetOtp = async (rawEmail) => {
+    const email = String(rawEmail || '').trim().toLowerCase();
+    if (!email) {
+      showToast('Please enter your registered email address.');
+      return { ok: false };
+    }
+    setAuthBusy(true);
+    try {
+      const res = await apiRequest('/auth/forgot-password/request-otp', {
+        method: 'POST',
+        body: { email },
+      });
+      showToast(
+        res?.message ||
+          'If an account exists for this email, a 6-digit OTP has been sent.'
+      );
+      return {
+        ok: true,
+        resendCooldownSeconds: res?.data?.resendCooldownSeconds || 60,
+      };
+    } catch (err) {
+      showToast(err?.message || 'Could not send OTP right now.');
+      return { ok: false };
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleVerifyResetOtp = async (rawEmail, rawOtp) => {
+    const email = String(rawEmail || '').trim().toLowerCase();
+    const otp = String(rawOtp || '').replace(/\D/g, '').slice(0, 6);
+    if (otp.length !== 6) {
+      showToast('Please enter the 6-digit OTP sent to your email.');
+      return { ok: false };
+    }
+    setAuthBusy(true);
+    try {
+      const res = await apiRequest('/auth/forgot-password/verify-otp', {
+        method: 'POST',
+        body: { email, otp },
+      });
+      showToast(res?.message || 'OTP verified. Set your new password.');
+      return { ok: true, resetToken: res?.data?.resetToken || '' };
+    } catch (err) {
+      showToast(err?.message || 'Invalid or expired OTP.');
+      return { ok: false };
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleConfirmResetPassword = async ({
+    email: rawEmail,
+    resetToken,
+    newPassword,
+    confirmPassword,
+  }) => {
+    if (!newPassword || newPassword.length < 8) {
+      showToast('Password must be at least 8 characters long.');
+      return false;
+    }
+    if (newPassword !== confirmPassword) {
+      showToast('Passwords do not match.');
+      return false;
+    }
+    setAuthBusy(true);
+    try {
+      const res = await apiRequest('/auth/forgot-password/reset', {
+        method: 'POST',
+        body: {
+          email: String(rawEmail || '').trim().toLowerCase(),
+          resetToken,
+          newPassword,
+        },
+      });
+      showToast(
+        res?.message || 'Password updated. Please sign in with your new password.'
+      );
+      return true;
+    } catch (err) {
+      showToast(err?.message || 'Unable to reset password.');
+      return false;
+    } finally {
+      setAuthBusy(false);
+    }
   };
 
   const handleSaveStudentInfo = (e) => {
@@ -1141,6 +1235,21 @@ export function FyvoraProvider({ children }) {
     }
     setCurrentUser(updatedUser);
     saveJsonStorage('fyvora_current_user', updatedUser);
+
+    if (updatedUser.authSource === 'backend') {
+      apiRequest('/users/me', {
+        method: 'PATCH',
+        body: {
+          name: updatedName,
+          college: collegeClean,
+          branch: studentForm.branch,
+          year: studentForm.year,
+          studentCompleted: true,
+        },
+      }).catch((err) => {
+        showToast(err?.message || 'Saved locally, but failed to sync profile.');
+      });
+    }
 
     if (updatedUser.role === 'freelancer' && normalizedEmail) {
       setFreelancers((prev) => {
@@ -1345,7 +1454,10 @@ export function FyvoraProvider({ children }) {
     showToast(`Availability set to ${nextStatus}`);
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    if (currentUser?.authSource === 'backend') {
+      await apiRequest('/auth/logout', { method: 'POST' }).catch(() => {});
+    }
     setCurrentUser(null);
     saveJsonStorage('fyvora_current_user', null);
     setBagOpen(false);
@@ -1369,15 +1481,17 @@ export function FyvoraProvider({ children }) {
   const isStoreCategoryRoute = pathname.startsWith('/store') && !isProductRoute;
   const isCustomTemplateRoute = pathname.startsWith('/custom-template');
   const isLoginRoute = pathname.startsWith('/login');
+  const isAuthCallbackRoute = pathname.startsWith('/auth/callback');
   const isAccountRoute = pathname.startsWith('/account');
   const isFreelancersChatRoute = pathname.startsWith('/freelancers-chat');
   const isMyProductRoute = pathname.startsWith('/my-product');
   const isPreviewRoute = pathname.startsWith('/preview');
 
   const showNavbar = isHomeRoute;
-  const showFooter = !isProductRoute && !isPreviewRoute;
+  const showFooter = !isProductRoute && !isPreviewRoute && !isAuthCallbackRoute;
   const showFloatingCart =
     !isLoginRoute &&
+    !isAuthCallbackRoute &&
     !isAccountRoute &&
     !isFreelancersChatRoute &&
     !isMyProductRoute &&
@@ -1479,6 +1593,11 @@ export function FyvoraProvider({ children }) {
     payRequestFinal,
     handleAuthSubmit,
     handleGoogleDirectLogin,
+    completeGoogleLogin,
+    handleRequestResetOtp,
+    handleVerifyResetOtp,
+    handleConfirmResetPassword,
+    authBusy,
     handleSaveStudentInfo,
     handleRegisterFreelancer,
     updateFreelancerAvailability,
@@ -1573,15 +1692,15 @@ export function FyvoraProvider({ children }) {
 
         <AuthModal
           isOpen={authModalOpen}
-          authMode={authModalMode}
-          setAuthMode={setAuthModalMode}
-          authError={authError}
-          setAuthError={setAuthError}
           authForm={authForm}
           setAuthForm={setAuthForm}
+          isBusy={authBusy}
           onClose={closeAuthModal}
-          onSubmit={(e) => handleAuthSubmit(e, authModalMode)}
+          onSubmit={handleAuthSubmit}
           onGoogleLogin={handleGoogleDirectLogin}
+          onRequestResetOtp={handleRequestResetOtp}
+          onVerifyResetOtp={handleVerifyResetOtp}
+          onConfirmResetPassword={handleConfirmResetPassword}
         />
 
         {showFloatingCart && (

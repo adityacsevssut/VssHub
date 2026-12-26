@@ -339,18 +339,12 @@ export default function Navbar({
             </div>
 
             {!currentUser && (
-              <div className="grid grid-cols-2 gap-2.5 pt-4">
+              <div className="pt-4">
                 <button
                   onClick={() => openLoginPage('login')}
-                  className="w-full py-2.5 rounded-full bg-white border border-[#dceae8] hover:border-[#5cbdb9] text-[#2f7572] text-sm font-semibold transition-colors"
+                  className="w-full py-2.5 rounded-full bg-[#2f7572] hover:bg-[#245e5b] text-white text-sm font-semibold transition-colors"
                 >
                   Login
-                </button>
-                <button
-                  onClick={() => openLoginPage('signup')}
-                  className="w-full py-2.5 rounded-full bg-[#fbe3e8] hover:bg-[#f6d3db] text-[#2f7572] text-sm font-semibold transition-colors"
-                >
-                  Sign Up
                 </button>
               </div>
             )}

@@ -1,0 +1,25 @@
+import { Router } from 'express';
+import { env } from '../config/env.js';
+import { sendSuccess } from '../utils/apiResponse.js';
+import authRoutes from './auth.routes.js';
+import healthRoutes from './health.routes.js';
+import usersRoutes from './users.routes.js';
+
+const router = Router();
+
+router.get('/', (_req, res) => {
+  sendSuccess(res, {
+    message: 'FYVORA API is ready',
+    data: {
+      service: env.APP_NAME,
+      version: '1.0.0',
+      apiPrefix: env.API_PREFIX,
+    },
+  });
+});
+
+router.use('/health', healthRoutes);
+router.use('/auth', authRoutes);
+router.use('/users', usersRoutes);
+
+export default router;

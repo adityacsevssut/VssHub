@@ -1,0 +1,36 @@
+{
+  "name": "fyvora-backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Production-ready MVC backend API for FYVORA powered by Express and PostgreSQL.",
+  "type": "module",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js",
+    "migrate": "node src/database/migrate.js",
+    "db:check": "node -e \"import('./src/config/db.js').then(async ({ checkDatabaseHealth, closeDatabasePool }) => { const res = await checkDatabaseHealth(); console.log(JSON.stringify(res, null, 2)); await closeDatabasePool(); process.exit(res.status === 'connected' ? 0 : 1); })\""
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "compression": "^1.7.5",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0",
+    "hpp": "^0.2.3",
+    "jsonwebtoken": "^9.0.2",
+    "pg": "^8.13.1",
+    "pino": "^9.6.0",
+    "pino-http": "^10.3.0",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "pino-pretty": "^13.0.0"
+  }
+}

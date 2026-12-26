@@ -8,7 +8,6 @@ import { useFyvora } from '@/context/FyvoraContext';
 function LoginPageRedirectContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const modeParam = searchParams?.get('mode') === 'signup' ? 'signup' : 'login';
   const rawRedirect = searchParams?.get('redirect') || '';
 
   const { openLoginPage } = useFyvora();
@@ -20,7 +19,7 @@ function LoginPageRedirectContent() {
       !rawRedirect.startsWith('/login')
         ? rawRedirect
         : '/';
-    openLoginPage(modeParam, safeTarget === '/' ? null : safeTarget);
+    openLoginPage('login', safeTarget === '/' ? null : safeTarget);
     router.replace(safeTarget);
     // Run once when arriving at legacy /login route
     // eslint-disable-next-line react-hooks/exhaustive-deps

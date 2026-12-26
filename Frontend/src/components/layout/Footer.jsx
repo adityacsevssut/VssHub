@@ -123,7 +123,7 @@ export default function Footer({
                   onClick={() =>
                     currentUser
                       ? openManageAccountPage()
-                      : openLoginPage('signup')
+                      : openLoginPage('login')
                   }
                   className={linkClass}
                 >
@@ -196,7 +196,7 @@ export default function Footer({
                   onClick={() => openLoginPage('login')}
                   className={linkClass}
                 >
-                  Sign In / Sign Up
+                  Login
                 </button>
               </li>
             </ul>

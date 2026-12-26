@@ -1,35 +1,157 @@
 'use client';
 
-import React, { useState } from 'react';
-import { AlertCircle, Eye, EyeOff, Lock, Mail, User, X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { ArrowLeft, Eye, EyeOff, KeyRound, Loader2, Lock, Mail, X } from 'lucide-react';
 
 const fieldLabelClass = 'block text-xs font-semibold text-slate-700 mb-1.5';
 const inputBoxClass =
   'w-full py-2.5 rounded-xl border border-[#cfe2df] bg-[#fafdfd] hover:border-[#a8d4cf] focus:bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#2f7572] focus:ring-2 focus:ring-[#2f7572]/10 transition-all';
 
+function GoogleLogoIcon() {
+  return (
+    <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="#4285F4"
+        d="M23.745 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-8.97z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"
+      />
+    </svg>
+  );
+}
+
 export default function AuthModal({
   isOpen,
-  authMode,
-  setAuthMode,
-  authError,
-  setAuthError,
   authForm,
   setAuthForm,
+  isBusy = false,
   onClose,
   onSubmit,
   onGoogleLogin,
+  onRequestResetOtp,
+  onVerifyResetOtp,
+  onConfirmResetPassword,
 }) {
+  // 'login' | 'forgot_email' | 'forgot_otp' | 'forgot_reset'
+  const [step, setStep] = useState('login');
   const [showPassword, setShowPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [resetEmail, setResetEmail] = useState('');
+  const [otpInput, setOtpInput] = useState('');
+  const [resetToken, setResetToken] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [resendCooldown, setResendCooldown] = useState(0);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setStep('login');
+      setShowPassword(false);
+      setShowNewPassword(false);
+      setShowConfirmPassword(false);
+      setOtpInput('');
+      setResetToken('');
+      setNewPassword('');
+      setConfirmNewPassword('');
+      setResendCooldown(0);
+    }
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return undefined;
+    const timer = setTimeout(() => setResendCooldown((s) => s - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [resendCooldown]);
 
   if (!isOpen) return null;
 
-  const switchMode = (nextMode) => {
-    setAuthMode(nextMode);
-    setAuthError('');
-    setShowPassword(false);
-    setShowConfirmPassword(false);
+  const openForgotFlow = () => {
+    setResetEmail(authForm.email || '');
+    setOtpInput('');
+    setResetToken('');
+    setNewPassword('');
+    setConfirmNewPassword('');
+    setStep('forgot_email');
   };
+
+  const backToLogin = () => {
+    setStep('login');
+    setShowPassword(false);
+    setShowNewPassword(false);
+    setShowConfirmPassword(false);
+    setOtpInput('');
+    setResetToken('');
+    setNewPassword('');
+    setConfirmNewPassword('');
+  };
+
+  const handleRequestOtpSubmit = async (e) => {
+    e.preventDefault();
+    if (!onRequestResetOtp) return;
+    const result = await onRequestResetOtp(resetEmail);
+    if (result?.ok) {
+      setResendCooldown(Number(result.resendCooldownSeconds) || 60);
+      setOtpInput('');
+      setStep('forgot_otp');
+    }
+  };
+
+  const handleResendOtp = async () => {
+    if (resendCooldown > 0 || !onRequestResetOtp) return;
+    const result = await onRequestResetOtp(resetEmail);
+    if (result?.ok) {
+      setResendCooldown(Number(result.resendCooldownSeconds) || 60);
+    }
+  };
+
+  const handleVerifyOtpSubmit = async (e) => {
+    e.preventDefault();
+    if (!onVerifyResetOtp) return;
+    const result = await onVerifyResetOtp(resetEmail, otpInput);
+    if (result?.ok && result.resetToken) {
+      setResetToken(result.resetToken);
+      setStep('forgot_reset');
+    }
+  };
+
+  const handleResetPasswordSubmit = async (e) => {
+    e.preventDefault();
+    if (!onConfirmResetPassword) return;
+    const ok = await onConfirmResetPassword({
+      email: resetEmail,
+      resetToken,
+      newPassword,
+      confirmPassword: confirmNewPassword,
+    });
+    if (ok) {
+      setAuthForm((prev) => ({
+        ...prev,
+        email: resetEmail.trim(),
+        password: '',
+      }));
+      backToLogin();
+    }
+  };
+
+  const headerTitle =
+    step === 'login'
+      ? 'Welcome to FYVORA'
+      : step === 'forgot_email'
+      ? 'Forgot Password'
+      : step === 'forgot_otp'
+      ? 'Enter Email OTP'
+      : 'Set New Password';
 
   return (
     <div
@@ -38,19 +160,15 @@ export default function AuthModal({
       aria-labelledby="fyvora-auth-modal-title"
       className="fixed inset-0 z-[65] flex items-center justify-center p-4"
     >
-      {/* Dimmed Blur Backdrop */}
       <div
         onClick={onClose}
         className="fixed inset-0 bg-slate-900/45 backdrop-blur-[2px]"
         aria-hidden="true"
       />
 
-      {/* Classic Elevated Pop-up Card */}
       <div className="relative z-10 w-full max-w-[430px] max-h-[92vh] overflow-y-auto thin-scrollbar rounded-2xl bg-white border border-[#dceae8] shadow-[0_24px_60px_-18px_rgba(15,23,42,0.3)]">
-        {/* Signature Top Accent Strip */}
         <div className="h-1.5 w-full bg-gradient-to-r from-[#2f7572] via-[#5cbdb9] to-[#fbe3e8]" />
 
-        {/* Close Button */}
         <button
           type="button"
           onClick={onClose}
@@ -60,7 +178,6 @@ export default function AuthModal({
           <X className="w-4 h-4" />
         </button>
 
-        {/* Classic Branded FYVORA Header */}
         <div className="px-6 sm:px-8 pt-6 pb-4 bg-[#fafdfd] border-b border-[#edf4f3] text-center">
           <div className="inline-flex items-center justify-center gap-2.5">
             <img
@@ -77,157 +194,257 @@ export default function AuthModal({
             id="fyvora-auth-modal-title"
             className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 mt-2.5"
           >
-            {authMode === 'login' ? 'Welcome Back' : 'Create Your Account'}
+            {headerTitle}
           </h2>
         </div>
 
-        {/* Form Body */}
         <div className="p-6 sm:p-7">
-          {/* Classic Underline Mode Switcher */}
-          <div className="grid grid-cols-2 border-b border-[#e5eeee] mb-5">
-            <button
-              type="button"
-              onClick={() => switchMode('login')}
-              className={`pb-2.5 text-xs font-semibold uppercase tracking-wider transition-colors border-b-2 -mb-px cursor-pointer ${
-                authMode === 'login'
-                  ? 'border-[#2f7572] text-[#2f7572]'
-                  : 'border-transparent text-slate-400 hover:text-slate-700'
-              }`}
-            >
-              Login
-            </button>
-            <button
-              type="button"
-              onClick={() => switchMode('signup')}
-              className={`pb-2.5 text-xs font-semibold uppercase tracking-wider transition-colors border-b-2 -mb-px cursor-pointer ${
-                authMode === 'signup'
-                  ? 'border-[#2f7572] text-[#2f7572]'
-                  : 'border-transparent text-slate-400 hover:text-slate-700'
-              }`}
-            >
-              Sign Up
-            </button>
-          </div>
+          {step === 'login' && (
+            <div className="space-y-4">
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={onGoogleLogin}
+                className="w-full py-2.5 px-4 rounded-full border border-[#cde4e1] hover:border-[#2f7572] bg-white hover:bg-[#fafdfd] text-slate-800 text-sm font-semibold inline-flex items-center justify-center gap-2.5 transition-colors shadow-xs cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              >
+                {isBusy ? (
+                  <Loader2 className="w-4 h-4 animate-spin text-[#2f7572]" />
+                ) : (
+                  <GoogleLogoIcon />
+                )}
+                <span>Login with Google</span>
+              </button>
 
-          {authError && (
-            <div
-              role="alert"
-              className="mb-4 px-3.5 py-2.5 rounded-xl border border-rose-200 bg-rose-50/80 text-xs font-medium text-rose-700 flex items-center gap-2"
-            >
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{authError}</span>
+              <div className="relative flex items-center justify-center py-0.5">
+                <span className="border-t border-[#e5eeee] w-full" />
+                <span className="px-3 bg-white text-[11px] uppercase tracking-wider text-slate-400">
+                  or
+                </span>
+                <span className="border-t border-[#e5eeee] w-full" />
+              </div>
+
+              <form onSubmit={onSubmit} className="space-y-4">
+                <div>
+                  <label className={fieldLabelClass}>Email Address</label>
+                  <div className="relative">
+                    <Mail className="w-4 h-4 text-[#5cbdb9] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="email"
+                      required
+                      autoComplete="email"
+                      value={authForm.email}
+                      onChange={(e) =>
+                        setAuthForm((p) => ({ ...p, email: e.target.value }))
+                      }
+                      placeholder="you@gmail.com"
+                      className={`${inputBoxClass} pl-10 pr-3.5`}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="block text-xs font-semibold text-slate-700">
+                      Password
+                    </label>
+                    <button
+                      type="button"
+                      onClick={openForgotFlow}
+                      className="text-xs font-semibold text-[#2f7572] hover:underline cursor-pointer"
+                    >
+                      Forgot Password?
+                    </button>
+                  </div>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-[#5cbdb9] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      autoComplete="current-password"
+                      value={authForm.password}
+                      onChange={(e) =>
+                        setAuthForm((p) => ({ ...p, password: e.target.value }))
+                      }
+                      placeholder="Enter password"
+                      className={`${inputBoxClass} pl-10 pr-10`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-[#2f7572] hover:bg-[#ebf6f5] transition-colors cursor-pointer"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="w-4 h-4" />
+                      ) : (
+                        <Eye className="w-4 h-4" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={isBusy}
+                  className="w-full py-3 rounded-full bg-[#2f7572] hover:bg-[#245e5b] text-white text-sm font-semibold tracking-wide inline-flex items-center justify-center gap-2 transition-colors shadow-sm cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                  {isBusy && <Loader2 className="w-4 h-4 animate-spin" />}
+                  <span>Sign In</span>
+                </button>
+              </form>
+
+              <p className="pt-4 border-t border-[#eef5f4] text-center text-xs text-slate-500 leading-relaxed">
+                New to FYVORA? Click <span className="font-semibold text-[#2f7572]">Login with Google</span> to continue immediately.
+              </p>
             </div>
           )}
 
-          <form onSubmit={onSubmit} className="space-y-4">
-            {authMode === 'signup' && (
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className={fieldLabelClass}>First Name</label>
-                  <div className="relative">
-                    <User className="w-4 h-4 text-[#5cbdb9] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      type="text"
-                      required
-                      value={authForm.firstName}
-                      onChange={(e) =>
-                        setAuthForm((p) => ({
-                          ...p,
-                          firstName: e.target.value,
-                        }))
-                      }
-                      placeholder="First name"
-                      className={`${inputBoxClass} pl-9 pr-3`}
-                    />
-                  </div>
-                </div>
-                <div>
-                  <label className={fieldLabelClass}>Last Name</label>
-                  <div className="relative">
-                    <User className="w-4 h-4 text-[#5cbdb9] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      type="text"
-                      required
-                      value={authForm.lastName}
-                      onChange={(e) =>
-                        setAuthForm((p) => ({
-                          ...p,
-                          lastName: e.target.value,
-                        }))
-                      }
-                      placeholder="Last name"
-                      className={`${inputBoxClass} pl-9 pr-3`}
-                    />
-                  </div>
+          {step === 'forgot_email' && (
+            <form onSubmit={handleRequestOtpSubmit} className="space-y-4">
+              <p className="text-xs text-slate-500 leading-relaxed">
+                Enter your Google-registered email address. We&apos;ll send a 6-digit OTP to set or reset your password.
+              </p>
+
+              <div>
+                <label className={fieldLabelClass}>Registered Email</label>
+                <div className="relative">
+                  <Mail className="w-4 h-4 text-[#5cbdb9] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="email"
+                    required
+                    autoComplete="email"
+                    value={resetEmail}
+                    onChange={(e) => setResetEmail(e.target.value)}
+                    placeholder="you@gmail.com"
+                    className={`${inputBoxClass} pl-10 pr-3.5`}
+                  />
                 </div>
               </div>
-            )}
 
-            <div>
-              <label className={fieldLabelClass}>Email Address</label>
-              <div className="relative">
-                <Mail className="w-4 h-4 text-[#5cbdb9] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="email"
-                  required
-                  value={authForm.email}
-                  onChange={(e) =>
-                    setAuthForm((p) => ({ ...p, email: e.target.value }))
-                  }
-                  placeholder="you@university.edu"
-                  className={`${inputBoxClass} pl-10 pr-3.5`}
-                />
+              <button
+                type="submit"
+                disabled={isBusy}
+                className="w-full py-3 rounded-full bg-[#2f7572] hover:bg-[#245e5b] text-white text-sm font-semibold tracking-wide inline-flex items-center justify-center gap-2 transition-colors shadow-sm cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              >
+                {isBusy && <Loader2 className="w-4 h-4 animate-spin" />}
+                <span>Send OTP</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={backToLogin}
+                className="w-full inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-[#2f7572] transition-colors pt-1 cursor-pointer"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Back to Login</span>
+              </button>
+            </form>
+          )}
+
+          {step === 'forgot_otp' && (
+            <form onSubmit={handleVerifyOtpSubmit} className="space-y-4">
+              <p className="text-xs text-slate-500 leading-relaxed">
+                Enter the 6-digit code sent to{' '}
+                <span className="font-semibold text-slate-700">{resetEmail}</span>.
+              </p>
+
+              <div>
+                <label className={fieldLabelClass}>6-Digit OTP</label>
+                <div className="relative">
+                  <KeyRound className="w-4 h-4 text-[#5cbdb9] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    pattern="\d{6}"
+                    maxLength={6}
+                    required
+                    value={otpInput}
+                    onChange={(e) =>
+                      setOtpInput(e.target.value.replace(/\D/g, '').slice(0, 6))
+                    }
+                    placeholder="000000"
+                    className={`${inputBoxClass} pl-10 pr-4 text-center tracking-[0.45em] font-semibold`}
+                  />
+                </div>
               </div>
-            </div>
 
-            <div>
-              <label className={fieldLabelClass}>
-                {authMode === 'signup' ? 'Create Password' : 'Password'}
-              </label>
-              <div className="relative">
-                <Lock className="w-4 h-4 text-[#5cbdb9] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  required
-                  minLength={4}
-                  value={authForm.password}
-                  onChange={(e) =>
-                    setAuthForm((p) => ({ ...p, password: e.target.value }))
-                  }
-                  placeholder="Enter password"
-                  className={`${inputBoxClass} pl-10 pr-10`}
-                />
+              <button
+                type="submit"
+                disabled={isBusy || otpInput.length !== 6}
+                className="w-full py-3 rounded-full bg-[#2f7572] hover:bg-[#245e5b] text-white text-sm font-semibold tracking-wide inline-flex items-center justify-center gap-2 transition-colors shadow-sm cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              >
+                {isBusy && <Loader2 className="w-4 h-4 animate-spin" />}
+                <span>Verify OTP</span>
+              </button>
+
+              <div className="flex items-center justify-between pt-1 text-xs">
                 <button
                   type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-[#2f7572] hover:bg-[#ebf6f5] transition-colors cursor-pointer"
+                  onClick={backToLogin}
+                  className="inline-flex items-center gap-1 font-semibold text-slate-600 hover:text-[#2f7572] transition-colors cursor-pointer"
                 >
-                  {showPassword ? (
-                    <EyeOff className="w-4 h-4" />
-                  ) : (
-                    <Eye className="w-4 h-4" />
-                  )}
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>Back to Login</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isBusy || resendCooldown > 0}
+                  onClick={handleResendOtp}
+                  className="font-semibold text-[#2f7572] hover:underline disabled:text-slate-400 disabled:no-underline cursor-pointer disabled:cursor-not-allowed"
+                >
+                  {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend OTP'}
                 </button>
               </div>
-            </div>
+            </form>
+          )}
 
-            {authMode === 'signup' && (
+          {step === 'forgot_reset' && (
+            <form onSubmit={handleResetPasswordSubmit} className="space-y-4">
+              <p className="text-xs text-slate-500 leading-relaxed">
+                Choose a strong password (at least 8 characters) for{' '}
+                <span className="font-semibold text-slate-700">{resetEmail}</span>.
+              </p>
+
               <div>
-                <label className={fieldLabelClass}>Confirm Password</label>
+                <label className={fieldLabelClass}>New Password</label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-[#5cbdb9] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type={showNewPassword ? 'text' : 'password'}
+                    required
+                    minLength={8}
+                    autoComplete="new-password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="Minimum 8 characters"
+                    className={`${inputBoxClass} pl-10 pr-10`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPassword((v) => !v)}
+                    aria-label={showNewPassword ? 'Hide password' : 'Show password'}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-[#2f7572] hover:bg-[#ebf6f5] transition-colors cursor-pointer"
+                  >
+                    {showNewPassword ? (
+                      <EyeOff className="w-4 h-4" />
+                    ) : (
+                      <Eye className="w-4 h-4" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className={fieldLabelClass}>Confirm New Password</label>
                 <div className="relative">
                   <Lock className="w-4 h-4 text-[#5cbdb9] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type={showConfirmPassword ? 'text' : 'password'}
                     required
-                    minLength={4}
-                    value={authForm.confirmPassword}
-                    onChange={(e) =>
-                      setAuthForm((p) => ({
-                        ...p,
-                        confirmPassword: e.target.value,
-                      }))
-                    }
+                    minLength={8}
+                    autoComplete="new-password"
+                    value={confirmNewPassword}
+                    onChange={(e) => setConfirmNewPassword(e.target.value)}
                     placeholder="Re-enter password"
                     className={`${inputBoxClass} pl-10 pr-10`}
                   />
@@ -249,83 +466,26 @@ export default function AuthModal({
                   </button>
                 </div>
               </div>
-            )}
 
-            <button
-              type="submit"
-              className="w-full mt-2 py-3 rounded-full bg-[#2f7572] hover:bg-[#245e5b] text-white text-sm font-semibold tracking-wide transition-colors shadow-sm cursor-pointer"
-            >
-              {authMode === 'login' ? 'Sign In' : 'Sign Up'}
-            </button>
+              <button
+                type="submit"
+                disabled={isBusy}
+                className="w-full py-3 rounded-full bg-[#2f7572] hover:bg-[#245e5b] text-white text-sm font-semibold tracking-wide inline-flex items-center justify-center gap-2 transition-colors shadow-sm cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              >
+                {isBusy && <Loader2 className="w-4 h-4 animate-spin" />}
+                <span>Reset Password</span>
+              </button>
 
-            {authMode === 'login' && (
-              <>
-                <div className="relative flex items-center justify-center py-0.5">
-                  <span className="border-t border-[#e5eeee] w-full" />
-                  <span className="px-3 bg-white text-[11px] uppercase tracking-wider text-slate-400">
-                    or
-                  </span>
-                  <span className="border-t border-[#e5eeee] w-full" />
-                </div>
-
-                <button
-                  type="button"
-                  onClick={onGoogleLogin}
-                  className="w-full py-2.5 px-4 rounded-full border border-[#cde4e1] hover:border-[#2f7572] bg-white hover:bg-[#fafdfd] text-slate-800 text-sm font-semibold inline-flex items-center justify-center gap-2.5 transition-colors cursor-pointer"
-                >
-                  <svg
-                    className="w-4 h-4 shrink-0"
-                    viewBox="0 0 24 24"
-                    aria-hidden="true"
-                  >
-                    <path
-                      fill="#4285F4"
-                      d="M23.745 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-8.97z"
-                    />
-                    <path
-                      fill="#34A853"
-                      d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"
-                    />
-                    <path
-                      fill="#FBBC05"
-                      d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"
-                    />
-                    <path
-                      fill="#EA4335"
-                      d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"
-                    />
-                  </svg>
-                  <span>Login with Google</span>
-                </button>
-              </>
-            )}
-          </form>
-
-          <div className="mt-5 pt-4 border-t border-[#eef5f4] text-center text-xs text-slate-500">
-            {authMode === 'login' ? (
-              <>
-                New to Fyvora?{' '}
-                <button
-                  type="button"
-                  onClick={() => switchMode('signup')}
-                  className="font-semibold text-[#2f7572] hover:underline cursor-pointer"
-                >
-                  Sign Up
-                </button>
-              </>
-            ) : (
-              <>
-                Already registered?{' '}
-                <button
-                  type="button"
-                  onClick={() => switchMode('login')}
-                  className="font-semibold text-[#2f7572] hover:underline cursor-pointer"
-                >
-                  Login
-                </button>
-              </>
-            )}
-          </div>
+              <button
+                type="button"
+                onClick={backToLogin}
+                className="w-full inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-[#2f7572] transition-colors pt-1 cursor-pointer"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Back to Login</span>
+              </button>
+            </form>
+          )}
         </div>
       </div>
     </div>

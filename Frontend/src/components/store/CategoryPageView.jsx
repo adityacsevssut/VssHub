@@ -398,11 +398,7 @@ export default function CategoryPageView({
                   <div
                     onClick={() => openProductPage(item)}
                     onContextMenu={(e) => e.preventDefault()}
-                    className={`relative ${
-                      isPortfolioCard
-                        ? 'aspect-[4/3]'
-                        : 'aspect-square sm:aspect-[4/3]'
-                    } bg-[#f8fbfb] overflow-hidden cursor-pointer protected-media`}
+                    className="relative aspect-[4/3] bg-[#f8fbfb] overflow-hidden cursor-pointer protected-media"
                   >
                     <ProtectedImage
                       src={item.image}
@@ -425,8 +421,8 @@ export default function CategoryPageView({
                   <div
                     className={`${
                       isPortfolioCard
-                        ? 'p-3 sm:p-3.5 gap-1.5'
-                        : 'p-2.5 sm:p-3.5 gap-2'
+                        ? 'p-2.5 sm:p-3 gap-1.5'
+                        : 'p-2.5 sm:p-3 gap-1.5'
                     } flex-1 flex flex-col justify-between`}
                   >
                     <div>
@@ -462,7 +458,7 @@ export default function CategoryPageView({
                           <button
                             type="button"
                             onClick={() => openProductPage(item)}
-                            className="flex-1 h-8 sm:h-9 px-4 rounded-full bg-[#ebf6f5] hover:bg-[#dcefed] border border-[#cde4e1] hover:border-[#2f7572] text-xs font-bold text-[#2f7572] inline-flex items-center justify-center transition-colors cursor-pointer"
+                            className="flex-1 h-7 sm:h-8 px-4 rounded-full bg-[#ebf6f5] hover:bg-[#dcefed] border border-[#cde4e1] hover:border-[#2f7572] text-xs font-bold text-[#2f7572] inline-flex items-center justify-center transition-colors cursor-pointer"
                           >
                             <span>Free</span>
                           </button>
