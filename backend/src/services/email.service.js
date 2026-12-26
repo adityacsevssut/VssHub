@@ -12,9 +12,7 @@ function escapeHtml(value) {
 }
 
 export function isEmailProviderConfigured() {
-  if (!env.EMAIL_FROM) return false;
-  if (env.EMAIL_PROVIDER === 'sendgrid') return Boolean(env.SENDGRID_API_KEY);
-  return Boolean(env.BREVO_API_KEY);
+  return Boolean(env.EMAIL_FROM && env.BREVO_API_KEY);
 }
 
 function buildOtpEmailContent({ fullName, otp, expiresMinutes }) {
@@ -89,42 +87,11 @@ async function sendViaBrevo({ to, toName, subject, text, html }) {
         { provider: 'brevo', status: res.status, body: errBody.slice(0, 300) },
         'Brevo OTP email send failed'
       );
-      throw new AppError('Failed to send OTP email. Please try again shortly.', 502, 'EMAIL_SEND_FAILED');
-    }
-  } finally {
-    clearTimeout(timeout);
-  }
-}
-
-async function sendViaSendGrid({ to, toName, subject, text, html }) {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 10000);
-  try {
-    const res = await fetch('https://api.sendgrid.com/v3/mail/send', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${env.SENDGRID_API_KEY}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        personalizations: [{ to: [{ email: to, name: toName || to }] }],
-        from: { email: env.EMAIL_FROM, name: env.EMAIL_FROM_NAME },
-        subject,
-        content: [
-          { type: 'text/plain', value: text },
-          { type: 'text/html', value: html },
-        ],
-      }),
-      signal: controller.signal,
-    });
-
-    if (!res.ok) {
-      const errBody = await res.text().catch(() => '');
-      logger.error(
-        { provider: 'sendgrid', status: res.status, body: errBody.slice(0, 300) },
-        'SendGrid OTP email send failed'
+      throw new AppError(
+        'We could not send the verification email right now. Please try again shortly.',
+        502,
+        'EMAIL_SEND_FAILED'
       );
-      throw new AppError('Failed to send OTP email. Please try again shortly.', 502, 'EMAIL_SEND_FAILED');
     }
   } finally {
     clearTimeout(timeout);
@@ -133,17 +100,14 @@ async function sendViaSendGrid({ to, toName, subject, text, html }) {
 
 export async function sendPasswordResetOtpEmail({ to, fullName, otp, expiresMinutes }) {
   if (!isEmailProviderConfigured()) {
+    logger.warn('Brevo email OTP service is missing EMAIL_FROM or BREVO_API_KEY');
     throw new AppError(
-      `Email OTP service (${env.EMAIL_PROVIDER}) is not configured on the server yet.`,
+      'Email verification is temporarily under maintenance. Please try again shortly.',
       503,
       'EMAIL_NOT_CONFIGURED'
     );
   }
 
   const content = buildOtpEmailContent({ fullName, otp, expiresMinutes });
-  if (env.EMAIL_PROVIDER === 'sendgrid') {
-    await sendViaSendGrid({ to, toName: fullName, ...content });
-  } else {
-    await sendViaBrevo({ to, toName: fullName, ...content });
-  }
+  await sendViaBrevo({ to, toName: fullName, ...content });
 }

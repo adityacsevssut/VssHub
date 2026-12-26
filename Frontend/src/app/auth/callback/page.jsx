@@ -12,27 +12,27 @@ export default function AuthCallbackPage() {
   const handledRef = useRef(false);
 
   useEffect(() => {
+    // Keep single-flight guard so React 18 StrictMode doesn't exchange the single-use PKCE code twice.
+    // Do NOT cancel navigation via an `active` flag on StrictMode's simulated unmount or the loader hangs forever.
     if (handledRef.current) return;
     handledRef.current = true;
 
-    let active = true;
+    let target = '/';
     (async () => {
       try {
         const { accessToken, redirectAfter } =
           await completeSupabaseGoogleCallback();
         const ok = await completeGoogleLogin(accessToken);
-        if (!active) return;
-        router.replace(ok ? redirectAfter || '/' : '/');
+        target = ok ? redirectAfter || '/' : '/';
       } catch (err) {
-        if (!active) return;
-        showToast(err?.message || 'Google Sign-In failed. Please try again.');
-        router.replace('/');
+        showToast(
+          err?.message || 'We could not complete Google Sign-In. Please try again.'
+        );
+        target = '/';
+      } finally {
+        router.replace(target);
       }
     })();
-
-    return () => {
-      active = false;
-    };
     // Run once on callback arrival
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

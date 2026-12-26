@@ -84,7 +84,7 @@ function mapKnownError(err) {
   return {
     statusCode: 500,
     code: 'INTERNAL_ERROR',
-    message: 'An unexpected server error occurred',
+    message: 'Something went wrong on our side. Please try again shortly.',
   };
 }
 

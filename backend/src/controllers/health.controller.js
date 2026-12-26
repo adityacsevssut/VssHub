@@ -18,8 +18,8 @@ export const getReadiness = asyncHandler(async (_req, res) => {
       payload.database.status === 'connected'
         ? 'API and PostgreSQL are healthy'
         : payload.database.status === 'not_configured'
-          ? 'API is running; DATABASE_URL is not configured yet'
-          : 'PostgreSQL connection unavailable',
+          ? 'API is running; database unavailable'
+          : 'Database connection unavailable',
     data: payload,
     requestId: res.req?.id || undefined,
   });

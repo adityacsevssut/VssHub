@@ -8,6 +8,7 @@ import {
   me,
   refresh,
   requestForgotPasswordOtp,
+  setPassword,
   verifyForgotPasswordOtp,
 } from '../controllers/auth.controller.js';
 import { authenticate } from '../middlewares/auth.middleware.js';
@@ -15,6 +16,7 @@ import {
   authLimiter,
   otpRequestLimiter,
   otpVerifyLimiter,
+  writeLimiter,
 } from '../middlewares/rateLimit.middleware.js';
 import { validate } from '../middlewares/validate.middleware.js';
 import {
@@ -22,6 +24,7 @@ import {
   googleAuthSchema,
   loginSchema,
   requestResetOtpSchema,
+  setPasswordSchema,
   verifyResetOtpSchema,
 } from '../validators/auth.validator.js';
 
@@ -38,8 +41,15 @@ router.post('/refresh', authLimiter, refresh);
 router.post('/logout', logout);
 router.post('/logout-all', authenticate, logoutAll);
 router.get('/me', authenticate, me);
+router.post(
+  '/set-password',
+  authenticate,
+  writeLimiter,
+  validate(setPasswordSchema),
+  setPassword
+);
 
-// Forgot / Set Password via 6-digit email OTP (Brevo or SendGrid)
+// Forgot / Set Password via 6-digit email OTP (Brevo)
 router.post(
   '/forgot-password/request-otp',
   otpRequestLimiter,

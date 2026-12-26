@@ -142,6 +142,19 @@ const UserModel = {
     );
   },
 
+  async setInitialPassword(userId, passwordHash) {
+    const { rows } = await query(
+      `UPDATE users
+       SET password_hash = $2,
+           failed_login_attempts = 0,
+           locked_until = NULL
+       WHERE id = $1 AND password_hash IS NULL
+       RETURNING ${PUBLIC_USER_COLUMNS}`,
+      [userId, passwordHash]
+    );
+    return rows[0] || null;
+  },
+
   async updatePasswordAndRevokeSessions(client, userId, passwordHash) {
     const runner = client || { query };
     const { rows } = await runner.query(

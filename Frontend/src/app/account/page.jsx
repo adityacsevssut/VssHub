@@ -21,6 +21,7 @@ export default function AccountPage() {
     handleSaveStudentInfo,
     handleRegisterFreelancer,
     handleLogout,
+    openSetPasswordModal,
     showToast,
     previousPath,
     goBack,
@@ -69,6 +70,7 @@ export default function AccountPage() {
       handleSaveStudentInfo={handleSaveStudentInfo}
       handleRegisterFreelancer={handleRegisterFreelancer}
       handleLogout={handleLogout}
+      openSetPasswordModal={openSetPasswordModal}
       showToast={showToast}
       goHome={() => goBack('/')}
       backLabel={backLabel}

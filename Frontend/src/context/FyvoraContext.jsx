@@ -15,6 +15,7 @@ import Navbar from '@/components/layout/Navbar';
 import FyvoraEntranceLoader from '@/components/loaders/FyvoraEntranceLoader';
 import FyvoraLoader from '@/components/loaders/FyvoraLoader';
 import AuthModal from '@/components/modals/AuthModal';
+import SetPasswordModal from '@/components/modals/SetPasswordModal';
 import FreelancerDetailsModal from '@/components/modals/FreelancerDetailsModal';
 import MessageFreelancerModal from '@/components/modals/MessageFreelancerModal';
 import FloatingCartButton from '@/components/store/FloatingCartButton';
@@ -98,6 +99,7 @@ export function FyvoraProvider({ children }) {
 
   // Auth & Account State
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [setPasswordModalOpen, setSetPasswordModalOpen] = useState(false);
   const [authModalMode, setAuthModalMode] = useState('login');
   const [authModalRedirect, setAuthModalRedirect] = useState(null);
   const [authBusy, setAuthBusy] = useState(false);
@@ -173,35 +175,35 @@ export function FyvoraProvider({ children }) {
       setCurrentUser(storedCurrentUser);
     }
 
-    // Revalidate active HttpOnly cookie session against backend API
-    apiRequest('/auth/me')
-      .then((res) => {
-        const apiUser = res?.data?.user;
-        if (!apiUser) return;
-        const normalizedEmail = (apiUser.email || '').trim().toLowerCase();
-        const storedCustom = loadJsonStorage('fyvora_custom_freelancers', []);
-        const matchedFreelancer = Array.isArray(storedCustom)
-          ? storedCustom.find((f) => f?.ownerEmail === normalizedEmail)
-          : null;
-        const hydrated = {
-          ...apiUser,
-          authSource: 'backend',
-          ...(matchedFreelancer
-            ? { role: 'freelancer', freelancerProfile: matchedFreelancer }
-            : {}),
-        };
-        setCurrentUser(hydrated);
-        saveJsonStorage('fyvora_current_user', hydrated);
-      })
-      .catch((err) => {
-        if (
-          err?.status === 401 &&
-          storedCurrentUser?.authSource === 'backend'
-        ) {
-          setCurrentUser(null);
-          saveJsonStorage('fyvora_current_user', null);
-        }
-      });
+    // Only revalidate HttpOnly cookie session when a backend session exists locally
+    // (avoids noisy 401 console errors for signed-out visitors)
+    if (storedCurrentUser?.authSource === 'backend') {
+      apiRequest('/auth/me')
+        .then((res) => {
+          const apiUser = res?.data?.user;
+          if (!apiUser) return;
+          const normalizedEmail = (apiUser.email || '').trim().toLowerCase();
+          const storedCustom = loadJsonStorage('fyvora_custom_freelancers', []);
+          const matchedFreelancer = Array.isArray(storedCustom)
+            ? storedCustom.find((f) => f?.ownerEmail === normalizedEmail)
+            : null;
+          const hydrated = {
+            ...apiUser,
+            authSource: 'backend',
+            ...(matchedFreelancer
+              ? { role: 'freelancer', freelancerProfile: matchedFreelancer }
+              : {}),
+          };
+          setCurrentUser(hydrated);
+          saveJsonStorage('fyvora_current_user', hydrated);
+        })
+        .catch((err) => {
+          if (err?.status === 401) {
+            setCurrentUser(null);
+            saveJsonStorage('fyvora_current_user', null);
+          }
+        });
+    }
 
     const storedCart = loadJsonStorage('fyvora_cart', []);
     if (Array.isArray(storedCart)) {
@@ -403,6 +405,9 @@ export function FyvoraProvider({ children }) {
       setAuthModalOpen(false);
       setAuthModalRedirect(null);
       setAuthError('');
+    }
+    if (setPasswordModalOpen) {
+      setSetPasswordModalOpen(false);
     }
     if (detailFreelancer) setDetailFreelancer(null);
     if (selectedFreelancer) setSelectedFreelancer(null);
@@ -1107,10 +1112,73 @@ export function FyvoraProvider({ children }) {
       saveJsonStorage('fyvora_current_user', signedInUser);
       setAuthModalOpen(false);
       setAuthModalRedirect(null);
-      showToast(`Welcome, ${signedInUser.name}! Signed in with Google`);
+      const skipKey = `fyvora_skip_set_password_${signedInUser.id || signedInUser.email}`;
+      let skipped = false;
+      try {
+        skipped = window.sessionStorage.getItem(skipKey) === '1';
+      } catch {
+        skipped = false;
+      }
+      if (signedInUser.hasPassword === false && !skipped) {
+        setSetPasswordModalOpen(true);
+        showToast(`Signed in as ${signedInUser.name} — set a password if you'd like email login`);
+      } else {
+        showToast(`Welcome, ${signedInUser.name}! Signed in with Google`);
+      }
       return true;
     } catch (err) {
       showToast(err?.message || 'Google Sign-In verification failed.');
+      return false;
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const openSetPasswordModal = () => {
+    setSetPasswordModalOpen(true);
+  };
+
+  const skipSetPasswordModal = () => {
+    if (currentUser?.id || currentUser?.email) {
+      try {
+        window.sessionStorage.setItem(
+          `fyvora_skip_set_password_${currentUser.id || currentUser.email}`,
+          '1'
+        );
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    setSetPasswordModalOpen(false);
+  };
+
+  const handleSetInitialPassword = async ({ newPassword, confirmPassword }) => {
+    if (!newPassword || newPassword.length < 8) {
+      showToast('Password must be at least 8 characters long.');
+      return false;
+    }
+    if (newPassword !== confirmPassword) {
+      showToast('Passwords do not match.');
+      return false;
+    }
+    setAuthBusy(true);
+    try {
+      const res = await apiRequest('/auth/set-password', {
+        method: 'POST',
+        body: { newPassword },
+      });
+      const updatedUser = mergeBackendUser(res?.data?.user || currentUser);
+      const nextUser = { ...updatedUser, hasPassword: true };
+      setCurrentUser(nextUser);
+      saveJsonStorage('fyvora_current_user', nextUser);
+      setSetPasswordModalOpen(false);
+      showToast(
+        res?.message ||
+          'Password saved. You can now sign in with Google or email & password.'
+      );
+      return true;
+    } catch (err) {
+      showToast(err?.message || 'Unable to save password right now.');
       return false;
     } finally {
       setAuthBusy(false);
@@ -1597,6 +1665,7 @@ export function FyvoraProvider({ children }) {
     handleRequestResetOtp,
     handleVerifyResetOtp,
     handleConfirmResetPassword,
+    openSetPasswordModal,
     authBusy,
     handleSaveStudentInfo,
     handleRegisterFreelancer,
@@ -1701,6 +1770,14 @@ export function FyvoraProvider({ children }) {
           onRequestResetOtp={handleRequestResetOtp}
           onVerifyResetOtp={handleVerifyResetOtp}
           onConfirmResetPassword={handleConfirmResetPassword}
+        />
+
+        <SetPasswordModal
+          isOpen={setPasswordModalOpen && !isAuthCallbackRoute && Boolean(currentUser)}
+          userEmail={currentUser?.email}
+          isBusy={authBusy}
+          onSkip={skipSetPasswordModal}
+          onSubmit={handleSetInitialPassword}
         />
 
         {showFloatingCart && (

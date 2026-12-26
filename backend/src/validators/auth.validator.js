@@ -58,6 +58,12 @@ export const confirmResetPasswordSchema = {
   }),
 };
 
+export const setPasswordSchema = {
+  body: z.object({
+    newPassword: passwordSchema,
+  }),
+};
+
 export const updateProfileSchema = {
   body: z
     .object({

@@ -58,17 +58,23 @@ export async function apiRequest(
   const url = `${API_BASE_URL}${normalizedPath}`;
 
   const doFetch = async () => {
-    const res = await fetch(url, {
-      method,
-      credentials: 'include',
-      headers: {
-        Accept: 'application/json',
-        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-        ...headers,
-      },
-      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-    });
-    return res;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
+    try {
+      return await fetch(url, {
+        method,
+        credentials: 'include',
+        headers: {
+          Accept: 'application/json',
+          ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+          ...headers,
+        },
+        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+        signal: controller.signal,
+      });
+    } finally {
+      clearTimeout(timeout);
+    }
   };
 
   let response;
@@ -76,7 +82,7 @@ export async function apiRequest(
     response = await doFetch();
   } catch {
     throw new ApiError(
-      'Unable to reach FYVORA server. Please check if the backend is running.',
+      'Our server is temporarily under maintenance. Please try again in a moment.',
       { status: 0, code: 'NETWORK_ERROR' }
     );
   }
@@ -98,8 +104,12 @@ export async function apiRequest(
     const validationMsg = Array.isArray(payload?.error?.details)
       ? payload.error.details[0]?.message
       : null;
+    const fallbackMessage =
+      response.status >= 500
+        ? 'Our server is temporarily under maintenance. Please try again shortly.'
+        : 'Something went wrong. Please try again.';
     throw new ApiError(
-      validationMsg || payload?.message || `Request failed (${response.status})`,
+      validationMsg || payload?.message || fallbackMessage,
       {
         status: response.status,
         code: payload?.error?.code || 'REQUEST_FAILED',

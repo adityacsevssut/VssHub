@@ -252,7 +252,7 @@ const AuthService = {
   async requestPasswordResetOtp({ email, ipAddress }) {
     if (!isEmailProviderConfigured()) {
       throw new AppError(
-        `Email OTP service (${env.EMAIL_PROVIDER}) is not configured on the server yet.`,
+        'Password reset is temporarily under maintenance. Please try again shortly.',
         503,
         'EMAIL_NOT_CONFIGURED'
       );
@@ -432,6 +432,31 @@ const AuthService = {
       throw outcome.error;
     }
     return outcome;
+  },
+
+  async setInitialPassword({ userId, newPassword }) {
+    const existing = await UserModel.findById(userId);
+    if (!existing || !existing.is_active) {
+      throw new AppError('Account not found.', 404, 'USER_NOT_FOUND');
+    }
+    if (existing.has_password) {
+      throw new AppError(
+        'A password is already set for this account. Use Forgot Password if you need to change it.',
+        409,
+        'PASSWORD_ALREADY_SET'
+      );
+    }
+
+    const passwordHash = await hashPassword(newPassword);
+    const updated = await UserModel.setInitialPassword(userId, passwordHash);
+    if (!updated) {
+      throw new AppError(
+        'A password is already set for this account. Use Forgot Password if you need to change it.',
+        409,
+        'PASSWORD_ALREADY_SET'
+      );
+    }
+    return serializeUser(updated);
   },
 
   async getCurrentUser(userId) {

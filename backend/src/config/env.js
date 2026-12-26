@@ -105,18 +105,14 @@ const envSchema = z
       .optional()
       .transform((v) => (v && v.trim() ? v.trim() : undefined)),
 
-    // Transactional Email OTP (Brevo default: 300 free/day; SendGrid optional)
-    EMAIL_PROVIDER: z.enum(['brevo', 'sendgrid']).default('brevo'),
+    // Transactional Email OTP (Brevo — 300 free emails/day)
+    EMAIL_PROVIDER: z.enum(['brevo']).default('brevo'),
     EMAIL_FROM: z
       .string()
       .optional()
       .transform((v) => (v && v.trim() ? v.trim() : undefined)),
     EMAIL_FROM_NAME: z.string().trim().min(1).default('FYVORA'),
     BREVO_API_KEY: z
-      .string()
-      .optional()
-      .transform((v) => (v && v.trim() ? v.trim() : undefined)),
-    SENDGRID_API_KEY: z
       .string()
       .optional()
       .transform((v) => (v && v.trim() ? v.trim() : undefined)),

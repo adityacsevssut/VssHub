@@ -131,7 +131,7 @@ export function isDatabaseConfigured() {
 export function getPool() {
   if (!pool) {
     throw new AppError(
-      'Database is not configured. Set DATABASE_URL in backend/.env',
+      'Our server is temporarily under maintenance. Please try again shortly.',
       503,
       'DB_NOT_CONFIGURED'
     );

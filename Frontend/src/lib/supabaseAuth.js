@@ -48,7 +48,7 @@ export async function startSupabaseGoogleLogin({ redirectAfter = '/' } = {}) {
   const { url, anonKey } = getSupabaseConfig();
   if (!url || !anonKey) {
     throw new Error(
-      'Google Sign-In is not configured yet. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to Frontend/.env.local.'
+      'Sign-in is temporarily under maintenance. Please try again in a few minutes.'
     );
   }
 
@@ -82,7 +82,7 @@ export async function completeSupabaseGoogleCallback() {
   const { url, anonKey } = getSupabaseConfig();
   if (!url || !anonKey) {
     throw new Error(
-      'Supabase Auth is not configured on the frontend (missing NEXT_PUBLIC_SUPABASE_URL / ANON_KEY).'
+      'Sign-in is temporarily under maintenance. Please try again shortly.'
     );
   }
 
@@ -119,29 +119,38 @@ export async function completeSupabaseGoogleCallback() {
 
   if (!authCode || !codeVerifier) {
     throw new Error(
-      'Google login session expired or was opened in another tab. Please click Login with Google again.'
+      'Your sign-in session expired. Please click Login with Google to try again.'
     );
   }
 
-  const res = await fetch(`${url}/auth/v1/token?grant_type=pkce`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      apikey: anonKey,
-      Authorization: `Bearer ${anonKey}`,
-    },
-    body: JSON.stringify({
-      auth_code: authCode,
-      code_verifier: codeVerifier,
-    }),
-  });
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12000);
+  let res;
+  try {
+    res = await fetch(`${url}/auth/v1/token?grant_type=pkce`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: anonKey,
+      },
+      body: JSON.stringify({
+        auth_code: authCode,
+        code_verifier: codeVerifier,
+      }),
+      signal: controller.signal,
+    });
+  } catch {
+    throw new Error(
+      'Sign-in took too long to respond. Please try again in a moment.'
+    );
+  } finally {
+    clearTimeout(timeout);
+  }
 
   const payload = await res.json().catch(() => null);
   if (!res.ok || !payload?.access_token) {
     throw new Error(
-      payload?.error_description ||
-        payload?.msg ||
-        'Could not complete Google Sign-In. Please try again.'
+      'We could not complete Google Sign-In right now. Please try again in a moment.'
     );
   }
 

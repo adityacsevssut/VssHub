@@ -22,7 +22,6 @@ const REDACT_PATHS = [
   '*.secret',
   '*.DATABASE_URL',
   '*.BREVO_API_KEY',
-  '*.SENDGRID_API_KEY',
   '*.SUPABASE_ANON_KEY',
   '*.OTP_SECRET',
   'otp',

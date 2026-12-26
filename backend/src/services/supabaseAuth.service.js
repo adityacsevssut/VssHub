@@ -8,8 +8,9 @@ import AppError from '../utils/AppError.js';
  */
 export async function verifySupabaseGoogleToken(accessToken) {
   if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) {
+    logger.warn('Supabase Auth is missing SUPABASE_URL or SUPABASE_ANON_KEY');
     throw new AppError(
-      'Google Sign-In is not configured on the server yet (missing SUPABASE_URL or SUPABASE_ANON_KEY).',
+      'Google Sign-In is temporarily under maintenance. Please try again shortly.',
       503,
       'GOOGLE_AUTH_NOT_CONFIGURED'
     );

@@ -80,6 +80,17 @@ export const logoutAll = asyncHandler(async (req, res) => {
   sendSuccess(res, { message: 'Logged out from all devices' });
 });
 
+export const setPassword = asyncHandler(async (req, res) => {
+  const user = await AuthService.setInitialPassword({
+    userId: req.user.id,
+    newPassword: req.body.newPassword,
+  });
+  sendSuccess(res, {
+    message: 'Password saved. You can now sign in with Google or email & password.',
+    data: { user },
+  });
+});
+
 export const me = asyncHandler(async (req, res) => {
   const user = await AuthService.getCurrentUser(req.user.id);
   sendSuccess(res, {
