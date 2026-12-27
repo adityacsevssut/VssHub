@@ -17,7 +17,7 @@ export default function HeroSection() {
     const applySource = () => {
       const nextSrc = mq.matches
         ? '/videos/hero-desktop-v6.mp4'
-        : '/videos/hero-mobile-v6.mp4';
+        : '/videos/hero-mobile-v8.mp4';
       setVideoSrc((prev) => {
         if (prev !== nextSrc) {
           setVideoReady(false);
