@@ -61,7 +61,18 @@ app.use(verifyRequestOrigin);
 
 // Payload parsing caps, cookie parsing, compression & parameter pollution guard
 app.use(compression());
-app.use(express.json({ limit: env.BODY_LIMIT }));
+const defaultJsonParser = express.json({ limit: env.BODY_LIMIT });
+const mediaJsonParser = express.json({ limit: '512kb' });
+const mediaUploadPaths = new Set([
+  `${env.API_PREFIX}/freelancers/me/avatar`,
+  `${env.API_PREFIX}/freelancers/me/thumbnail`,
+]);
+app.use((req, res, next) => {
+  if (req.method === 'POST' && mediaUploadPaths.has(req.path)) {
+    return mediaJsonParser(req, res, next);
+  }
+  return defaultJsonParser(req, res, next);
+});
 app.use(express.urlencoded({ extended: false, limit: env.BODY_LIMIT }));
 app.use(cookieParser());
 app.use(hpp());

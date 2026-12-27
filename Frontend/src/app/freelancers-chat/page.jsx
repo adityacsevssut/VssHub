@@ -22,6 +22,8 @@ export default function FreelancersChatPage() {
     payRequestAdvance,
     payRequestFinal,
     updateFreelancerAvailability,
+    myRatingsByProject,
+    submitFreelancerRating,
     showToast,
   } = useFyvora();
 
@@ -84,6 +86,8 @@ export default function FreelancersChatPage() {
       freelancerStatus={activeStatus}
       freelancerResponseTime={activeResponseTime}
       onUpdateAvailability={updateFreelancerAvailability}
+      myRatingsByProject={myRatingsByProject}
+      onSubmitFreelancerRating={submitFreelancerRating}
       showToast={showToast}
     />
   );

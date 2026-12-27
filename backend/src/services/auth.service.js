@@ -47,6 +47,7 @@ export function serializeUser(row) {
     name: row.full_name,
     fullName: row.full_name,
     role: row.role,
+    stream: row.stream || '',
     college: row.college || '',
     branch,
     year,
@@ -195,7 +196,7 @@ const AuthService = {
       }
 
       const { rows } = await client.query(
-        `SELECT id, email, full_name, role, college, branch, year_of_study,
+        `SELECT id, email, full_name, role, stream, college, branch, year_of_study,
                 auth_provider, avatar_url, student_completed,
                 (password_hash IS NOT NULL) AS has_password,
                 is_email_verified, is_active, token_version,
@@ -470,6 +471,7 @@ const AuthService = {
   async updateCurrentUserProfile(userId, payload) {
     const updated = await UserModel.updateProfile(userId, {
       fullName: payload.name,
+      stream: payload.stream,
       college: payload.college,
       branch: payload.branch,
       yearOfStudy: payload.year,

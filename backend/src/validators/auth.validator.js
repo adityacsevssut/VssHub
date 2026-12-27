@@ -68,9 +68,10 @@ export const updateProfileSchema = {
   body: z
     .object({
       name: z.string().trim().min(2, 'Name must be at least 2 characters').max(120).optional(),
-      college: z.string().trim().min(2, 'College name is too short').max(160).optional(),
-      branch: z.string().trim().min(1).max(80).optional(),
-      year: z.string().trim().min(1).max(40).optional(),
+      stream: z.string().trim().min(1, 'Stream is required').max(80).optional(),
+      college: z.string().trim().min(2, 'College name is too short').max(200).optional(),
+      branch: z.string().trim().min(1, 'Branch is required').max(120).optional(),
+      year: z.string().trim().min(1, 'Academic year is required').max(60).optional(),
       studentCompleted: z.boolean().optional(),
     })
     .refine((data) => Object.keys(data).length > 0, {

@@ -3,7 +3,7 @@ export const HOME_FAQS = [
     id: 'what-is-fyvora',
     question: 'What is Fyvora?',
     answer:
-      'Fyvora is a campus-focused store and student freelancing platform where college students can pick up affordable templates, coding sheets, and presentation kits, or hire skilled student freelancers for custom design, development, video editing, and placement mentorship.',
+      'Fyvora is a campus-focused store and student freelancing platform where college students can pick up affordable templates, coding sheets, and presentation kits, or hire skilled student freelancers for custom design, development, video editing, and custom AI models.',
   },
   {
     id: 'how-store-works',

@@ -23,7 +23,10 @@ import ShoppingBagDrawer from '@/components/store/ShoppingBagDrawer';
 import {
   CATEGORIES,
   CUSTOM_TEMPLATE_CATEGORIES,
+  STREAM_OPTIONS,
   findStoreCategory,
+  getBranchOptionsForStream,
+  getYearOptionsForStream,
 } from '@/data/categories';
 import { SEED_FREELANCERS } from '@/data/freelancers';
 import { INITIAL_PRODUCTS } from '@/data/products';
@@ -90,7 +93,9 @@ export function FyvoraProvider({ children }) {
   } = useDraggableCart(() => setBagOpen(true));
 
   // Interactive Campus State & Modals
-  const [freelancers, setFreelancers] = useState(SEED_FREELANCERS);
+  const [freelancers, setFreelancers] = useState([]);
+  const [reviews, setReviews] = useState([]);
+  const [myRatingsByProject, setMyRatingsByProject] = useState({});
   const [detailFreelancer, setDetailFreelancer] = useState(null);
   const [selectedFreelancer, setSelectedFreelancer] = useState(null);
   const [hireTitle, setHireTitle] = useState('');
@@ -110,12 +115,18 @@ export function FyvoraProvider({ children }) {
     email: '',
     password: '',
   });
+  const [studentSaving, setStudentSaving] = useState(false);
   const [studentForm, setStudentForm] = useState({
     name: '',
+    stream: 'B.Tech',
+    customStream: '',
     college: '',
-    branch: 'CSE',
-    year: '3rd Year',
+    branch: 'Computer Science and Engineering (CSE)',
+    customBranch: '',
+    year: '1st Year',
+    customYear: '',
   });
+  const [freelancerSaving, setFreelancerSaving] = useState(false);
   const [freelancerForm, setFreelancerForm] = useState({
     role: '',
     domain: '',
@@ -125,6 +136,7 @@ export function FyvoraProvider({ children }) {
     telegramUrl: '',
     linkedinUrl: '',
     avatar: '',
+    thumbnail: '',
     status: 'On Campus',
     responseTime: '~15m',
     startingPrice: '99',
@@ -176,7 +188,33 @@ export function FyvoraProvider({ children }) {
     setHireTitle('');
     setHireMessage('');
     setSetPasswordModalOpen(false);
-    setStudentForm({ name: '', college: '', branch: 'CSE', year: '3rd Year' });
+    setStudentForm({
+      name: '',
+      stream: 'B.Tech',
+      customStream: '',
+      college: '',
+      branch: 'Computer Science and Engineering (CSE)',
+      customBranch: '',
+      year: '1st Year',
+      customYear: '',
+    });
+    setFreelancerForm({
+      role: '',
+      domain: '',
+      specialistIn: '',
+      customCoreSkills: [],
+      portfolioUrl: '',
+      telegramUrl: '',
+      linkedinUrl: '',
+      avatar: '',
+      thumbnail: '',
+      status: 'On Campus',
+      responseTime: '~15m',
+      startingPrice: '99',
+      bio: '',
+      skills: ['', '', '', '', ''],
+      achievements: ['', '', '', '', ''],
+    });
   };
 
   // Hydrate persisted users, active session, cart & custom freelancers on mount
@@ -263,23 +301,36 @@ export function FyvoraProvider({ children }) {
       setPurchasedByUser(storedPurchases);
     }
 
-    const customFreelancers = loadJsonStorage('fyvora_custom_freelancers', []);
-    if (Array.isArray(customFreelancers) && customFreelancers.length > 0) {
-      const seedById = new Map(SEED_FREELANCERS.map((s) => [s.id, s]));
-      const merged = customFreelancers.map((item) => {
-        const seedMatch = item?.id ? seedById.get(item.id) : null;
-        return item && !item.avatar && seedMatch?.avatar
-          ? { ...item, avatar: seedMatch.avatar }
-          : item;
-      });
-      const existingIds = new Set(merged.map((item) => item?.id).filter(Boolean));
-      SEED_FREELANCERS.forEach((seed) => {
-        if (!existingIds.has(seed.id)) {
-          merged.push(seed);
-        }
-      });
-      setFreelancers(merged);
+    // Remove legacy dummy cached freelancers so only real DB records are shown
+    try {
+      window.localStorage.removeItem('fyvora_custom_freelancers');
+    } catch {
+      // Ignore storage errors
     }
+
+    // Load live database freelancers only (no dummy seed data)
+    apiRequest('/freelancers', { skipAuthRefresh: true })
+      .then((res) => {
+        const dbList = Array.isArray(res?.data?.freelancers)
+          ? res.data.freelancers
+          : [];
+        setFreelancers(dbList);
+      })
+      .catch(() => {
+        setFreelancers([]);
+      });
+
+    // Load real verified student reviews from PostgreSQL
+    apiRequest('/freelancers/reviews', { skipAuthRefresh: true })
+      .then((res) => {
+        const dbReviews = Array.isArray(res?.data?.reviews)
+          ? res.data.reviews
+          : [];
+        setReviews(dbReviews);
+      })
+      .catch(() => {
+        setReviews([]);
+      });
 
     const storedRequests = loadJsonStorage('fyvora_freelancer_requests', []);
     if (Array.isArray(storedRequests)) {
@@ -347,6 +398,151 @@ export function FyvoraProvider({ children }) {
     };
   }, [currentUser?.id, currentUser?.authSource]);
 
+  // Hydrate authenticated student's submitted ratings from PostgreSQL
+  useEffect(() => {
+    if (!currentUser || currentUser.authSource !== 'backend') {
+      setMyRatingsByProject({});
+      return;
+    }
+    let cancelled = false;
+    apiRequest('/freelancers/ratings/mine')
+      .then((res) => {
+        if (cancelled) return;
+        const list = Array.isArray(res?.data?.ratings) ? res.data.ratings : [];
+        const map = {};
+        list.forEach((item) => {
+          if (item?.projectRef) {
+            map[item.projectRef] = item;
+          }
+        });
+        setMyRatingsByProject(map);
+      })
+      .catch(() => {
+        if (!cancelled) setMyRatingsByProject({});
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUser?.id, currentUser?.authSource]);
+
+  const submitFreelancerRating = async ({ freelancerId, projectRef, rating, reviewText }) => {
+    if (!currentUser || currentUser.authSource !== 'backend') {
+      showToast('Please log in first to rate a freelancer.');
+      openLoginPage('login');
+      return { ok: false };
+    }
+    try {
+      const res = await apiRequest(`/freelancers/${encodeURIComponent(freelancerId)}/ratings`, {
+        method: 'POST',
+        body: {
+          projectRef,
+          projectCompleted: true,
+          rating: Number(rating),
+          reviewText: String(reviewText || '').trim(),
+        },
+      });
+      const stats = res?.data?.stats;
+      if (stats) {
+        setFreelancers((prev) =>
+          prev.map((f) =>
+            f.id === freelancerId
+              ? {
+                  ...f,
+                  rating: stats.rating,
+                  ratingCount: stats.ratingCount,
+                  projects: stats.projectsCount,
+                }
+              : f
+          )
+        );
+      }
+      setMyRatingsByProject((prev) => ({
+        ...prev,
+        [projectRef]: {
+          freelancerId,
+          projectRef,
+          rating: Number(rating),
+          reviewText: String(reviewText || '').trim(),
+        },
+      }));
+      updateRequestsList((prev) =>
+        prev.map((req) =>
+          req.id === projectRef ? { ...req, ratedByStudent: Number(rating) } : req
+        )
+      );
+      if (String(reviewText || '').trim()) {
+        apiRequest('/freelancers/reviews', { skipAuthRefresh: true })
+          .then((revRes) => {
+            if (Array.isArray(revRes?.data?.reviews)) {
+              setReviews(revRes.data.reviews);
+            }
+          })
+          .catch(() => {});
+      }
+      showToast(res?.message || 'Thank you! Your rating has been saved.');
+      return { ok: true };
+    } catch (err) {
+      showToast(err?.message || 'Could not submit rating right now.');
+      return { ok: false };
+    }
+  };
+
+  // Hydrate authenticated user's live freelancer profile from PostgreSQL
+  useEffect(() => {
+    if (!currentUser || currentUser.authSource !== 'backend') return;
+    let cancelled = false;
+    apiRequest('/freelancers/me')
+      .then((res) => {
+        if (cancelled) return;
+        const profile = res?.data?.profile;
+        if (!profile) return;
+        const pad5 = (arr = []) => [
+          arr[0] || '',
+          arr[1] || '',
+          arr[2] || '',
+          arr[3] || '',
+          arr[4] || '',
+        ];
+        const matchedDomainOpt = getFreelancerDomainOption(profile.domain);
+        const core = Array.isArray(profile.customCoreSkills)
+          ? profile.customCoreSkills
+          : [];
+        setFreelancerForm({
+          role: profile.role || '',
+          domain: matchedDomainOpt ? matchedDomainOpt.domain : profile.domain || '',
+          specialistIn: profile.specialistIn || core.join(', '),
+          customCoreSkills: core,
+          portfolioUrl: profile.portfolioUrl || '',
+          telegramUrl: profile.telegramUrl || '',
+          linkedinUrl: profile.linkedinUrl || '',
+          avatar: profile.avatarUrl || profile.avatar || '',
+          thumbnail: profile.thumbnailUrl || profile.thumbnail || '',
+          status: 'On Campus',
+          responseTime: (profile.responseTime || '~15m').replace(/\s*mins$/i, 'm'),
+          startingPrice: String(profile.lowestProjectCost || 99),
+          bio: profile.bio || '',
+          skills: pad5(profile.skills),
+          achievements: pad5(profile.achievements),
+        });
+        setCurrentUser((prev) => {
+          if (!prev) return prev;
+          const next = {
+            ...prev,
+            role: prev.role === 'admin' ? 'admin' : 'freelancer',
+            freelancerProfile: { ...profile, ownerEmail: (prev.email || '').toLowerCase() },
+          };
+          saveJsonStorage('fyvora_current_user', next);
+          return next;
+        });
+      })
+      .catch(() => {
+        // Ignore silently
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUser?.id, currentUser?.authSource]);
+
   // Persist cart scoped strictly per signed-in user email
   useEffect(() => {
     if (!cartHydrated) return;
@@ -368,22 +564,73 @@ export function FyvoraProvider({ children }) {
   // Sync account form defaults whenever currentUser loads/changes
   useEffect(() => {
     if (!currentUser) return;
+    const rawStream = String(currentUser.stream || '').trim();
+    const matchedStream =
+      !rawStream
+        ? 'B.Tech'
+        : STREAM_OPTIONS.includes(rawStream) && rawStream !== 'Other'
+          ? rawStream
+          : 'Other';
+    const customStream = matchedStream === 'Other' ? rawStream : '';
+
+    const branchOptions = getBranchOptionsForStream(matchedStream);
+    const legacyBranchMap = {
+      CSE: 'Computer Science and Engineering (CSE)',
+      IT: 'Information Technology (IT)',
+      ECE: 'Electronics and Communication Engineering (ECE)',
+      ETC: 'Electronics and Communication Engineering (ECE)',
+      EEE: 'Electrical and Electronics Engineering (EEE)',
+      Electrical: 'Electrical Engineering (EE)',
+      Mechanical: 'Mechanical Engineering',
+      Civil: 'Civil Engineering',
+      Production: 'Production Engineering',
+    };
+    const rawBranch = String(currentUser.branch || '').trim();
+    const normalizedBranch =
+      matchedStream === 'B.Tech' && legacyBranchMap[rawBranch]
+        ? legacyBranchMap[rawBranch]
+        : rawBranch;
+    const isPresetBranch =
+      normalizedBranch &&
+      branchOptions.includes(normalizedBranch) &&
+      normalizedBranch !== 'Other';
+    const branch = !normalizedBranch
+      ? branchOptions[0]
+      : isPresetBranch
+        ? normalizedBranch
+        : 'Other';
+    const customBranch = branch === 'Other' ? normalizedBranch : '';
+
+    const yearOptions = getYearOptionsForStream(matchedStream);
+    const rawYear = String(currentUser.year || '').trim();
+    const isPresetYear =
+      rawYear && yearOptions.includes(rawYear) && rawYear !== 'Other';
+    const year = !rawYear ? yearOptions[0] : isPresetYear ? rawYear : 'Other';
+    const customYear = year === 'Other' ? rawYear : '';
+
     setStudentForm({
       name: currentUser.name || '',
+      stream: matchedStream,
+      customStream,
       college:
         currentUser.college && currentUser.college !== 'University Campus'
           ? currentUser.college
           : '',
-      branch: currentUser.branch || 'CSE',
-      year: currentUser.year || '3rd Year',
+      branch,
+      customBranch,
+      year,
+      customYear,
     });
 
     const existingFreelancer =
       freelancers.find(
         (f) =>
-          f.ownerEmail &&
-          currentUser.email &&
-          f.ownerEmail === currentUser.email.toLowerCase()
+          f.isMine ||
+          (currentUser.freelancerProfile?.id &&
+            f.id === currentUser.freelancerProfile.id) ||
+          (f.ownerEmail &&
+            currentUser.email &&
+            f.ownerEmail === currentUser.email.toLowerCase())
       ) || currentUser.freelancerProfile;
 
     if (existingFreelancer) {
@@ -404,13 +651,13 @@ export function FyvoraProvider({ children }) {
             matchedDomainOpt.specialists.includes(s)
           )
         : [];
-      setFreelancerForm({
-        role: existingFreelancer.role || '',
-        domain: matchedDomainOpt ? matchedDomainOpt.domain : '',
+      setFreelancerForm((prev) => ({
+        role: existingFreelancer.role || prev.role || '',
+        domain: matchedDomainOpt ? matchedDomainOpt.domain : prev.domain || '',
         specialistIn:
           existingSpecialists.length > 0
             ? existingSpecialists.join(', ')
-            : existingFreelancer.specialistIn || '',
+            : existingFreelancer.specialistIn || prev.specialistIn || '',
         customCoreSkills:
           existingSpecialists.length > 0
             ? existingSpecialists
@@ -418,33 +665,23 @@ export function FyvoraProvider({ children }) {
         portfolioUrl: existingFreelancer.portfolioUrl || '',
         telegramUrl: existingFreelancer.telegramUrl || '',
         linkedinUrl: existingFreelancer.linkedinUrl || '',
-        avatar: existingFreelancer.avatar || '',
-        status: existingFreelancer.status || 'On Campus',
+        avatar: existingFreelancer.avatar || prev.avatar || '',
+        thumbnail:
+          existingFreelancer.thumbnailUrl ||
+          existingFreelancer.thumbnail ||
+          prev.thumbnail ||
+          '',
+        status: 'On Campus',
         responseTime: (parsed.responseTime || '~15m').replace(/\s*mins$/i, 'm'),
         startingPrice: rawPrice || '99',
         bio: existingFreelancer.bio || '',
         skills: pad5(existingFreelancer.skills),
         achievements: pad5(existingFreelancer.achievements),
-      });
-    } else {
-      setFreelancerForm({
-        role: '',
-        domain: '',
-        specialistIn: '',
-        customCoreSkills: [],
-        portfolioUrl: '',
-        telegramUrl: '',
-        linkedinUrl: '',
-        avatar: '',
-        status: 'On Campus',
-        responseTime: '~15m',
-        startingPrice: '99',
-        bio: '',
-        skills: ['', '', '', '', ''],
-        achievements: ['', '', '', '', ''],
-      });
+      }));
     }
-  }, [currentUser, freelancers]);
+    // Only re-seed form state when switching accounts (never wipe unsaved edits/uploads on freelancers or avatar updates)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentUser?.id, currentUser?.email]);
 
   // In-app Navigation History Stack (so Back always returns strictly to the previous page)
   const historyStackRef = useRef([]);
@@ -1484,75 +1721,191 @@ export function FyvoraProvider({ children }) {
     }
   };
 
-  const handleSaveStudentInfo = (e) => {
+  const handleSaveStudentInfo = async (e) => {
     e.preventDefault();
     if (!currentUser) return;
-    if (!studentForm.college.trim() || !studentForm.branch || !studentForm.year) {
-      showToast('Please enter College Name, Branch, and Year');
+
+    const resolvedStream =
+      studentForm.stream === 'Other'
+        ? String(studentForm.customStream || '').trim()
+        : String(studentForm.stream || '').trim();
+    const collegeClean = String(studentForm.college || '').trim();
+    const resolvedBranch =
+      studentForm.stream === 'Other' || studentForm.branch === 'Other'
+        ? String(studentForm.customBranch || '').trim()
+        : String(studentForm.branch || '').trim();
+    const resolvedYear =
+      studentForm.stream === 'Other' || studentForm.year === 'Other'
+        ? String(studentForm.customYear || '').trim()
+        : String(studentForm.year || '').trim();
+
+    if (!resolvedStream || !collegeClean || !resolvedBranch || !resolvedYear) {
+      showToast('Please complete Stream, College Name, Branch, and Academic Year');
       return;
     }
 
     const updatedName = formatStudentName(studentForm.name) || currentUser.name;
-    const collegeClean = studentForm.college.trim();
-    const yearBranch = `${studentForm.year} ${studentForm.branch}`;
+    const yearBranch = `${resolvedYear} ${resolvedBranch}`;
 
-    const updatedUser = {
-      ...currentUser,
-      name: updatedName,
-      college: collegeClean,
-      hostel: collegeClean,
-      branch: studentForm.branch,
-      year: studentForm.year,
-      yearBranch,
-      studentCompleted: true,
-    };
+    setStudentSaving(true);
+    try {
+      let savedUser = {
+        ...currentUser,
+        name: updatedName,
+        stream: resolvedStream,
+        college: collegeClean,
+        hostel: collegeClean,
+        branch: resolvedBranch,
+        year: resolvedYear,
+        yearBranch,
+        studentCompleted: true,
+      };
 
-    const normalizedEmail = (updatedUser.email || '').trim().toLowerCase();
-    if (normalizedEmail) {
-      setRegisteredUsers((prev) =>
-        saveRegisteredUserRecord(prev, normalizedEmail, updatedUser)
-      );
-    }
-    setCurrentUser(updatedUser);
-    saveJsonStorage('fyvora_current_user', updatedUser);
+      if (currentUser.authSource === 'backend') {
+        const res = await apiRequest('/users/me', {
+          method: 'PATCH',
+          body: {
+            name: updatedName,
+            stream: resolvedStream,
+            college: collegeClean,
+            branch: resolvedBranch,
+            year: resolvedYear,
+            studentCompleted: true,
+          },
+        });
+        if (res?.data?.user) {
+          savedUser = {
+            ...mergeBackendUser(res.data.user),
+            hostel: collegeClean,
+            yearBranch,
+          };
+        }
+      }
 
-    if (updatedUser.authSource === 'backend') {
-      apiRequest('/users/me', {
-        method: 'PATCH',
-        body: {
-          name: updatedName,
-          college: collegeClean,
-          branch: studentForm.branch,
-          year: studentForm.year,
-          studentCompleted: true,
-        },
-      }).catch((err) => {
-        showToast(err?.message || 'Saved locally, but failed to sync profile.');
-      });
-    }
-
-    if (updatedUser.role === 'freelancer' && normalizedEmail) {
-      setFreelancers((prev) => {
-        const next = prev.map((f) =>
-          f.ownerEmail === normalizedEmail
-            ? {
-                ...f,
-                name: updatedName,
-                college: collegeClean,
-                branch: yearBranch,
-                hostel: `${collegeClean} • Replies in ${freelancerForm.responseTime || '~15m'}`,
-              }
-            : f
+      const normalizedEmail = (savedUser.email || '').trim().toLowerCase();
+      if (normalizedEmail) {
+        setRegisteredUsers((prev) =>
+          saveRegisteredUserRecord(prev, normalizedEmail, savedUser)
         );
-        saveJsonStorage('fyvora_custom_freelancers', next);
-        return next;
-      });
-    }
+      }
+      setCurrentUser(savedUser);
+      saveJsonStorage('fyvora_current_user', savedUser);
 
-    showToast('Basic Student information saved — Store purchases unlocked');
+      if (savedUser.role === 'freelancer' && normalizedEmail) {
+        setFreelancers((prev) => {
+          const next = prev.map((f) =>
+            f.ownerEmail === normalizedEmail
+              ? {
+                  ...f,
+                  name: updatedName,
+                  college: collegeClean,
+                  branch: yearBranch,
+                  hostel: `${collegeClean} • Replies in ${freelancerForm.responseTime || '~15m'}`,
+                }
+              : f
+          );
+          saveJsonStorage('fyvora_custom_freelancers', next);
+          return next;
+        });
+      }
+
+      showToast('Student information saved — Store purchases unlocked');
+    } catch (err) {
+      showToast(
+        err?.message || 'Unable to save student details right now. Please try again.'
+      );
+    } finally {
+      setStudentSaving(false);
+    }
   };
 
-  const handleRegisterFreelancer = (e) => {
+  const handleUploadFreelancerAvatar = async (dataUrl) => {
+    if (!currentUser || currentUser.authSource !== 'backend') {
+      return null;
+    }
+    const res = await apiRequest('/freelancers/me/avatar', {
+      method: 'POST',
+      body: { dataUrl },
+    });
+    const uploadedUrl = res?.data?.avatarUrl || '';
+    if (uploadedUrl) {
+      const normalizedEmail = (currentUser.email || '').trim().toLowerCase();
+      setFreelancerForm((prev) => ({ ...prev, avatar: uploadedUrl }));
+      setFreelancers((prev) =>
+        prev.map((f) =>
+          f.isMine ||
+          (currentUser.freelancerProfile?.id && f.id === currentUser.freelancerProfile.id) ||
+          (normalizedEmail && f.ownerEmail === normalizedEmail)
+            ? { ...f, avatar: uploadedUrl, avatarUrl: uploadedUrl }
+            : f
+        )
+      );
+      setCurrentUser((prev) =>
+        prev && prev.freelancerProfile
+          ? {
+              ...prev,
+              freelancerProfile: {
+                ...prev.freelancerProfile,
+                avatar: uploadedUrl,
+                avatarUrl: uploadedUrl,
+              },
+            }
+          : prev
+      );
+    }
+    return uploadedUrl;
+  };
+
+  const handleRemoveFreelancerAvatar = async () => {
+    if (!currentUser || currentUser.authSource !== 'backend') return;
+    await apiRequest('/freelancers/me/avatar', { method: 'DELETE' });
+    setFreelancerForm((prev) => ({ ...prev, avatar: '' }));
+  };
+
+  const handleUploadFreelancerThumbnail = async (dataUrl) => {
+    if (!currentUser || currentUser.authSource !== 'backend') {
+      return null;
+    }
+    const res = await apiRequest('/freelancers/me/thumbnail', {
+      method: 'POST',
+      body: { dataUrl },
+    });
+    const uploadedUrl = res?.data?.thumbnailUrl || '';
+    if (uploadedUrl) {
+      const normalizedEmail = (currentUser.email || '').trim().toLowerCase();
+      setFreelancerForm((prev) => ({ ...prev, thumbnail: uploadedUrl }));
+      setFreelancers((prev) =>
+        prev.map((f) =>
+          f.isMine ||
+          (currentUser.freelancerProfile?.id && f.id === currentUser.freelancerProfile.id) ||
+          (normalizedEmail && f.ownerEmail === normalizedEmail)
+            ? { ...f, thumbnail: uploadedUrl, thumbnailUrl: uploadedUrl }
+            : f
+        )
+      );
+      setCurrentUser((prev) =>
+        prev && prev.freelancerProfile
+          ? {
+              ...prev,
+              freelancerProfile: {
+                ...prev.freelancerProfile,
+                thumbnail: uploadedUrl,
+                thumbnailUrl: uploadedUrl,
+              },
+            }
+          : prev
+      );
+    }
+    return uploadedUrl;
+  };
+
+  const handleRemoveFreelancerThumbnail = async () => {
+    if (!currentUser || currentUser.authSource !== 'backend') return;
+    await apiRequest('/freelancers/me/thumbnail', { method: 'DELETE' });
+    setFreelancerForm((prev) => ({ ...prev, thumbnail: '' }));
+  };
+
+  const handleRegisterFreelancer = async (e) => {
     e.preventDefault();
     if (!currentUser?.studentCompleted) {
       showToast('Complete Basic Student Information first');
@@ -1596,81 +1949,147 @@ export function FyvoraProvider({ children }) {
       return;
     }
 
-    const normalizedEmail = (currentUser.email || '').trim().toLowerCase();
-    const existingCard = freelancers.find(
-      (f) => f.ownerEmail && f.ownerEmail === normalizedEmail
-    );
-
+    const cleanSkills = freelancerForm.skills.map((s) => s.trim()).filter(Boolean).slice(0, 5);
+    const cleanAchievements = freelancerForm.achievements
+      .map((a) => a.trim())
+      .filter(Boolean)
+      .slice(0, 5);
     const resolvedSpecialistText = chosenSpecialists.join(', ');
-    const cardProfile = buildFreelancerProfile({
-      id: existingCard?.id,
-      ownerEmail: normalizedEmail,
-      name: currentUser.name,
-      college: currentUser.college,
-      branch:
-        currentUser.yearBranch || `${currentUser.year} ${currentUser.branch}`,
-      role: freelancerForm.role,
-      domain: selectedDomainOpt.domain,
-      specialistIn: resolvedSpecialistText,
-      customCategories: [selectedDomainOpt.id],
-      customCoreSkills: chosenSpecialists,
-      portfolioUrl: freelancerForm.portfolioUrl,
-      telegramUrl: freelancerForm.telegramUrl,
-      linkedinUrl: freelancerForm.linkedinUrl,
-      avatar: freelancerForm.avatar,
-      status: freelancerForm.status,
-      responseTime: freelancerForm.responseTime,
-      startingPrice: freelancerForm.startingPrice,
-      bio: freelancerForm.bio,
-      skills: freelancerForm.skills,
-      achievements: freelancerForm.achievements,
-      projects: existingCard?.projects ?? 0,
-      rating: existingCard?.rating ?? 5.0,
-      kudos: existingCard?.kudos ?? 0,
-    });
+    const normalizedEmail = (currentUser.email || '').trim().toLowerCase();
+    const safeAvatarUrl =
+      freelancerForm.avatar &&
+      (freelancerForm.avatar.startsWith('/') ||
+        /^https:\/\//i.test(freelancerForm.avatar))
+        ? freelancerForm.avatar
+        : '';
+    const safeThumbnailUrl =
+      freelancerForm.thumbnail &&
+      (freelancerForm.thumbnail.startsWith('/') ||
+        /^https:\/\//i.test(freelancerForm.thumbnail))
+        ? freelancerForm.thumbnail
+        : '';
 
-    setFreelancers((prev) => {
-      const existsIdx = prev.findIndex(
-        (f) => f.ownerEmail && f.ownerEmail === normalizedEmail
+    setFreelancerSaving(true);
+    try {
+      let cardProfile = null;
+
+      if (currentUser.authSource === 'backend') {
+        const res = await apiRequest('/freelancers/me', {
+          method: 'PUT',
+          body: {
+            role: freelancerForm.role.trim(),
+            domain: selectedDomainOpt.domain,
+            specialistIn: resolvedSpecialistText,
+            customCategories: [selectedDomainOpt.id],
+            customCoreSkills: chosenSpecialists,
+            portfolioUrl: freelancerForm.portfolioUrl || '',
+            telegramUrl: freelancerForm.telegramUrl || '',
+            linkedinUrl: freelancerForm.linkedinUrl || '',
+            avatarUrl: safeAvatarUrl,
+            thumbnailUrl: safeThumbnailUrl,
+            responseTime: (freelancerForm.responseTime || '~15m').replace(/\s*mins$/i, 'm'),
+            startingPrice: Number(String(freelancerForm.startingPrice || '99').replace(/\D/g, '') || 99),
+            bio: freelancerForm.bio.trim(),
+            skills: cleanSkills,
+            achievements: cleanAchievements,
+          },
+        });
+        if (res?.data?.profile) {
+          cardProfile = {
+            ...res.data.profile,
+            ownerEmail: normalizedEmail,
+            status: 'On Campus',
+          };
+        }
+      }
+
+      if (!cardProfile) {
+        const existingCard = freelancers.find(
+          (f) => f.ownerEmail && f.ownerEmail === normalizedEmail
+        );
+        cardProfile = buildFreelancerProfile({
+          id: existingCard?.id,
+          ownerEmail: normalizedEmail,
+          name: currentUser.name,
+          college: currentUser.college,
+          branch:
+            currentUser.yearBranch || `${currentUser.year} ${currentUser.branch}`,
+          role: freelancerForm.role,
+          domain: selectedDomainOpt.domain,
+          specialistIn: resolvedSpecialistText,
+          customCategories: [selectedDomainOpt.id],
+          customCoreSkills: chosenSpecialists,
+          portfolioUrl: freelancerForm.portfolioUrl,
+          telegramUrl: freelancerForm.telegramUrl,
+          linkedinUrl: freelancerForm.linkedinUrl,
+          avatar: freelancerForm.avatar,
+          thumbnail: freelancerForm.thumbnail,
+          status: 'On Campus',
+          responseTime: freelancerForm.responseTime,
+          startingPrice: freelancerForm.startingPrice,
+          bio: freelancerForm.bio,
+          skills: freelancerForm.skills,
+          achievements: freelancerForm.achievements,
+          projects: existingCard?.projects ?? 0,
+          rating: existingCard?.rating ?? 5.0,
+          kudos: existingCard?.kudos ?? 0,
+        });
+      }
+
+      setFreelancers((prev) => {
+        const existsIdx = prev.findIndex(
+          (f) =>
+            f.id === cardProfile.id ||
+            (f.ownerEmail && f.ownerEmail === normalizedEmail)
+        );
+        const next =
+          existsIdx >= 0
+            ? prev.map((f, idx) => (idx === existsIdx ? cardProfile : f))
+            : [cardProfile, ...prev];
+        saveJsonStorage('fyvora_custom_freelancers', next);
+        return next;
+      });
+
+      const updatedUser = {
+        ...currentUser,
+        role: currentUser.role === 'admin' ? 'admin' : 'freelancer',
+        freelancerProfile: cardProfile,
+      };
+
+      if (normalizedEmail) {
+        setRegisteredUsers((prev) =>
+          saveRegisteredUserRecord(prev, normalizedEmail, updatedUser)
+        );
+      }
+      setFreelancerForm((p) => ({
+        ...p,
+        domain: selectedDomainOpt.domain,
+        specialistIn: resolvedSpecialistText,
+        customCoreSkills: chosenSpecialists,
+        status: 'On Campus',
+        avatar: cardProfile.avatar || p.avatar,
+        thumbnail: cardProfile.thumbnailUrl || cardProfile.thumbnail || p.thumbnail,
+      }));
+      setDomainSelectOpen(false);
+      setSpecialistSelectOpen(false);
+      setCurrentUser(updatedUser);
+      saveJsonStorage('fyvora_current_user', updatedUser);
+      showToast(
+        currentUser.role === 'freelancer'
+          ? 'Freelancer profile updated'
+          : 'Registered as Freelancer! Account Type updated'
       );
-      const next =
-        existsIdx >= 0
-          ? prev.map((f, idx) => (idx === existsIdx ? cardProfile : f))
-          : [cardProfile, ...prev];
-      saveJsonStorage('fyvora_custom_freelancers', next);
-      return next;
-    });
-
-    const updatedUser = {
-      ...currentUser,
-      role: 'freelancer',
-      freelancerProfile: cardProfile,
-    };
-
-    if (normalizedEmail) {
-      setRegisteredUsers((prev) =>
-        saveRegisteredUserRecord(prev, normalizedEmail, updatedUser)
+    } catch (err) {
+      showToast(
+        err?.message || 'Could not save freelancer profile right now. Please try again.'
       );
+    } finally {
+      setFreelancerSaving(false);
     }
-    setFreelancerForm((p) => ({
-      ...p,
-      domain: selectedDomainOpt.domain,
-      specialistIn: resolvedSpecialistText,
-      customCoreSkills: chosenSpecialists,
-    }));
-    setDomainSelectOpen(false);
-    setSpecialistSelectOpen(false);
-    setCurrentUser(updatedUser);
-    saveJsonStorage('fyvora_current_user', updatedUser);
-    showToast(
-      currentUser.role === 'freelancer'
-        ? 'Freelancer profile updated'
-        : 'Registered as Freelancer! Account Type updated'
-    );
   };
 
-  const updateFreelancerAvailability = ({ status, responseTime }) => {
-    const nextStatus = status || freelancerForm.status || 'On Campus';
+  const updateFreelancerAvailability = async ({ responseTime }) => {
+    const nextStatus = 'On Campus';
     const nextReply = (
       responseTime ||
       freelancerForm.responseTime ||
@@ -1684,6 +2103,13 @@ export function FyvoraProvider({ children }) {
     }));
 
     if (!currentUser) return;
+    if (currentUser.authSource === 'backend' && currentUser.role === 'freelancer') {
+      await apiRequest('/freelancers/me/response-time', {
+        method: 'PATCH',
+        body: { responseTime: nextReply },
+      }).catch(() => {});
+    }
+
     const normalizedEmail = (currentUser.email || '').trim().toLowerCase();
     const existingCard =
       freelancers.find(
@@ -1731,7 +2157,7 @@ export function FyvoraProvider({ children }) {
       saveJsonStorage('fyvora_current_user', updatedUser);
     }
 
-    showToast(`Availability set to ${nextStatus}`);
+    showToast(`Reply time updated to ${nextReply}`);
   };
 
   const handleLogout = async () => {
@@ -1811,6 +2237,9 @@ export function FyvoraProvider({ children }) {
     previousPath,
     products,
     freelancers,
+    reviews,
+    myRatingsByProject,
+    submitFreelancerRating,
     categoryCounts,
     customCategoryCounts,
     freelancerRanks,
@@ -1883,7 +2312,13 @@ export function FyvoraProvider({ children }) {
     openSetPasswordModal,
     authBusy,
     handleSaveStudentInfo,
+    studentSaving,
     handleRegisterFreelancer,
+    freelancerSaving,
+    handleUploadFreelancerAvatar,
+    handleRemoveFreelancerAvatar,
+    handleUploadFreelancerThumbnail,
+    handleRemoveFreelancerThumbnail,
     updateFreelancerAvailability,
     handleLogout,
     showToast,

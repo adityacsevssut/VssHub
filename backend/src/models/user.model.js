@@ -1,7 +1,7 @@
 import { query, withTransaction } from '../config/db.js';
 
 const PUBLIC_USER_COLUMNS = `
-  id, email, full_name, role, college, branch, year_of_study,
+  id, email, full_name, role, stream, college, branch, year_of_study,
   auth_provider, avatar_url, student_completed,
   (password_hash IS NOT NULL) AS has_password,
   is_email_verified, is_active, last_login_at, created_at, updated_at
@@ -178,19 +178,24 @@ const UserModel = {
     );
   },
 
-  async updateProfile(userId, { fullName, college, branch, yearOfStudy, studentCompleted }) {
+  async updateProfile(
+    userId,
+    { fullName, stream, college, branch, yearOfStudy, studentCompleted }
+  ) {
     const { rows } = await query(
       `UPDATE users
        SET full_name = COALESCE($2, full_name),
-           college = COALESCE($3, college),
-           branch = COALESCE($4, branch),
-           year_of_study = COALESCE($5, year_of_study),
-           student_completed = COALESCE($6, student_completed)
+           stream = COALESCE($3, stream),
+           college = COALESCE($4, college),
+           branch = COALESCE($5, branch),
+           year_of_study = COALESCE($6, year_of_study),
+           student_completed = COALESCE($7, student_completed)
        WHERE id = $1
        RETURNING ${PUBLIC_USER_COLUMNS}`,
       [
         userId,
         fullName !== undefined ? fullName.trim() : null,
+        stream !== undefined ? stream.trim() : null,
         college !== undefined ? college.trim() : null,
         branch !== undefined ? branch.trim() : null,
         yearOfStudy !== undefined ? yearOfStudy.trim() : null,

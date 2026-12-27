@@ -2,6 +2,8 @@ import { Router } from 'express';
 import { env } from '../config/env.js';
 import { sendSuccess } from '../utils/apiResponse.js';
 import authRoutes from './auth.routes.js';
+import collegesRoutes from './colleges.routes.js';
+import freelancersRoutes from './freelancers.routes.js';
 import healthRoutes from './health.routes.js';
 import usersRoutes from './users.routes.js';
 
@@ -20,6 +22,8 @@ router.get('/', (_req, res) => {
 
 router.use('/health', healthRoutes);
 router.use('/auth', authRoutes);
+router.use('/colleges', collegesRoutes);
+router.use('/freelancers', freelancersRoutes);
 router.use('/users', usersRoutes);
 
 export default router;

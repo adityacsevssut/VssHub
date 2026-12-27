@@ -1,0 +1,76 @@
+import { Router } from 'express';
+import {
+  getMyFreelancerProfile,
+  getMyRatings,
+  listFreelancers,
+  listPublicReviews,
+  removeMyAvatar,
+  removeMyThumbnail,
+  submitFreelancerRating,
+  updateMyResponseTime,
+  uploadMyAvatar,
+  uploadMyThumbnail,
+  upsertMyFreelancerProfile,
+} from '../controllers/freelancers.controller.js';
+import { authenticate, optionalAuth } from '../middlewares/auth.middleware.js';
+import { writeLimiter } from '../middlewares/rateLimit.middleware.js';
+import { validate } from '../middlewares/validate.middleware.js';
+import {
+  avatarUploadSchema,
+  listFreelancersQuerySchema,
+  responseTimeSchema,
+  submitRatingSchema,
+  thumbnailUploadSchema,
+  upsertFreelancerSchema,
+} from '../validators/freelancer.validator.js';
+
+const router = Router();
+
+// Public freelancer directory & real verified student reviews (zero private emails exposed)
+router.get('/', optionalAuth, validate(listFreelancersQuerySchema), listFreelancers);
+router.get('/reviews', listPublicReviews);
+
+// Authenticated owner endpoints (strictly scoped to req.user.id)
+router.get('/me', authenticate, getMyFreelancerProfile);
+router.put(
+  '/me',
+  authenticate,
+  writeLimiter,
+  validate(upsertFreelancerSchema),
+  upsertMyFreelancerProfile
+);
+router.patch(
+  '/me/response-time',
+  authenticate,
+  writeLimiter,
+  validate(responseTimeSchema),
+  updateMyResponseTime
+);
+router.post(
+  '/me/avatar',
+  authenticate,
+  writeLimiter,
+  validate(avatarUploadSchema),
+  uploadMyAvatar
+);
+router.delete('/me/avatar', authenticate, writeLimiter, removeMyAvatar);
+router.post(
+  '/me/thumbnail',
+  authenticate,
+  writeLimiter,
+  validate(thumbnailUploadSchema),
+  uploadMyThumbnail
+);
+router.delete('/me/thumbnail', authenticate, writeLimiter, removeMyThumbnail);
+
+// Authenticated student rating endpoints
+router.get('/ratings/mine', authenticate, getMyRatings);
+router.post(
+  '/:freelancerId/ratings',
+  authenticate,
+  writeLimiter,
+  validate(submitRatingSchema),
+  submitFreelancerRating
+);
+
+export default router;

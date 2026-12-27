@@ -1,19 +1,11 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { ChevronRight, Lock, Star } from 'lucide-react';
 import {
-  ChevronRight,
-  Clock,
-  ExternalLink,
-  Lock,
-  MessageSquare,
-  Star,
-} from 'lucide-react';
-import {
-  getFreelancerCustomMeta,
-  normalizePortfolioUrl,
   parseHostelInfo,
   resolveFreelancerPortrait,
+  resolveFreelancerThumbnail,
 } from '@/utils/freelancer';
 
 export default function FreelancerCard({
@@ -21,139 +13,45 @@ export default function FreelancerCard({
   rank,
   totalFreelancers,
   isFreelancerAccount = false,
-  highlightedSkills = [],
   variant = 'portrait',
   onMessage,
   onBlockedClick,
   onDetails,
+  isPreview = false,
   className = '',
 }) {
-  const initialSrc = resolveFreelancerPortrait(freelancer);
-  const [imgSrc, setImgSrc] = useState(initialSrc);
+  const initialAvatarSrc = resolveFreelancerPortrait(freelancer);
+  const initialThumbSrc = resolveFreelancerThumbnail(freelancer);
+  const [avatarSrc, setAvatarSrc] = useState(initialAvatarSrc);
+  const [thumbSrc, setThumbSrc] = useState(initialThumbSrc);
 
   useEffect(() => {
-    setImgSrc(initialSrc);
-  }, [initialSrc]);
+    setAvatarSrc(initialAvatarSrc);
+  }, [initialAvatarSrc]);
 
-  const displaySrc = freelancer?.avatar || imgSrc || initialSrc;
+  useEffect(() => {
+    setThumbSrc(initialThumbSrc);
+  }, [initialThumbSrc]);
+
+  const displayAvatar = freelancer?.avatar || avatarSrc || initialAvatarSrc;
+  const displayThumb =
+    freelancer?.thumbnailUrl || freelancer?.thumbnail || thumbSrc || initialThumbSrc;
+
   const parsedHostel = parseHostelInfo(freelancer?.hostel);
   const collegeName = freelancer?.college || parsedHostel.hall;
   const lowestCostDigits = String(
     freelancer?.lowestProjectCost ?? freelancer?.price ?? '99'
   ).replace(/\D/g, '');
   const lowestCostLabel = `₹${lowestCostDigits || '99'}`;
-  const portfolioUrl = normalizePortfolioUrl(freelancer?.portfolioUrl);
+  const specialistText =
+    freelancer?.specialistIn ||
+    (Array.isArray(freelancer?.customCoreSkills) && freelancer.customCoreSkills.length > 0
+      ? freelancer.customCoreSkills.slice(0, 2).join(', ')
+      : '') ||
+    freelancer?.domain ||
+    '';
 
-  const meta = getFreelancerCustomMeta(freelancer);
-  const displayTags = (
-    meta.coreSkills.length > 0 ? meta.coreSkills : freelancer?.skills || []
-  ).slice(0, 3);
-
-  const portraitInner = (
-    <>
-      <img
-        src={displaySrc}
-        alt={freelancer.name}
-        onError={() => {
-          if (displaySrc !== '/images/freelancers/aarav-behera.jpg') {
-            setImgSrc('/images/freelancers/aarav-behera.jpg');
-          }
-        }}
-        className="absolute inset-0 w-full h-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.03]"
-      />
-
-      {/* Top Scrim for Transparent Rank Pill */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-slate-950/55 via-slate-950/20 to-transparent" />
-
-      {/* Bottom Scrim for Name, Role, College & Rating */}
-      <div
-        className={`pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/95 via-slate-950/60 to-transparent ${
-          variant === 'extended' ? 'h-[62%]' : 'h-[50%]'
-        }`}
-      />
-
-      {/* Hairline Inner Frame */}
-      <div
-        className={`pointer-events-none absolute inset-0 ring-1 ring-inset ring-white/15 ${
-          variant === 'extended' ? '' : 'rounded-2xl'
-        }`}
-      />
-
-      {/* Top-Left Transparent Rank Pill */}
-      <div className="relative z-10 p-3 sm:p-3.5 flex items-center justify-between">
-        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-black/20 backdrop-blur-md border border-white/40 text-white text-[11px] font-bold tracking-wide tabular-nums">
-          #{rank}/{totalFreelancers}
-        </span>
-      </div>
-
-      {/* Bottom Overlay: Name, Transparent Rating Pill, Role, College (and action buttons on Custom Service pages) */}
-      <div className="absolute inset-x-0 bottom-0 z-10 p-3 sm:p-3.5 space-y-2.5">
-        <div className="space-y-0.5">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-[15px] sm:text-base font-bold text-white leading-tight truncate drop-shadow-sm">
-              {freelancer.name}
-            </h3>
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-black/20 backdrop-blur-md border border-white/40 text-white text-[11px] font-bold tabular-nums shrink-0">
-              <Star className="w-3 h-3 fill-[#5cbdb9] text-[#5cbdb9] shrink-0" />
-              <span>{Number(freelancer.rating || 5).toFixed(1)}</span>
-            </span>
-          </div>
-
-          <p className="text-[11px] sm:text-xs font-medium text-white/90 truncate leading-snug">
-            {freelancer.role}
-          </p>
-          <p className="text-[11px] font-medium text-[#9ee0dc] truncate leading-snug">
-            {collegeName}
-          </p>
-        </div>
-
-        {variant === 'extended' && (
-          <div className="grid grid-cols-2 gap-2">
-            {isFreelancerAccount ? (
-              <button
-                type="button"
-                aria-disabled="true"
-                title="Blocked for Freelancer accounts"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onBlockedClick?.(freelancer);
-                }}
-                className="py-1.5 px-2.5 rounded-full border border-white/35 bg-transparent hover:bg-rose-950/35 text-white/90 hover:text-rose-200 text-xs font-semibold inline-flex items-center justify-center gap-1.5 backdrop-blur-sm transition-colors cursor-not-allowed"
-              >
-                <Lock className="w-3.5 h-3.5 shrink-0" />
-                <span>Blocked</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onMessage?.(freelancer);
-                }}
-                className="py-1.5 px-2.5 rounded-full bg-transparent hover:bg-white/15 backdrop-blur-sm border border-white/50 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-              >
-                <MessageSquare className="w-3.5 h-3.5 shrink-0" />
-                <span>Message</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onDetails?.(freelancer);
-              }}
-              className="py-1.5 px-2.5 rounded-full bg-transparent hover:bg-[#5cbdb9]/25 backdrop-blur-sm border border-white/50 hover:border-[#9ee0dc] text-white text-xs font-semibold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer"
-            >
-              <span>Details</span>
-              <ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-90" />
-            </button>
-          </div>
-        )}
-      </div>
-    </>
-  );
-
+  // HOMEPAGE CARD: Kept exactly as clean portrait card
   if (variant !== 'extended') {
     return (
       <div
@@ -168,100 +66,177 @@ export default function FreelancerCard({
         }}
         className={`group relative aspect-[5/6] w-full overflow-hidden rounded-2xl border border-[#dceae8] hover:border-[#5cbdb9] bg-slate-900 shadow-[0_12px_30px_-18px_rgba(15,23,42,0.32)] hover:shadow-[0_22px_44px_-16px_rgba(47,117,114,0.4)] hover:-translate-y-0.5 transition-all duration-300 cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#5cbdb9] ${className}`}
       >
-        {portraitInner}
+        <img
+          src={displayAvatar}
+          alt={freelancer.name}
+          onError={() => {
+            if (displayAvatar !== '/images/freelancers/aarav-behera.jpg') {
+              setAvatarSrc('/images/freelancers/aarav-behera.jpg');
+            }
+          }}
+          className="absolute inset-0 w-full h-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.03]"
+        />
+
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-slate-950/55 via-slate-950/20 to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[50%] bg-gradient-to-t from-slate-950/95 via-slate-950/60 to-transparent" />
+        <div className="pointer-events-none absolute inset-0 rounded-2xl ring-1 ring-inset ring-white/15" />
+
+        <div className="relative z-10 p-3 sm:p-3.5 flex items-center justify-between">
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-black/20 backdrop-blur-md border border-white/40 text-white text-[11px] font-bold tracking-wide tabular-nums">
+            #{rank}/{totalFreelancers}
+          </span>
+        </div>
+
+        <div className="absolute inset-x-0 bottom-0 z-10 p-3 sm:p-3.5 space-y-0.5">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-[15px] sm:text-base font-bold text-white leading-tight truncate drop-shadow-sm">
+              {freelancer.name}
+            </h3>
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-black/20 backdrop-blur-md border border-white/40 text-white text-[11px] font-bold tabular-nums shrink-0">
+              <Star className="w-3 h-3 fill-[#5cbdb9] text-[#5cbdb9] shrink-0" />
+              <span>{Number(freelancer.rating || 5).toFixed(1)}</span>
+            </span>
+          </div>
+          <p className="text-[11px] sm:text-xs font-medium text-white/90 truncate leading-snug">
+            {freelancer.role}
+          </p>
+          <p className="text-[11px] font-medium text-[#9ee0dc] truncate leading-snug">
+            {collegeName}
+          </p>
+        </div>
       </div>
     );
   }
 
+  // CUSTOM SERVICES PAGE CARD: Classic marketplace gig card (16:10 Thumbnail + Circular Avatar + Role + Specialist + College + Starting From + Req for Project & Details)
   return (
-    <div
-      onClick={() => onDetails?.(freelancer)}
-      className={`group w-full rounded-2xl border border-[#dceae8] hover:border-[#5cbdb9] bg-white overflow-hidden shadow-[0_12px_30px_-18px_rgba(15,23,42,0.22)] hover:shadow-[0_22px_44px_-16px_rgba(47,117,114,0.34)] hover:-translate-y-0.5 transition-all duration-300 flex flex-col sm:flex-row cursor-pointer ${className}`}
+    <article
+      onClick={() => {
+        if (!isPreview) onDetails?.(freelancer);
+      }}
+      className={`group w-full rounded-xl border border-[#dceae8] hover:border-[#8ec9c3] bg-white overflow-hidden shadow-[0_6px_20px_-14px_rgba(15,23,42,0.18)] hover:shadow-[0_14px_30px_-14px_rgba(47,117,114,0.28)] transition-all duration-300 flex flex-col ${
+        isPreview ? '' : 'cursor-pointer'
+      } ${className}`}
     >
-      {/* Left Section: Portrait Image Card Preserved As It Is */}
-      <div className="relative aspect-[5/6] w-full sm:w-[225px] md:w-[240px] shrink-0 overflow-hidden bg-slate-900 select-none">
-        {portraitInner}
+      {/* Top: 16:10 Service Thumbnail */}
+      <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#ebf6f5] border-b border-[#edf4f3]">
+        <img
+          src={displayThumb}
+          alt={`${freelancer.name} — ${freelancer.role}`}
+          onError={() => {
+            if (displayThumb !== '/images/categories/cat-custom-gd.jpg') {
+              setThumbSrc('/images/categories/cat-custom-gd.jpg');
+            }
+          }}
+          className="w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.03]"
+        />
+        {rank && totalFreelancers ? (
+          <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-slate-900/65 backdrop-blur-sm text-white text-[10px] font-semibold tracking-wide tabular-nums">
+            #{rank}/{totalFreelancers}
+          </span>
+        ) : null}
       </div>
 
-      {/* Right Attached Horizontal Section */}
-      <div className="flex-1 min-w-0 p-4 sm:p-5 flex flex-col justify-between gap-3.5 bg-gradient-to-br from-white via-[#fafdfd] to-[#f2faf9] border-t sm:border-t-0 sm:border-l border-[#e3efed]">
-        <div className="space-y-3">
-          {/* Status & Reply Pill Row */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white border border-[#dceae8] text-[11px] font-semibold text-[#2f7572]">
-              <span
-                className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                  freelancer.status === 'On Campus'
-                    ? 'bg-emerald-500'
-                    : freelancer.status === 'In Class'
-                      ? 'bg-amber-500'
-                      : 'bg-[#5cbdb9]'
-                }`}
+      {/* Body */}
+      <div className="flex-1 p-4 flex flex-col gap-3">
+        {/* Identity Row: Circular Profile Avatar + Name + Rating */}
+        <div className="flex items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="relative w-8 h-8 shrink-0">
+              <img
+                src={displayAvatar}
+                alt={freelancer.name}
+                onError={() => {
+                  if (displayAvatar !== '/images/freelancers/aarav-behera.jpg') {
+                    setAvatarSrc('/images/freelancers/aarav-behera.jpg');
+                  }
+                }}
+                className="w-8 h-8 rounded-full object-cover object-top border border-[#cfe2df]"
               />
-              <span>{freelancer.status || 'On Campus'}</span>
-            </span>
-            {parsedHostel.responseTime ? (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white border border-[#cfe2df] shadow-[0_1px_2px_rgba(47,117,114,0.08)] text-[11px] font-semibold text-[#2f7572] tabular-nums shrink-0">
-                <Clock className="w-3 h-3 text-[#2f7572] shrink-0" />
-                <span>Replies {parsedHostel.responseTime}</span>
-              </span>
-            ) : null}
+              <span
+                title="On Campus"
+                className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white"
+              />
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-sm font-bold text-slate-900 leading-tight truncate">
+                {freelancer.name}
+              </h3>
+              <p className="text-[11px] font-medium text-[#2f7572] truncate">
+                {collegeName}
+              </p>
+            </div>
           </div>
 
-          {/* Concise Bio Excerpt */}
-          {freelancer.bio && (
-            <p className="text-xs text-slate-600 leading-relaxed line-clamp-3">
-              {freelancer.bio}
-            </p>
-          )}
-
-          {/* Key Specialties Strip */}
-          {displayTags.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 pt-0.5">
-              {displayTags.map((tag) => {
-                const isActive = highlightedSkills.includes(tag);
-                return (
-                  <span
-                    key={tag}
-                    className={`px-2.5 py-1 rounded-md text-[11px] border transition-colors ${
-                      isActive
-                        ? 'border-[#5cbdb9] bg-[#ebf6f5] text-[#2f7572] font-semibold'
-                        : 'border-[#e3efed] bg-white text-slate-700 font-medium'
-                    }`}
-                  >
-                    {tag}
-                  </span>
-                );
-              })}
-            </div>
-          )}
+          <span className="inline-flex items-center gap-1 text-xs font-bold text-slate-800 tabular-nums shrink-0">
+            <Star className="w-3.5 h-3.5 fill-[#2f7572] text-[#2f7572]" />
+            <span>{Number(freelancer.rating || 5).toFixed(1)}</span>
+          </span>
         </div>
 
-        {/* Bottom Anchored Starting Rate & Profile Link */}
-        <div className="pt-3 border-t border-[#e7f1ef] flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-              Starting From
+        {/* Role & Specialist */}
+        <div className="space-y-1">
+          <p className="text-[15px] font-semibold text-slate-900 leading-snug line-clamp-1 group-hover:text-[#2f7572] transition-colors">
+            {freelancer.role || 'Freelancer Role Title'}
+          </p>
+          <p className="text-xs text-slate-500 leading-relaxed line-clamp-2 min-h-[2.5em]">
+            {specialistText || 'Your selected specialties appear here'}
+          </p>
+        </div>
+
+        {/* Bottom: Starting From + Actions */}
+        <div className="mt-auto pt-3 border-t border-[#edf3f2] space-y-3">
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-sm font-bold text-slate-900 tabular-nums">
+              Starting from {lowestCostLabel}
             </span>
-            <span className="text-base font-bold text-[#2f7572] tabular-nums">
-              {lowestCostLabel}
+            <span className="text-[11px] font-medium text-emerald-700">
+              On Campus
             </span>
           </div>
 
-          {portfolioUrl && (
-            <a
-              href={portfolioUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={(e) => e.stopPropagation()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#cde4e1] hover:border-[#2f7572] bg-white text-xs font-semibold text-[#2f7572] transition-colors shrink-0"
+          <div className="flex items-center gap-2.5 pt-0.5">
+            {isFreelancerAccount ? (
+              <button
+                type="button"
+                aria-disabled="true"
+                title="Blocked for Freelancer accounts"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (!isPreview) onBlockedClick?.(freelancer);
+                }}
+                className="flex-[1.25] h-9 px-3 rounded-lg border border-slate-200 bg-slate-50 text-slate-400 text-[12px] font-medium tracking-[0.02em] inline-flex items-center justify-center gap-1.5 cursor-not-allowed"
+              >
+                <Lock className="w-3 h-3 shrink-0" />
+                <span>Blocked</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (!isPreview) onMessage?.(freelancer);
+                }}
+                className="flex-[1.3] h-9 px-3.5 rounded-lg bg-[#245e5b] hover:bg-[#1c4b49] active:scale-[0.99] border border-[#1e524f] text-white text-[12px] font-medium tracking-[0.02em] shadow-[0_1px_2px_rgba(15,23,42,0.14),inset_0_1px_0_rgba(255,255,255,0.14)] inline-flex items-center justify-center transition-all cursor-pointer whitespace-nowrap"
+              >
+                <span>Req for Project</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                if (!isPreview) onDetails?.(freelancer);
+              }}
+              className="group/btn flex-1 h-9 px-3 rounded-lg border border-[#c7dbd8] hover:border-[#245e5b] bg-[#fcfefe] hover:bg-[#f2f9f8] active:scale-[0.99] text-slate-800 hover:text-[#245e5b] text-[12px] font-medium tracking-[0.02em] shadow-[0_1px_2px_rgba(15,23,42,0.04)] inline-flex items-center justify-center gap-1 transition-all cursor-pointer whitespace-nowrap"
             >
-              <span>My Profile</span>
-              <ExternalLink className="w-3 h-3 shrink-0" />
-            </a>
-          )}
+              <span>Details</span>
+              <ChevronRight className="w-3.5 h-3.5 shrink-0 text-slate-400 group-hover/btn:text-[#245e5b] group-hover/btn:translate-x-0.5 transition-all" />
+            </button>
+          </div>
         </div>
       </div>
-    </div>
+    </article>
   );
 }

@@ -16,6 +16,7 @@ export default function HomePage() {
     customCategoryCounts,
     freelancers,
     freelancerRanks,
+    reviews,
     isFreelancerModalOpen,
     isFreelancerAccount,
     freelancerChatBlockedMsg,
@@ -57,7 +58,7 @@ export default function HomePage() {
         onSelectMessage={(f) => openMessageFreelancer(f)}
         onSelectDetails={setDetailFreelancer}
       />
-      <ReviewsSection />
+      <ReviewsSection reviews={reviews} />
       <WhyFyvoraSection />
       <FaqSection />
     </main>

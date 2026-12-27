@@ -14,7 +14,7 @@ const PLATFORM_HIGHLIGHTS = [
   {
     num: '02',
     title: 'Campus Talent',
-    note: 'Designers, developers, video editors & placement mentors.',
+    note: 'Designers, developers, video editors & AI model engineers.',
   },
   {
     num: '03',

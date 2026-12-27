@@ -19,7 +19,13 @@ export default function AccountPage() {
     domainSelectRef,
     specialistSelectRef,
     handleSaveStudentInfo,
+    studentSaving,
     handleRegisterFreelancer,
+    freelancerSaving,
+    handleUploadFreelancerAvatar,
+    handleRemoveFreelancerAvatar,
+    handleUploadFreelancerThumbnail,
+    handleRemoveFreelancerThumbnail,
     handleLogout,
     openSetPasswordModal,
     showToast,
@@ -68,7 +74,13 @@ export default function AccountPage() {
       domainSelectRef={domainSelectRef}
       specialistSelectRef={specialistSelectRef}
       handleSaveStudentInfo={handleSaveStudentInfo}
+      studentSaving={studentSaving}
       handleRegisterFreelancer={handleRegisterFreelancer}
+      freelancerSaving={freelancerSaving}
+      onUploadFreelancerAvatar={handleUploadFreelancerAvatar}
+      onRemoveFreelancerAvatar={handleRemoveFreelancerAvatar}
+      onUploadFreelancerThumbnail={handleUploadFreelancerThumbnail}
+      onRemoveFreelancerThumbnail={handleRemoveFreelancerThumbnail}
       handleLogout={handleLogout}
       openSetPasswordModal={openSetPasswordModal}
       showToast={showToast}

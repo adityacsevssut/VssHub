@@ -10,13 +10,13 @@ export function resolveCustomDomainId(rawDomain = '') {
   if (!key) return '';
   if (CUSTOM_DOMAIN_TO_CATEGORY[key]) return CUSTOM_DOMAIN_TO_CATEGORY[key];
   if (key.includes('graphic') || key.includes('resume')) return 'graphic-design';
-  if (key.includes('web') || key.includes('frontend') || key.includes('ai & data')) {
+  if (key.includes('ai') || key.includes('ml') || key.includes('machine learning') || key.includes('llm') || key.includes('nlp')) {
+    return 'ai-models';
+  }
+  if (key.includes('web') || key.includes('frontend')) {
     return 'website-design';
   }
   if (key.includes('video')) return 'video-editing';
-  if (key.includes('mentor') || key.includes('placement')) {
-    return 'placement-mentorship';
-  }
   return '';
 }
 
@@ -63,8 +63,8 @@ export function getFreelancerCustomMeta(freelancer) {
     if (/video|reel|editor/i.test(searchable)) {
       catSet.add('video-editing');
     }
-    if (/mentor|placement|career|guidance/i.test(searchable)) {
-      catSet.add('placement-mentorship');
+    if (/\bai\b|\bml\b|machine learning|deep learning|llm|rag|chatbot|neural|nlp|computer vision/i.test(searchable)) {
+      catSet.add('ai-models');
     }
   }
 
@@ -141,8 +141,33 @@ const DOMAIN_PORTRAIT_MAP = {
   'website-design': '/images/freelancers/aarav-behera.jpg',
   'graphic-design': '/images/freelancers/ananya-panda.jpg',
   'video-editing': '/images/freelancers/karan-malhotra.jpg',
-  'placement-mentorship': '/images/freelancers/priya-sharma.jpg',
+  'ai-models': '/images/freelancers/priya-sharma.jpg',
 };
+
+const DOMAIN_THUMBNAIL_MAP = {
+  'website-design': '/images/categories/cat-custom-web.jpg',
+  'graphic-design': '/images/categories/cat-custom-gd.jpg',
+  'video-editing': '/images/categories/cat-custom-video.jpg',
+  'ai-models': '/images/categories/cat-custom-ai.jpg',
+};
+
+/** Resolve a 16:10 service card thumbnail image path (custom upload or domain showcase fallback). */
+export function resolveFreelancerThumbnail(freelancer = {}) {
+  const explicit = String(freelancer?.thumbnailUrl || freelancer?.thumbnail || '').trim();
+  if (
+    explicit &&
+    (explicit.startsWith('/') ||
+      /^https?:\/\//i.test(explicit) ||
+      /^data:image\/(png|jpe?g|webp|gif);base64,/i.test(explicit))
+  ) {
+    return explicit;
+  }
+  const domainKey = resolveCustomDomainId(freelancer?.domain || '');
+  if (domainKey && DOMAIN_THUMBNAIL_MAP[domainKey]) {
+    return DOMAIN_THUMBNAIL_MAP[domainKey];
+  }
+  return '/images/categories/cat-custom-gd.jpg';
+}
 
 /** Resolve a portrait image path for any seeded or newly registered freelancer. */
 export function resolveFreelancerPortrait(freelancer = {}) {
@@ -165,18 +190,21 @@ export function resolveFreelancerPortrait(freelancer = {}) {
   return '/images/freelancers/rohan-das.jpg';
 }
 
-/** Resize an uploaded portrait image file cleanly into a compact Data URL for card & profile preview. */
-export function resizeProfileImageFile(
+/**
+ * Compress an uploaded portrait image to a sharp, card-ready WebP (or JPEG fallback)
+ * targeting <= 50 KB so Supabase Storage stays tiny and homepage cards load instantly.
+ */
+export function compressProfileImageFile(
   file,
-  { maxWidth = 600, maxHeight = 750, quality = 0.84 } = {}
+  { maxWidth = 480, maxHeight = 600, targetBytes = 50 * 1024 } = {}
 ) {
   return new Promise((resolve, reject) => {
     if (!file || !/^image\/(png|jpe?g|webp)$/i.test(file.type || '')) {
       reject(new Error('Please choose a JPG, PNG, or WebP image file.'));
       return;
     }
-    if (file.size > 10 * 1024 * 1024) {
-      reject(new Error('Image must be smaller than 10 MB.'));
+    if (file.size > 15 * 1024 * 1024) {
+      reject(new Error('Image must be smaller than 15 MB.'));
       return;
     }
 
@@ -191,28 +219,71 @@ export function resizeProfileImageFile(
       const img = new Image();
       img.onerror = () => reject(new Error('Invalid image file.'));
       img.onload = () => {
-        const scale = Math.min(
-          1,
-          maxWidth / (img.naturalWidth || maxWidth),
-          maxHeight / (img.naturalHeight || maxHeight)
-        );
-        const w = Math.max(1, Math.round((img.naturalWidth || maxWidth) * scale));
-        const h = Math.max(1, Math.round((img.naturalHeight || maxHeight) * scale));
-        const canvas = document.createElement('canvas');
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          resolve(src);
-          return;
+        const iw = img.naturalWidth || maxWidth;
+        const ih = img.naturalHeight || maxHeight;
+
+        const estimateBytes = (dataUrl) => {
+          const base64 = dataUrl.split(',')[1] || '';
+          return Math.round((base64.length * 3) / 4);
+        };
+
+        const renderAt = (w, h, mimeType, quality) => {
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) return src;
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(img, 0, 0, w, h);
+          return canvas.toDataURL(mimeType, quality);
+        };
+
+        // Prefer WebP for dramatically smaller crisp portraits; fall back to JPEG if unsupported
+        const probeCanvas = document.createElement('canvas');
+        probeCanvas.width = 4;
+        probeCanvas.height = 4;
+        const supportsWebp = probeCanvas
+          .toDataURL('image/webp', 0.8)
+          .startsWith('data:image/webp');
+        const mimeType = supportsWebp ? 'image/webp' : 'image/jpeg';
+        const format = supportsWebp ? 'WebP' : 'JPEG';
+
+        let scale = Math.min(1, maxWidth / iw, maxHeight / ih);
+        let bestUrl = '';
+        let bestBytes = Infinity;
+
+        const dimensionsPass = [scale, scale * 0.85, scale * 0.72];
+        const qualities = [0.8, 0.7, 0.6, 0.5, 0.42];
+
+        for (const s of dimensionsPass) {
+          const w = Math.max(240, Math.round(iw * s));
+          const h = Math.max(300, Math.round(ih * s));
+          for (const q of qualities) {
+            const candidate = renderAt(w, h, mimeType, q);
+            const bytes = estimateBytes(candidate);
+            if (bytes < bestBytes) {
+              bestBytes = bytes;
+              bestUrl = candidate;
+            }
+            if (bytes <= targetBytes) {
+              resolve({ dataUrl: candidate, sizeBytes: bytes, format, mimeType });
+              return;
+            }
+          }
         }
-        ctx.drawImage(img, 0, 0, w, h);
-        resolve(canvas.toDataURL('image/jpeg', quality));
+
+        resolve({ dataUrl: bestUrl, sizeBytes: bestBytes, format, mimeType });
       };
       img.src = src;
     };
     reader.readAsDataURL(file);
   });
+}
+
+export async function resizeProfileImageFile(file, options = {}) {
+  const result = await compressProfileImageFile(file, options);
+  return result.dataUrl;
 }
 
 /** Build a normalized freelancer card entry from registration details (Rank & Completed remain system-managed). */
@@ -231,6 +302,7 @@ export function buildFreelancerProfile({
   telegramUrl = '',
   linkedinUrl = '',
   avatar = '',
+  thumbnail = '',
   status = 'On Campus',
   responseTime = '~15m',
   startingPrice = '99',
@@ -298,6 +370,14 @@ export function buildFreelancerProfile({
       id,
       domain: domainLabel,
       avatar,
+    }),
+    thumbnail: resolveFreelancerThumbnail({
+      domain: domainLabel,
+      thumbnail,
+    }),
+    thumbnailUrl: resolveFreelancerThumbnail({
+      domain: domainLabel,
+      thumbnail,
     }),
   };
 }

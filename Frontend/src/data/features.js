@@ -21,6 +21,6 @@ export const WHY_CHOOSE_FYVORA = [
     step: '04',
     title: 'Topper-Tested Resources',
     description:
-      'Learn directly from seniors and campus rankers through curated DSA sheets, mock interviews, and 1-on-1 guidance.',
+      'Build faster with campus-built DSA sheets, custom AI models, and peer-reviewed project resources.',
   },
 ];

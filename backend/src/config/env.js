@@ -95,7 +95,7 @@ const envSchema = z
     OTP_REQUEST_RATE_LIMIT_MAX: intFromString(5, { min: 1 }),
     OTP_VERIFY_RATE_LIMIT_MAX: intFromString(10, { min: 1 }),
 
-    // Supabase Auth (Google OAuth verification)
+    // Supabase Auth (Google OAuth verification) & Storage (freelancer avatars)
     SUPABASE_URL: z
       .string()
       .optional()
@@ -104,6 +104,11 @@ const envSchema = z
       .string()
       .optional()
       .transform((v) => (v && v.trim() ? v.trim() : undefined)),
+    SUPABASE_SERVICE_ROLE_KEY: z
+      .string()
+      .optional()
+      .transform((v) => (v && v.trim() ? v.trim() : undefined)),
+    SUPABASE_STORAGE_BUCKET: z.string().trim().min(1).default('freelancer-avatars'),
 
     // Transactional Email OTP (Brevo — 300 free emails/day)
     EMAIL_PROVIDER: z.enum(['brevo']).default('brevo'),
@@ -123,6 +128,18 @@ const envSchema = z
       .transform((v) => (v && v.trim() ? v.trim() : undefined)),
     OTP_EXPIRES_MINUTES: intFromString(10, { min: 3, max: 30 }),
     OTP_RESEND_COOLDOWN_SECONDS: intFromString(60, { min: 15, max: 300 }),
+
+    // Optional ScholarDB API for Indian college/university autocomplete (falls back to OpenAlex / manual input)
+    SCHOLARDB_API_KEY: z
+      .string()
+      .optional()
+      .transform((v) => (v && v.trim() ? v.trim() : undefined)),
+    SCHOLARDB_BASE_URL: z
+      .string()
+      .optional()
+      .transform((v) =>
+        (v && v.trim() ? v.trim() : 'https://collegedb.dev/api/public/v1').replace(/\/+$/, '')
+      ),
 
     RAZORPAY_KEY_ID: z.string().optional().transform((v) => v?.trim() || undefined),
     RAZORPAY_KEY_SECRET: z.string().optional().transform((v) => v?.trim() || undefined),
@@ -194,6 +211,14 @@ const envSchema = z
           message: 'JWT_REFRESH_SECRET is required in production',
         });
       }
+    }
+
+    if (data.SCHOLARDB_BASE_URL && !/^https?:\/\//i.test(data.SCHOLARDB_BASE_URL)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['SCHOLARDB_BASE_URL'],
+        message: 'SCHOLARDB_BASE_URL must start with https:// or http://',
+      });
     }
 
     if (data.SUPABASE_URL && !/^https?:\/\//i.test(data.SUPABASE_URL)) {

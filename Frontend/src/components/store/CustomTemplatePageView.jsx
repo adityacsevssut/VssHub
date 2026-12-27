@@ -10,7 +10,7 @@ const EMPTY_CUSTOM_TEXT = {
   'graphic-design': 'Graphic designers joining soon.',
   'website-design': 'Website developers joining soon.',
   'video-editing': 'Video editors joining soon.',
-  'placement-mentorship': 'Placement mentors joining soon.',
+  'ai-models': 'AI model engineers joining soon.',
 };
 
 export default function CustomTemplatePageView({
@@ -234,8 +234,8 @@ export default function CustomTemplatePageView({
           <div
             className={`grid gap-5 ${
               displayedCustomFreelancers.length === 1
-                ? 'grid-cols-1 max-w-2xl'
-                : 'grid-cols-1 lg:grid-cols-2'
+                ? 'grid-cols-1 sm:max-w-sm'
+                : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
             }`}
           >
             {displayedCustomFreelancers.map((f) => {

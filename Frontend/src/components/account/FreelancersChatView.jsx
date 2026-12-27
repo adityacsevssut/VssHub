@@ -11,15 +11,14 @@ import {
   MessagesSquare,
   ShieldCheck,
   Sparkles,
+  Star,
 } from 'lucide-react';
 import BackButton from '@/components/common/BackButton';
 import FinalCheckoutCard, {
   computeFinalCheckoutBreakdown,
 } from '@/components/account/FinalCheckoutCard';
-import {
-  FREELANCER_RESPONSE_OPTIONS,
-  FREELANCER_STATUS_OPTIONS,
-} from '@/data/categories';
+import RateFreelancerModal from '@/components/modals/RateFreelancerModal';
+import { FREELANCER_RESPONSE_OPTIONS } from '@/data/categories';
 import { triggerProjectZipDownload } from '@/utils/zipBuilder';
 
 function TelegramIcon({ className = 'w-4 h-4' }) {
@@ -115,6 +114,8 @@ export default function FreelancersChatView({
   freelancerStatus = 'On Campus',
   freelancerResponseTime = '~15m',
   onUpdateAvailability,
+  myRatingsByProject = {},
+  onSubmitFreelancerRating,
   showToast,
 }) {
   const [selectedReqId, setSelectedReqId] = useState(
@@ -124,6 +125,8 @@ export default function FreelancersChatView({
   const [draftPrice, setDraftPrice] = useState('149');
   const [draftPhases, setDraftPhases] = useState('2');
   const [draftAdvanceEnabled, setDraftAdvanceEnabled] = useState(false);
+  const [ratingModalOpen, setRatingModalOpen] = useState(false);
+  const [ratingBusy, setRatingBusy] = useState(false);
 
   const activeReq = useMemo(
     () =>
@@ -215,36 +218,10 @@ export default function FreelancersChatView({
           <div className="flex flex-col items-start sm:items-end gap-2.5">
             {isFreelancerView && (
               <div className="flex flex-wrap items-center gap-1.5 bg-[#f4fbfa] border border-[#dceae8] rounded-xl p-1.5 shadow-[0_2px_10px_-6px_rgba(47,117,114,0.2)]">
-                {FREELANCER_STATUS_OPTIONS.map((opt) => {
-                  const isActive = freelancerStatus === opt;
-                  const dotColor =
-                    opt === 'On Campus'
-                      ? 'bg-emerald-500'
-                      : opt === 'In Class'
-                        ? 'bg-amber-500'
-                        : 'bg-[#5cbdb9]';
-                  return (
-                    <button
-                      key={opt}
-                      type="button"
-                      onClick={() =>
-                        onUpdateAvailability?.({
-                          status: opt,
-                          responseTime: freelancerResponseTime,
-                        })
-                      }
-                      aria-pressed={isActive}
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
-                        isActive
-                          ? 'bg-white text-[#2f7572] border border-[#cfe2df] shadow-xs'
-                          : 'text-slate-600 border border-transparent hover:text-[#2f7572] hover:bg-white/60'
-                      }`}
-                    >
-                      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotColor}`} />
-                      <span>{opt}</span>
-                    </button>
-                  );
-                })}
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white text-[#2f7572] border border-[#cfe2df] text-[11px] font-semibold">
+                  <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-emerald-500" />
+                  <span>On Campus</span>
+                </div>
                 <div className="inline-flex items-center gap-1 pl-2 pr-1.5 py-1 rounded-lg bg-white border border-[#dceae8] text-[11px] font-semibold text-[#2f7572]">
                   <Clock className="w-3 h-3 shrink-0 text-[#2f7572]" />
                   <span>Replies</span>
@@ -1237,6 +1214,31 @@ export default function FreelancersChatView({
                             <Download className="w-4 h-4" />
                             <span>Download ZIP</span>
                           </button>
+
+                          {!isFreelancerView && (() => {
+                            const savedRating =
+                              myRatingsByProject?.[activeReq.id]?.rating ??
+                              activeReq.ratedByStudent ??
+                              null;
+                            if (savedRating) {
+                              return (
+                                <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-[#cfe2df] bg-white text-xs font-semibold text-[#2f7572] tabular-nums shrink-0">
+                                  <Star className="w-3.5 h-3.5 fill-[#2f7572] text-[#2f7572]" />
+                                  <span>Rated {savedRating}/5</span>
+                                </span>
+                              );
+                            }
+                            return (
+                              <button
+                                type="button"
+                                onClick={() => setRatingModalOpen(true)}
+                                className="px-4 py-2 rounded-md border border-[#cadad7] hover:border-[#2f7572] bg-white hover:bg-[#f4fbfa] text-slate-800 hover:text-[#2f7572] text-xs sm:text-sm font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                              >
+                                <Star className="w-3.5 h-3.5 text-[#2f7572]" />
+                                <span>Rate This Freelancer</span>
+                              </button>
+                            );
+                          })()}
                         </div>
                       </div>
                     )}
@@ -1247,6 +1249,31 @@ export default function FreelancersChatView({
           </div>
         )}
       </div>
+
+      <RateFreelancerModal
+        isOpen={ratingModalOpen && Boolean(activeReq)}
+        freelancerName={activeReq?.freelancerName}
+        projectTitle={activeReq?.projectTitle}
+        isBusy={ratingBusy}
+        onClose={() => setRatingModalOpen(false)}
+        onSubmit={async ({ rating, reviewText }) => {
+          if (!activeReq || !onSubmitFreelancerRating) return;
+          setRatingBusy(true);
+          try {
+            const result = await onSubmitFreelancerRating({
+              freelancerId: activeReq.freelancerId,
+              projectRef: activeReq.id,
+              rating,
+              reviewText,
+            });
+            if (result?.ok) {
+              setRatingModalOpen(false);
+            }
+          } finally {
+            setRatingBusy(false);
+          }
+        }}
+      />
     </main>
   );
 }

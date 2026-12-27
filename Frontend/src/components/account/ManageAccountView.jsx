@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   Camera,
@@ -8,25 +8,30 @@ import {
   CheckCircle2,
   ChevronDown,
   ExternalLink,
+  Loader2,
   Lock,
   LogOut,
+  Search,
   Trash2,
   Upload,
   User,
   X,
 } from 'lucide-react';
 import BackButton from '@/components/common/BackButton';
+import FreelancerCard from '@/components/common/FreelancerCard';
 import {
-  BRANCH_OPTIONS,
   FREELANCER_DOMAIN_OPTIONS,
   FREELANCER_RESPONSE_OPTIONS,
-  FREELANCER_STATUS_OPTIONS,
-  YEAR_OPTIONS,
+  STREAM_OPTIONS,
+  getBranchOptionsForStream,
+  getYearOptionsForStream,
 } from '@/data/categories';
+import { apiRequest } from '@/lib/apiClient';
 import {
+  compressProfileImageFile,
   getFreelancerDomainOption,
-  resizeProfileImageFile,
   resolveFreelancerPortrait,
+  resolveFreelancerThumbnail,
 } from '@/utils/freelancer';
 
 export default function ManageAccountView({
@@ -42,7 +47,13 @@ export default function ManageAccountView({
   domainSelectRef,
   specialistSelectRef,
   handleSaveStudentInfo,
+  studentSaving = false,
   handleRegisterFreelancer,
+  freelancerSaving = false,
+  onUploadFreelancerAvatar,
+  onRemoveFreelancerAvatar,
+  onUploadFreelancerThumbnail,
+  onRemoveFreelancerThumbnail,
   handleLogout,
   openSetPasswordModal,
   showToast,
@@ -50,7 +61,101 @@ export default function ManageAccountView({
   backLabel = 'Back to Home',
 }) {
   const photoInputRef = useRef(null);
+  const thumbInputRef = useRef(null);
   const [photoUploading, setPhotoUploading] = useState(false);
+  const [thumbUploading, setThumbUploading] = useState(false);
+  const [photoMeta, setPhotoMeta] = useState(null);
+  const [thumbMeta, setThumbMeta] = useState(null);
+
+  // College autocomplete state (ScholarDB primary -> OpenAlex fallback -> manual / Other)
+  const collegeBoxRef = useRef(null);
+  const [collegeDropdownOpen, setCollegeDropdownOpen] = useState(false);
+  const [collegeManualMode, setCollegeManualMode] = useState(false);
+  const [collegeSearching, setCollegeSearching] = useState(false);
+  const [collegeSuggestions, setCollegeSuggestions] = useState([]);
+  const [collegeLimitReached, setCollegeLimitReached] = useState(false);
+  const [collegeSearchDone, setCollegeSearchDone] = useState(false);
+
+  const activeBranchOptions = getBranchOptionsForStream(studentForm.stream);
+  const activeYearOptions = getYearOptionsForStream(studentForm.stream);
+  const isCustomStream = studentForm.stream === 'Other';
+
+  useEffect(() => {
+    const handleOutside = (event) => {
+      if (
+        collegeBoxRef.current &&
+        !collegeBoxRef.current.contains(event.target)
+      ) {
+        setCollegeDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
+
+  useEffect(() => {
+    if (collegeManualMode || !collegeDropdownOpen) return undefined;
+    const query = String(studentForm.college || '').trim();
+    if (query.length < 2) {
+      setCollegeSuggestions([]);
+      setCollegeSearching(false);
+      setCollegeSearchDone(false);
+      return undefined;
+    }
+
+    let cancelled = false;
+    setCollegeSearching(true);
+    const timer = setTimeout(async () => {
+      try {
+        const res = await apiRequest(
+          `/colleges/search?q=${encodeURIComponent(query)}`,
+          { skipAuthRefresh: true }
+        );
+        if (cancelled) return;
+        const list = Array.isArray(res?.data?.colleges)
+          ? res.data.colleges
+          : [];
+        setCollegeSuggestions(list);
+        setCollegeLimitReached(Boolean(res?.data?.limitReached));
+        setCollegeSearchDone(true);
+      } catch {
+        if (cancelled) return;
+        setCollegeSuggestions([]);
+        setCollegeLimitReached(true);
+        setCollegeSearchDone(true);
+      } finally {
+        if (!cancelled) setCollegeSearching(false);
+      }
+    }, 300);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [studentForm.college, collegeManualMode, collegeDropdownOpen]);
+
+  const handleStreamChange = (nextStream) => {
+    if (nextStream === 'Other') {
+      setStudentForm((p) => ({
+        ...p,
+        stream: 'Other',
+        branch: 'Other',
+        year: 'Other',
+      }));
+      return;
+    }
+    const nextBranches = getBranchOptionsForStream(nextStream);
+    const nextYears = getYearOptionsForStream(nextStream);
+    setStudentForm((p) => ({
+      ...p,
+      stream: nextStream,
+      customStream: '',
+      branch: nextBranches.includes(p.branch) ? p.branch : nextBranches[0],
+      customBranch: nextBranches.includes(p.branch) ? p.customBranch : '',
+      year: nextYears.includes(p.year) ? p.year : nextYears[0],
+      customYear: nextYears.includes(p.year) ? p.customYear : '',
+    }));
+  };
 
   const fieldLabelClass = 'block text-[13px] font-semibold text-slate-700 mb-1.5';
   const inputBoxClass =
@@ -67,6 +172,61 @@ export default function ManageAccountView({
     domain: freelancerForm.domain || currentUser?.freelancerProfile?.domain,
     avatar: freelancerForm.avatar,
   });
+  const hasCustomThumbnail =
+    Boolean(freelancerForm.thumbnail) &&
+    !String(freelancerForm.thumbnail).startsWith('/images/categories/');
+  const previewThumbnailUrl = resolveFreelancerThumbnail({
+    domain: freelancerForm.domain || currentUser?.freelancerProfile?.domain,
+    thumbnail: freelancerForm.thumbnail,
+  });
+
+  const handleThumbUploadChange = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setThumbUploading(true);
+    try {
+      const compressed = await compressProfileImageFile(file, {
+        maxWidth: 800,
+        maxHeight: 500,
+        targetBytes: 75 * 1024,
+      });
+      const kb = Math.max(1, Math.round(compressed.sizeBytes / 1024));
+      setThumbMeta({ sizeKB: kb, format: compressed.format });
+
+      if (onUploadFreelancerThumbnail) {
+        const uploadedUrl = await onUploadFreelancerThumbnail(compressed.dataUrl);
+        if (uploadedUrl) {
+          setFreelancerForm((p) => ({ ...p, thumbnail: uploadedUrl }));
+          showToast?.(`Service thumbnail uploaded (${kb} KB ${compressed.format})`);
+          return;
+        }
+      }
+
+      setFreelancerForm((p) => ({ ...p, thumbnail: compressed.dataUrl }));
+      showToast?.(`Thumbnail compressed to ${kb} KB ${compressed.format}`);
+    } catch (err) {
+      showToast?.(err?.message || 'Could not upload service thumbnail');
+    } finally {
+      setThumbUploading(false);
+    }
+  };
+
+  const handleRemoveThumb = async () => {
+    setThumbUploading(true);
+    try {
+      if (onRemoveFreelancerThumbnail) {
+        await onRemoveFreelancerThumbnail();
+      }
+      setFreelancerForm((p) => ({ ...p, thumbnail: '' }));
+      setThumbMeta(null);
+      showToast?.('Reverted to default category thumbnail');
+    } catch (err) {
+      showToast?.(err?.message || 'Could not remove service thumbnail');
+    } finally {
+      setThumbUploading(false);
+    }
+  };
 
   const handlePhotoUploadChange = async (e) => {
     const file = e.target.files?.[0];
@@ -74,15 +234,43 @@ export default function ManageAccountView({
     if (!file) return;
     setPhotoUploading(true);
     try {
-      const dataUrl = await resizeProfileImageFile(file);
-      setFreelancerForm((p) => ({ ...p, avatar: dataUrl }));
-      showToast?.(
-        currentUser?.role === 'freelancer'
-          ? 'Profile picture updated — click Update Freelancer Profile to save'
-          : 'Profile picture added'
-      );
+      const compressed = await compressProfileImageFile(file, {
+        maxWidth: 480,
+        maxHeight: 600,
+        targetBytes: 50 * 1024,
+      });
+      const kb = Math.max(1, Math.round(compressed.sizeBytes / 1024));
+      setPhotoMeta({ sizeKB: kb, format: compressed.format });
+
+      if (onUploadFreelancerAvatar) {
+        const uploadedUrl = await onUploadFreelancerAvatar(compressed.dataUrl);
+        if (uploadedUrl) {
+          setFreelancerForm((p) => ({ ...p, avatar: uploadedUrl }));
+          showToast?.(`Profile picture uploaded (${kb} KB ${compressed.format})`);
+          return;
+        }
+      }
+
+      setFreelancerForm((p) => ({ ...p, avatar: compressed.dataUrl }));
+      showToast?.(`Image compressed to ${kb} KB ${compressed.format}`);
     } catch (err) {
       showToast?.(err?.message || 'Could not upload profile picture');
+    } finally {
+      setPhotoUploading(false);
+    }
+  };
+
+  const handleRemovePhoto = async () => {
+    setPhotoUploading(true);
+    try {
+      if (onRemoveFreelancerAvatar) {
+        await onRemoveFreelancerAvatar();
+      }
+      setFreelancerForm((p) => ({ ...p, avatar: '' }));
+      setPhotoMeta(null);
+      showToast?.('Reverted to default portrait');
+    } catch (err) {
+      showToast?.(err?.message || 'Could not remove profile picture');
     } finally {
       setPhotoUploading(false);
     }
@@ -182,6 +370,7 @@ export default function ManageAccountView({
           </div>
 
           <form onSubmit={handleSaveStudentInfo} className="mt-6 space-y-5">
+            {/* Row 1: Full Name + Stream */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
               <div>
                 <label className={fieldLabelClass}>
@@ -198,65 +387,236 @@ export default function ManageAccountView({
                   className={inputBoxClass}
                 />
               </div>
+
               <div>
                 <label className={fieldLabelClass}>
-                  College Name <span className="text-[#2f7572]">*</span>
+                  Stream <span className="text-[#2f7572]">*</span>
                 </label>
+                <div className="relative">
+                  <select
+                    value={studentForm.stream || 'B.Tech'}
+                    onChange={(e) => handleStreamChange(e.target.value)}
+                    className={selectBoxClass}
+                  >
+                    {STREAM_OPTIONS.map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="w-4 h-4 text-slate-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+                </div>
+                {isCustomStream && (
+                  <input
+                    type="text"
+                    required
+                    value={studentForm.customStream || ''}
+                    onChange={(e) =>
+                      setStudentForm((p) => ({
+                        ...p,
+                        customStream: e.target.value,
+                      }))
+                    }
+                    placeholder="Enter your stream (e.g. BCA, MCA, B.Sc, MBA)"
+                    className={`${inputBoxClass} mt-2.5`}
+                  />
+                )}
+              </div>
+            </div>
+
+            {/* Row 2: College Name with Autocomplete + Manual / Other fallback */}
+            <div ref={collegeBoxRef} className="relative">
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <label className="block text-[13px] font-semibold text-slate-700">
+                  College / University Name <span className="text-[#2f7572]">*</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextManual = !collegeManualMode;
+                    setCollegeManualMode(nextManual);
+                    setCollegeDropdownOpen(!nextManual);
+                  }}
+                  className="text-xs font-medium text-[#2f7572] hover:underline cursor-pointer"
+                >
+                  {collegeManualMode ? 'Search list instead' : 'Other (type manually)'}
+                </button>
+              </div>
+
+              <div className="relative">
+                {!collegeManualMode && (
+                  <Search className="w-4 h-4 text-slate-400 pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2" />
+                )}
                 <input
                   type="text"
                   required
                   value={studentForm.college}
-                  onChange={(e) =>
-                    setStudentForm((p) => ({ ...p, college: e.target.value }))
+                  onFocus={() => {
+                    if (!collegeManualMode) setCollegeDropdownOpen(true);
+                  }}
+                  onChange={(e) => {
+                    setStudentForm((p) => ({ ...p, college: e.target.value }));
+                    if (!collegeManualMode) setCollegeDropdownOpen(true);
+                  }}
+                  placeholder={
+                    collegeManualMode
+                      ? 'Type your college or university name'
+                      : 'Start typing to search your college or university...'
                   }
-                  placeholder="e.g. VSSUT, NIT RKL"
-                  className={inputBoxClass}
+                  className={`${inputBoxClass} ${
+                    !collegeManualMode ? 'pl-10 pr-10' : ''
+                  }`}
                 />
+                {!collegeManualMode && collegeSearching && (
+                  <Loader2 className="w-4 h-4 animate-spin text-[#2f7572] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                )}
               </div>
+
+              {collegeLimitReached && !collegeManualMode && (
+                <p className="mt-1.5 text-xs text-slate-500">
+                  College lookup limit reached — you can keep typing your college name manually.
+                </p>
+              )}
+
+              {!collegeManualMode &&
+                collegeDropdownOpen &&
+                String(studentForm.college || '').trim().length >= 2 && (
+                  <div className="absolute left-0 right-0 top-full mt-1.5 z-30 rounded-lg border border-[#d5e3e1] bg-white shadow-[0_14px_32px_-12px_rgba(15,23,42,0.18)] max-h-60 overflow-y-auto thin-scrollbar">
+                    {collegeSearching ? (
+                      <div className="px-4 py-3 text-xs text-slate-500 flex items-center gap-2">
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-[#2f7572]" />
+                        <span>Searching colleges...</span>
+                      </div>
+                    ) : collegeSuggestions.length > 0 ? (
+                      <div className="py-1">
+                        {collegeSuggestions.map((item) => (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => {
+                              setStudentForm((p) => ({
+                                ...p,
+                                college: item.name,
+                              }));
+                              setCollegeDropdownOpen(false);
+                            }}
+                            className="w-full text-left px-4 py-2.5 hover:bg-[#f4fbfa] transition-colors border-b border-[#f0f6f5] last:border-b-0 cursor-pointer"
+                          >
+                            <p className="text-sm font-medium text-slate-900">
+                              {item.name}
+                            </p>
+                            {item.location && (
+                              <p className="text-xs text-slate-500 mt-0.5">
+                                {item.location}
+                              </p>
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    ) : collegeSearchDone ? (
+                      <p className="px-4 py-2.5 text-xs text-slate-500">
+                        No matching college found. You can select Other below to keep what you typed.
+                      </p>
+                    ) : null}
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCollegeManualMode(true);
+                        setCollegeDropdownOpen(false);
+                      }}
+                      className="w-full text-left px-4 py-2.5 bg-[#fafdfd] hover:bg-[#ebf6f5] border-t border-[#e5eeee] text-xs font-semibold text-[#2f7572] transition-colors cursor-pointer"
+                    >
+                      Other — My college isn&apos;t listed (enter manually)
+                    </button>
+                  </div>
+                )}
             </div>
 
+            {/* Row 3: Branch + Academic Year (dynamic per Stream, each with Other) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
               <div>
                 <label className={fieldLabelClass}>
                   Branch <span className="text-[#2f7572]">*</span>
                 </label>
-                <div className="relative">
-                  <select
-                    value={studentForm.branch}
+                {!isCustomStream && (
+                  <div className="relative">
+                    <select
+                      value={studentForm.branch}
+                      onChange={(e) =>
+                        setStudentForm((p) => ({
+                          ...p,
+                          branch: e.target.value,
+                        }))
+                      }
+                      className={selectBoxClass}
+                    >
+                      {activeBranchOptions.map((opt) => (
+                        <option key={opt} value={opt}>
+                          {opt}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-slate-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+                  </div>
+                )}
+                {(isCustomStream || studentForm.branch === 'Other') && (
+                  <input
+                    type="text"
+                    required
+                    value={studentForm.customBranch || ''}
                     onChange={(e) =>
-                      setStudentForm((p) => ({ ...p, branch: e.target.value }))
+                      setStudentForm((p) => ({
+                        ...p,
+                        customBranch: e.target.value,
+                      }))
                     }
-                    className={selectBoxClass}
-                  >
-                    {BRANCH_OPTIONS.map((opt) => (
-                      <option key={opt} value={opt}>
-                        {opt}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="w-4 h-4 text-slate-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
-                </div>
+                    placeholder="Enter your branch / specialization"
+                    className={`${inputBoxClass} ${!isCustomStream ? 'mt-2.5' : ''}`}
+                  />
+                )}
               </div>
+
               <div>
                 <label className={fieldLabelClass}>
                   Academic Year <span className="text-[#2f7572]">*</span>
                 </label>
-                <div className="relative">
-                  <select
-                    value={studentForm.year}
+                {!isCustomStream && (
+                  <div className="relative">
+                    <select
+                      value={studentForm.year}
+                      onChange={(e) =>
+                        setStudentForm((p) => ({
+                          ...p,
+                          year: e.target.value,
+                        }))
+                      }
+                      className={selectBoxClass}
+                    >
+                      {activeYearOptions.map((opt) => (
+                        <option key={opt} value={opt}>
+                          {opt}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-slate-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+                  </div>
+                )}
+                {(isCustomStream || studentForm.year === 'Other') && (
+                  <input
+                    type="text"
+                    required
+                    value={studentForm.customYear || ''}
                     onChange={(e) =>
-                      setStudentForm((p) => ({ ...p, year: e.target.value }))
+                      setStudentForm((p) => ({
+                        ...p,
+                        customYear: e.target.value,
+                      }))
                     }
-                    className={selectBoxClass}
-                  >
-                    {YEAR_OPTIONS.map((opt) => (
-                      <option key={opt} value={opt}>
-                        {opt}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="w-4 h-4 text-slate-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
-                </div>
+                    placeholder="Enter your academic year (e.g. 5th Year, Final)"
+                    className={`${inputBoxClass} ${!isCustomStream ? 'mt-2.5' : ''}`}
+                  />
+                )}
               </div>
             </div>
 
@@ -266,11 +626,15 @@ export default function ManageAccountView({
               </p>
               <button
                 type="submit"
-                className="px-5 py-2.5 rounded-lg bg-[#2f7572] hover:bg-[#245e5b] text-white text-sm font-semibold shadow-sm transition-colors"
+                disabled={studentSaving}
+                className="px-5 py-2.5 rounded-lg bg-[#2f7572] hover:bg-[#245e5b] text-white text-sm font-semibold shadow-sm inline-flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
               >
-                {currentUser.studentCompleted
-                  ? 'Update Student Information'
-                  : 'Save Student Information'}
+                {studentSaving && <Loader2 className="w-4 h-4 animate-spin" />}
+                <span>
+                  {currentUser.studentCompleted
+                    ? 'Update Student Information'
+                    : 'Save Student Information'}
+                </span>
               </button>
             </div>
           </form>
@@ -329,30 +693,49 @@ export default function ManageAccountView({
                 </div>
               </div>
 
-              {/* 0. Profile Picture Upload & Edit */}
-              <div className="space-y-3">
+              {/* 0. Profile Picture, Service Thumbnail & Live Card Demo */}
+              <div className="space-y-4">
                 <div className="pb-2 border-b border-[#edf3f2]">
                   <h3 className="text-sm font-bold text-slate-900">
-                    Profile Picture
+                    Profile Picture & Service Thumbnail
                   </h3>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Shown on your portrait freelancer card across the Homepage and Custom Services.
+                    Upload both images below and check the live card preview so you know where each appears.
                   </p>
                 </div>
 
-                <div className="flex flex-col sm:flex-row sm:items-center gap-4 p-4 rounded-xl border border-[#dfecea] bg-[#fafdfd]">
-                  <div className="relative w-24 aspect-[5/6] rounded-xl overflow-hidden border border-[#cfe2df] bg-[#ebf6f5] shrink-0">
+                {/* Profile Picture Upload */}
+                <div className="flex flex-col sm:flex-row sm:items-center gap-5 sm:gap-6 p-4 sm:p-5 rounded-xl border border-[#dfecea] bg-[#fafdfd]">
+                  <div className="relative w-40 sm:w-44 aspect-[4/5] mx-auto sm:mx-0 rounded-xl overflow-hidden border border-[#cfe2df] bg-[#ebf6f5] shadow-sm shrink-0">
                     <img
                       src={previewPortraitUrl}
                       alt={`${currentUser.name} portrait preview`}
+                      onError={() => {
+                        if (hasCustomPhoto) {
+                          showToast?.(
+                            'Uploaded image could not load. Please check that the storage bucket is public.'
+                          );
+                        }
+                      }}
                       className="w-full h-full object-cover object-top"
                     />
-                    <span className="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded-full bg-black/45 backdrop-blur-sm text-[10px] font-semibold text-white">
+                    <span className="absolute bottom-2 left-2 px-2.5 py-0.5 rounded-full bg-black/55 backdrop-blur-sm text-[11px] font-semibold text-white">
                       {hasCustomPhoto ? 'Uploaded' : 'Default'}
                     </span>
+                    {photoMeta && (
+                      <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-[#2f7572]/90 backdrop-blur-sm text-[10px] font-semibold text-white">
+                        {photoMeta.sizeKB} KB · {photoMeta.format}
+                      </span>
+                    )}
                   </div>
 
                   <div className="flex-1 min-w-0 space-y-2.5">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-[#2f7572]">
+                      1. Profile Picture (Portrait)
+                    </p>
+                    <p className="text-xs text-slate-500 leading-relaxed">
+                      Shown as your portrait card on the Homepage and as the small circular avatar beside your name inside Custom Services. Compressed under 50 KB automatically.
+                    </p>
                     <input
                       ref={photoInputRef}
                       type="file"
@@ -362,23 +745,25 @@ export default function ManageAccountView({
                       aria-label="Upload freelancer profile picture"
                     />
 
-                    <div className="flex flex-wrap items-center gap-2.5">
+                    <div className="flex flex-wrap items-center gap-2.5 pt-1">
                       <button
                         type="button"
                         disabled={photoUploading}
                         onClick={() => photoInputRef.current?.click()}
                         className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#2f7572] hover:bg-[#245e5b] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
                       >
-                        {hasCustomPhoto ? (
+                        {photoUploading ? (
+                          <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                        ) : hasCustomPhoto ? (
                           <Camera className="w-4 h-4 shrink-0" />
                         ) : (
                           <Upload className="w-4 h-4 shrink-0" />
                         )}
                         <span>
                           {photoUploading
-                            ? 'Processing...'
+                            ? 'Compressing & Uploading...'
                             : hasCustomPhoto
-                              ? 'Change Picture'
+                              ? 'Change Profile Picture'
                               : 'Upload Profile Picture'}
                         </span>
                       </button>
@@ -386,21 +771,137 @@ export default function ManageAccountView({
                       {hasCustomPhoto && (
                         <button
                           type="button"
-                          onClick={() => {
-                            setFreelancerForm((p) => ({ ...p, avatar: '' }));
-                            showToast?.('Reverted to default portrait');
-                          }}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#e3d2d6] bg-white hover:bg-rose-50 text-rose-700 text-xs sm:text-sm font-medium transition-colors cursor-pointer"
+                          disabled={photoUploading}
+                          onClick={handleRemovePhoto}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#e3d2d6] bg-white hover:bg-rose-50 text-rose-700 text-xs sm:text-sm font-medium transition-colors cursor-pointer disabled:opacity-60"
                         >
                           <Trash2 className="w-3.5 h-3.5 shrink-0" />
                           <span>Remove</span>
                         </button>
                       )}
                     </div>
+                  </div>
+                </div>
 
-                    <p className="text-[11px] text-slate-500">
-                      Portrait photo recommended (JPG, PNG, or WebP, max 10 MB). You can replace or remove it anytime.
+                {/* Service Card Thumbnail Upload (16:10 Landscape) */}
+                <div className="flex flex-col sm:flex-row sm:items-center gap-5 sm:gap-6 p-4 sm:p-5 rounded-xl border border-[#dfecea] bg-[#fafdfd]">
+                  <div className="relative w-full sm:w-64 aspect-[16/10] rounded-xl overflow-hidden border border-[#cfe2df] bg-[#ebf6f5] shadow-sm shrink-0">
+                    <img
+                      src={previewThumbnailUrl}
+                      alt="Service card thumbnail preview"
+                      onError={() => {
+                        if (hasCustomThumbnail) {
+                          showToast?.(
+                            'Uploaded thumbnail could not load. Please check that the storage bucket is public.'
+                          );
+                        }
+                      }}
+                      className="w-full h-full object-cover object-center"
+                    />
+                    <span className="absolute bottom-2 left-2 px-2.5 py-0.5 rounded-full bg-black/55 backdrop-blur-sm text-[11px] font-semibold text-white">
+                      {hasCustomThumbnail ? 'Uploaded' : 'Default'}
+                    </span>
+                    {thumbMeta && (
+                      <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-[#2f7572]/90 backdrop-blur-sm text-[10px] font-semibold text-white">
+                        {thumbMeta.sizeKB} KB · {thumbMeta.format}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex-1 min-w-0 space-y-2.5">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-[#2f7572]">
+                      2. Service Card Thumbnail (16:10 Cover)
                     </p>
+                    <p className="text-xs text-slate-500 leading-relaxed">
+                      Shown as the wide banner at the top of your card on Custom Service pages — use a crisp sample of your work (logo collage, website mockup, video still, or AI result). Compressed under 75 KB automatically.
+                    </p>
+                    <input
+                      ref={thumbInputRef}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      onChange={handleThumbUploadChange}
+                      className="hidden"
+                      aria-label="Upload service card thumbnail"
+                    />
+
+                    <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                      <button
+                        type="button"
+                        disabled={thumbUploading}
+                        onClick={() => thumbInputRef.current?.click()}
+                        className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#2f7572] hover:bg-[#245e5b] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                      >
+                        {thumbUploading ? (
+                          <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                        ) : hasCustomThumbnail ? (
+                          <Camera className="w-4 h-4 shrink-0" />
+                        ) : (
+                          <Upload className="w-4 h-4 shrink-0" />
+                        )}
+                        <span>
+                          {thumbUploading
+                            ? 'Compressing & Uploading...'
+                            : hasCustomThumbnail
+                              ? 'Change Thumbnail'
+                              : 'Upload Thumbnail'}
+                        </span>
+                      </button>
+
+                      {hasCustomThumbnail && (
+                        <button
+                          type="button"
+                          disabled={thumbUploading}
+                          onClick={handleRemoveThumb}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#e3d2d6] bg-white hover:bg-rose-50 text-rose-700 text-xs sm:text-sm font-medium transition-colors cursor-pointer disabled:opacity-60"
+                        >
+                          <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                          <span>Remove</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Live Demo Preview of Custom Services Card */}
+                <div className="p-4 sm:p-5 rounded-xl border border-dashed border-[#bcd7d3] bg-[#f7fbfa]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+                    <div>
+                      <p className="text-xs font-bold text-slate-900">
+                        Live Card Preview (Custom Services Page)
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        Wide top image = Service Thumbnail · Small circular photo = Profile Picture
+                      </p>
+                    </div>
+                    <span className="text-[11px] font-medium text-[#2f7572] bg-white border border-[#dceae8] px-2.5 py-0.5 rounded-full">
+                      Demo Preview
+                    </span>
+                  </div>
+                  <div className="max-w-xs mx-auto sm:mx-0">
+                    <FreelancerCard
+                      variant="extended"
+                      isPreview
+                      rank={1}
+                      totalFreelancers={8}
+                      freelancer={{
+                        id: currentUser?.freelancerProfile?.id || 'preview',
+                        name: currentUser.name || 'Your Name',
+                        college: currentUser.college || 'Your College',
+                        role: freelancerForm.role || 'Your Role Title',
+                        domain: freelancerForm.domain || 'Graphic Design',
+                        specialistIn:
+                          selectedSpecialists.length > 0
+                            ? selectedSpecialists.join(', ')
+                            : freelancerForm.specialistIn || 'Select your specialties below',
+                        avatar: previewPortraitUrl,
+                        thumbnail: previewThumbnailUrl,
+                        thumbnailUrl: previewThumbnailUrl,
+                        status: 'On Campus',
+                        rating: currentUser?.freelancerProfile?.rating || 5.0,
+                        lowestProjectCost:
+                          Number(String(freelancerForm.startingPrice || '99').replace(/\D/g, '')) || 99,
+                      }}
+                    />
                   </div>
                 </div>
               </div>
@@ -461,28 +962,14 @@ export default function ManageAccountView({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                   <div>
-                    <label className={fieldLabelClass}>
-                      Campus Status <span className="text-[#2f7572]">*</span>
-                    </label>
-                    <div className="relative">
-                      <select
-                        value={freelancerForm.status}
-                        onChange={(e) =>
-                          setFreelancerForm((p) => ({
-                            ...p,
-                            status: e.target.value,
-                          }))
-                        }
-                        className={selectBoxClass}
-                      >
-                        {FREELANCER_STATUS_OPTIONS.map((opt) => (
-                          <option key={opt} value={opt}>
-                            {opt}
-                          </option>
-                        ))}
-                      </select>
-                      <ChevronDown className="w-4 h-4 text-slate-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+                    <label className={fieldLabelClass}>Campus Status</label>
+                    <div className="w-full px-3.5 py-2.5 rounded-lg border border-[#dceae8] bg-[#f4fbfa] text-sm font-semibold text-[#2f7572] flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+                      <span>On Campus</span>
                     </div>
+                    <p className="mt-1 text-[11px] text-slate-500">
+                      Fixed as On Campus for every college student freelancer.
+                    </p>
                   </div>
 
                   <div>
@@ -931,11 +1418,15 @@ export default function ManageAccountView({
                 </p>
                 <button
                   type="submit"
-                  className="px-6 py-2.5 rounded-lg bg-[#2f7572] hover:bg-[#245e5b] text-white text-sm font-semibold shadow-sm transition-colors"
+                  disabled={freelancerSaving || photoUploading || thumbUploading}
+                  className="px-6 py-2.5 rounded-lg bg-[#2f7572] hover:bg-[#245e5b] text-white text-sm font-semibold shadow-sm inline-flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                 >
-                  {currentUser.role === 'freelancer'
-                    ? 'Update Freelancer Profile'
-                    : 'Register as a Freelancer'}
+                  {freelancerSaving && <Loader2 className="w-4 h-4 animate-spin" />}
+                  <span>
+                    {currentUser.role === 'freelancer'
+                      ? 'Update Freelancer Profile'
+                      : 'Register as a Freelancer'}
+                  </span>
                 </button>
               </div>
             </form>

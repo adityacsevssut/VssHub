@@ -94,12 +94,17 @@ export const CUSTOM_TEMPLATE_CATEGORIES = [
     filters: [],
   },
   {
-    id: 'placement-mentorship',
-    name: 'Mentorship and Guidance for Placement',
+    id: 'ai-models',
+    name: 'Design Your Own AI Model',
     shortDesc:
-      'Get 1-on-1 placement roadmaps, mock interviews, resume audits, and prep strategy from placed seniors.',
-    image: '/images/categories/cat-custom-mentorship.jpg',
-    filters: [],
+      'Work with student ML engineers to build custom AI models, RAG chatbots, computer vision pipelines, and fine-tuned LLMs.',
+    image: '/images/categories/cat-custom-ai.jpg',
+    filters: [
+      'Custom ML & Prediction Models',
+      'LLM & RAG Chatbots',
+      'Computer Vision & NLP',
+      'Model Fine-Tuning & Deployment',
+    ],
   },
 ];
 
@@ -115,7 +120,11 @@ export const CUSTOM_SKILL_TO_CATEGORY = {
   'Full Stack Websites (MERN)': 'website-design',
   'Fullstack Websites (Python)': 'website-design',
   'Video Editing': 'video-editing',
-  'Mentorship and Guidance for Placement': 'placement-mentorship',
+  'Design Your Own AI Model': 'ai-models',
+  'Custom ML & Prediction Models': 'ai-models',
+  'LLM & RAG Chatbots': 'ai-models',
+  'Computer Vision & NLP': 'ai-models',
+  'Model Fine-Tuning & Deployment': 'ai-models',
 };
 
 export const FREELANCER_DOMAIN_OPTIONS = [
@@ -156,15 +165,14 @@ export const FREELANCER_DOMAIN_OPTIONS = [
     ],
   },
   {
-    id: 'placement-mentorship',
-    domain: 'Mentorship and Guidance for Placement',
-    hint: 'Roadmaps, mock interviews, resume audits & prep',
+    id: 'ai-models',
+    domain: 'Design Your Own AI Model',
+    hint: 'Custom ML models, RAG chatbots, computer vision & fine-tuning',
     specialists: [
-      '1-on-1 Placement Roadmap',
-      'Mock Interviews',
-      'Resume & CV Audit',
-      'DSA & Interview Prep',
-      'Internship & Off-Campus Guidance',
+      'Custom ML & Prediction Models',
+      'LLM & RAG Chatbots',
+      'Computer Vision & NLP',
+      'Model Fine-Tuning & Deployment',
     ],
   },
 ];
@@ -173,7 +181,7 @@ export const CUSTOM_DOMAIN_TO_CATEGORY = {
   'graphic design': 'graphic-design',
   'website design': 'website-design',
   'video editing': 'video-editing',
-  'mentorship and guidance for placement': 'placement-mentorship',
+  'design your own ai model': 'ai-models',
 };
 
 export const CUSTOM_SKILL_PATTERNS = [
@@ -189,8 +197,8 @@ export const CUSTOM_SKILL_PATTERNS = [
   [/python|django|fastapi|streamlit/i, 'Fullstack Websites (Python)'],
   [/video|reel|aftermovie|premiere|editing/i, 'Video Editing'],
   [
-    /mentor|placement|mock interview|roadmap|career|guidance/i,
-    'Mentorship and Guidance for Placement',
+    /\bai\b|\bml\b|machine learning|deep learning|llm|rag|chatbot|neural|nlp|computer vision|fine-tun|pytorch|tensorflow/i,
+    'Design Your Own AI Model',
   ],
 ];
 
@@ -299,18 +307,84 @@ export const DSA_FILTER_GROUPS = [
   },
 ];
 
-export const BRANCH_OPTIONS = [
-  'CSE',
-  'IT',
-  'ETC',
-  'Electrical',
-  'Mechanical',
-  'Civil',
-  'Production',
+export const STREAM_OPTIONS = ['B.Tech', 'M.Tech', 'Other'];
+
+export const BTECH_BRANCH_OPTIONS = [
+  'Computer Science and Engineering (CSE)',
+  'Information Technology (IT)',
+  'Mechanical Engineering',
+  'Civil Engineering',
+  'Electronics and Communication Engineering (ECE)',
+  'Electrical and Electronics Engineering (EEE)',
+  'Electrical Engineering (EE)',
+  'Artificial Intelligence and Machine Learning (AI & ML)',
+  'Artificial Intelligence and Data Science (AI & DS)',
+  'Chemical Engineering',
+  'Biotechnology',
+  'Aerospace Engineering',
+  'Automobile Engineering',
+  'Agricultural Engineering',
+  'Biomedical Engineering',
+  'Mechatronics Engineering',
+  'Robotics and Automation',
+  'Mining Engineering',
+  'Production Engineering',
+  'Metallurgical Engineering',
   'Other',
 ];
 
-export const YEAR_OPTIONS = ['1st Year', '2nd Year', '3rd Year', '4th Year'];
+export const MTECH_BRANCH_OPTIONS = [
+  'Computer Science and Engineering',
+  'Artificial Intelligence and Machine Learning',
+  'Data Science',
+  'Information Technology',
+  'Cyber Security',
+  'Software Engineering',
+  'VLSI Design',
+  'Embedded Systems',
+  'Electronics and Communication Engineering',
+  'Electrical Engineering',
+  'Power Systems',
+  'Power Electronics',
+  'Mechanical Engineering',
+  'Structural Engineering',
+  'Transportation Engineering',
+  'Geotechnical Engineering',
+  'Thermal Engineering',
+  'Manufacturing Engineering',
+  'Robotics and Automation',
+  'Biotechnology',
+  'Chemical Engineering',
+  'Environmental Engineering',
+  'Aerospace Engineering',
+  'Mechatronics',
+  'Other',
+];
+
+export const BTECH_YEAR_OPTIONS = [
+  '1st Year',
+  '2nd Year',
+  '3rd Year',
+  '4th Year',
+  'Other',
+];
+
+export const MTECH_YEAR_OPTIONS = ['1st Year', '2nd Year', 'Other'];
+
+export function getBranchOptionsForStream(stream) {
+  if (stream === 'M.Tech') return MTECH_BRANCH_OPTIONS;
+  if (stream === 'B.Tech') return BTECH_BRANCH_OPTIONS;
+  return ['Other'];
+}
+
+export function getYearOptionsForStream(stream) {
+  if (stream === 'M.Tech') return MTECH_YEAR_OPTIONS;
+  if (stream === 'B.Tech') return BTECH_YEAR_OPTIONS;
+  return ['Other'];
+}
+
+export const BRANCH_OPTIONS = BTECH_BRANCH_OPTIONS;
+export const YEAR_OPTIONS = BTECH_YEAR_OPTIONS;
 export const FREELANCER_STATUS_OPTIONS = [
   'On Campus',
   'In Class',
