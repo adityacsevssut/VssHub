@@ -127,16 +127,6 @@ export function normalizeTelegramUrl(raw) {
   return normalizePortfolioUrl(trimmed);
 }
 
-const SEED_PORTRAIT_MAP = {
-  'f-aarav-behera': '/images/freelancers/aarav-behera.jpg',
-  'f-ananya-panda': '/images/freelancers/ananya-panda.jpg',
-  'f-rohan-das': '/images/freelancers/rohan-das.jpg',
-  'f-sneha-nair': '/images/freelancers/sneha-nair.jpg',
-  'f-karan-malhotra': '/images/freelancers/karan-malhotra.jpg',
-  'f-priya-sharma': '/images/freelancers/priya-sharma.jpg',
-  'f-vikram-joshi': '/images/freelancers/vikram-joshi.jpg',
-};
-
 const DOMAIN_PORTRAIT_MAP = {
   'website-design': '/images/freelancers/aarav-behera.jpg',
   'graphic-design': '/images/freelancers/ananya-panda.jpg',
@@ -180,9 +170,6 @@ export function resolveFreelancerPortrait(freelancer = {}) {
   ) {
     return explicit;
   }
-  if (freelancer?.id && SEED_PORTRAIT_MAP[freelancer.id]) {
-    return SEED_PORTRAIT_MAP[freelancer.id];
-  }
   const domainKey = resolveCustomDomainId(freelancer?.domain || '');
   if (domainKey && DOMAIN_PORTRAIT_MAP[domainKey]) {
     return DOMAIN_PORTRAIT_MAP[domainKey];
@@ -191,12 +178,17 @@ export function resolveFreelancerPortrait(freelancer = {}) {
 }
 
 /**
- * Compress an uploaded portrait image to a sharp, card-ready WebP (or JPEG fallback)
- * targeting <= 50 KB so Supabase Storage stays tiny and homepage cards load instantly.
+ * Compress an uploaded portrait or thumbnail into a crisp HD WebP (or JPEG fallback)
+ * while staying comfortably under backend Storage upload limits.
  */
 export function compressProfileImageFile(
   file,
-  { maxWidth = 480, maxHeight = 600, targetBytes = 50 * 1024 } = {}
+  {
+    maxWidth = 960,
+    maxHeight = 1200,
+    targetBytes = 200 * 1024,
+    maxHardBytes = 280 * 1024,
+  } = {}
 ) {
   return new Promise((resolve, reject) => {
     if (!file || !/^image\/(png|jpe?g|webp)$/i.test(file.type || '')) {
@@ -239,41 +231,63 @@ export function compressProfileImageFile(
           return canvas.toDataURL(mimeType, quality);
         };
 
-        // Prefer WebP for dramatically smaller crisp portraits; fall back to JPEG if unsupported
+        // Prefer WebP for dramatically smaller crisp HD images; fall back to JPEG if unsupported
         const probeCanvas = document.createElement('canvas');
         probeCanvas.width = 4;
         probeCanvas.height = 4;
         const supportsWebp = probeCanvas
-          .toDataURL('image/webp', 0.8)
+          .toDataURL('image/webp', 0.85)
           .startsWith('data:image/webp');
         const mimeType = supportsWebp ? 'image/webp' : 'image/jpeg';
         const format = supportsWebp ? 'WebP' : 'JPEG';
 
-        let scale = Math.min(1, maxWidth / iw, maxHeight / ih);
-        let bestUrl = '';
-        let bestBytes = Infinity;
+        const baseScale = Math.min(1, maxWidth / iw, maxHeight / ih);
+        let best = {
+          dataUrl: '',
+          sizeBytes: Infinity,
+          width: Math.max(1, Math.round(iw * baseScale)),
+          height: Math.max(1, Math.round(ih * baseScale)),
+        };
 
-        const dimensionsPass = [scale, scale * 0.85, scale * 0.72];
-        const qualities = [0.8, 0.7, 0.6, 0.5, 0.42];
+        // Keep full resolution and high quality first before stepping down dimensions
+        const dimensionsPass = [baseScale, baseScale * 0.9, baseScale * 0.8];
+        const qualities = [0.92, 0.88, 0.84, 0.78, 0.72];
 
         for (const s of dimensionsPass) {
-          const w = Math.max(240, Math.round(iw * s));
-          const h = Math.max(300, Math.round(ih * s));
+          const w = Math.max(1, Math.round(iw * s));
+          const h = Math.max(1, Math.round(ih * s));
           for (const q of qualities) {
             const candidate = renderAt(w, h, mimeType, q);
             const bytes = estimateBytes(candidate);
-            if (bytes < bestBytes) {
-              bestBytes = bytes;
-              bestUrl = candidate;
+            if (bytes < best.sizeBytes) {
+              best = { dataUrl: candidate, sizeBytes: bytes, width: w, height: h };
             }
             if (bytes <= targetBytes) {
-              resolve({ dataUrl: candidate, sizeBytes: bytes, format, mimeType });
+              resolve({ dataUrl: candidate, sizeBytes: bytes, format, mimeType, width: w, height: h });
               return;
             }
           }
         }
 
-        resolve({ dataUrl: bestUrl, sizeBytes: bestBytes, format, mimeType });
+        // Fallback only for extremely detailed images that still exceed the hard upload ceiling
+        if (best.sizeBytes > maxHardBytes) {
+          const fallbackPasses = [
+            { s: baseScale * 0.72, q: 0.65 },
+            { s: baseScale * 0.62, q: 0.58 },
+          ];
+          for (const step of fallbackPasses) {
+            const w = Math.max(1, Math.round(iw * step.s));
+            const h = Math.max(1, Math.round(ih * step.s));
+            const candidate = renderAt(w, h, mimeType, step.q);
+            const bytes = estimateBytes(candidate);
+            if (bytes < best.sizeBytes) {
+              best = { dataUrl: candidate, sizeBytes: bytes, width: w, height: h };
+            }
+            if (bytes <= maxHardBytes) break;
+          }
+        }
+
+        resolve({ ...best, format, mimeType });
       };
       img.src = src;
     };

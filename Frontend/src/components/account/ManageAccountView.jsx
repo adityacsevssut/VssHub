@@ -187,9 +187,10 @@ export default function ManageAccountView({
     setThumbUploading(true);
     try {
       const compressed = await compressProfileImageFile(file, {
-        maxWidth: 800,
-        maxHeight: 500,
-        targetBytes: 75 * 1024,
+        maxWidth: 1280,
+        maxHeight: 800,
+        targetBytes: 240 * 1024,
+        maxHardBytes: 340 * 1024,
       });
       const kb = Math.max(1, Math.round(compressed.sizeBytes / 1024));
       setThumbMeta({ sizeKB: kb, format: compressed.format });
@@ -235,24 +236,33 @@ export default function ManageAccountView({
     setPhotoUploading(true);
     try {
       const compressed = await compressProfileImageFile(file, {
-        maxWidth: 480,
-        maxHeight: 600,
-        targetBytes: 50 * 1024,
+        maxWidth: 960,
+        maxHeight: 1200,
+        targetBytes: 200 * 1024,
+        maxHardBytes: 280 * 1024,
       });
       const kb = Math.max(1, Math.round(compressed.sizeBytes / 1024));
+      const lowResHint =
+        compressed.width && compressed.width < 480
+          ? ' · Tip: use an 800px+ photo for sharpest HD'
+          : '';
       setPhotoMeta({ sizeKB: kb, format: compressed.format });
 
       if (onUploadFreelancerAvatar) {
         const uploadedUrl = await onUploadFreelancerAvatar(compressed.dataUrl);
         if (uploadedUrl) {
           setFreelancerForm((p) => ({ ...p, avatar: uploadedUrl }));
-          showToast?.(`Profile picture uploaded (${kb} KB ${compressed.format})`);
+          showToast?.(
+            `Profile picture uploaded (${kb} KB ${compressed.format})${lowResHint}`
+          );
           return;
         }
       }
 
       setFreelancerForm((p) => ({ ...p, avatar: compressed.dataUrl }));
-      showToast?.(`Image compressed to ${kb} KB ${compressed.format}`);
+      showToast?.(
+        `Image compressed to ${kb} KB ${compressed.format}${lowResHint}`
+      );
     } catch (err) {
       showToast?.(err?.message || 'Could not upload profile picture');
     } finally {
@@ -734,7 +744,7 @@ export default function ManageAccountView({
                       1. Profile Picture (Portrait)
                     </p>
                     <p className="text-xs text-slate-500 leading-relaxed">
-                      Shown as your portrait card on the Homepage and as the small circular avatar beside your name inside Custom Services. Compressed under 50 KB automatically.
+                      Shown as your portrait card on the Homepage and as the small circular avatar beside your name inside Custom Services. Optimized for crisp HD (under 200 KB).
                     </p>
                     <input
                       ref={photoInputRef}
@@ -813,7 +823,7 @@ export default function ManageAccountView({
                       2. Service Card Thumbnail (16:10 Cover)
                     </p>
                     <p className="text-xs text-slate-500 leading-relaxed">
-                      Shown as the wide banner at the top of your card on Custom Service pages — use a crisp sample of your work (logo collage, website mockup, video still, or AI result). Compressed under 75 KB automatically.
+                      Shown as the wide banner at the top of your card on Custom Service pages — use a crisp sample of your work (logo collage, website mockup, video still, or AI result). Optimized for crisp HD (under 240 KB).
                     </p>
                     <input
                       ref={thumbInputRef}

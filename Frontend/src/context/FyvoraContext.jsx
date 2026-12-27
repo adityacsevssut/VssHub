@@ -1792,8 +1792,8 @@ export function FyvoraProvider({ children }) {
       saveJsonStorage('fyvora_current_user', savedUser);
 
       if (savedUser.role === 'freelancer' && normalizedEmail) {
-        setFreelancers((prev) => {
-          const next = prev.map((f) =>
+        setFreelancers((prev) =>
+          prev.map((f) =>
             f.ownerEmail === normalizedEmail
               ? {
                   ...f,
@@ -1803,10 +1803,8 @@ export function FyvoraProvider({ children }) {
                   hostel: `${collegeClean} • Replies in ${freelancerForm.responseTime || '~15m'}`,
                 }
               : f
-          );
-          saveJsonStorage('fyvora_custom_freelancers', next);
-          return next;
-        });
+          )
+        );
       }
 
       showToast('Student information saved — Store purchases unlocked');
@@ -2046,7 +2044,6 @@ export function FyvoraProvider({ children }) {
           existsIdx >= 0
             ? prev.map((f, idx) => (idx === existsIdx ? cardProfile : f))
             : [cardProfile, ...prev];
-        saveJsonStorage('fyvora_custom_freelancers', next);
         return next;
       });
 
@@ -2140,7 +2137,6 @@ export function FyvoraProvider({ children }) {
           idx >= 0
             ? prev.map((f, i) => (i === idx ? updatedCard : f))
             : [updatedCard, ...prev];
-        saveJsonStorage('fyvora_custom_freelancers', next);
         return next;
       });
 

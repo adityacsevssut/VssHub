@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Star } from 'lucide-react';
 import EmptyPageNotice from '@/components/common/EmptyPageNotice';
 import InteractiveMarquee from '@/components/common/InteractiveMarquee';
@@ -9,13 +9,14 @@ import { STUDENT_REVIEWS } from '@/data/reviews';
 
 export default function ReviewsSection({ reviews = STUDENT_REVIEWS }) {
   const marqueeControllerRef = useRef(null);
+  const [canSlide, setCanSlide] = useState(false);
 
   return (
     <section className="bg-[#ebf6f5] py-8 sm:py-10">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 mb-5">
           <SectionHeading>Verified Student Feedback</SectionHeading>
-          {reviews.length > 0 && (
+          {reviews.length > 1 && canSlide && (
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -47,7 +48,8 @@ export default function ReviewsSection({ reviews = STUDENT_REVIEWS }) {
         ) : (
           <InteractiveMarquee
             controllerRef={marqueeControllerRef}
-            speedPxPerSec={30}
+            speedPxPerSec={28}
+            onOverflowChange={setCanSlide}
           >
             {(dupIdx) =>
               reviews.map((rev) => (

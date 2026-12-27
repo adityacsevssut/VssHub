@@ -69,6 +69,7 @@ export default function FreelancerCard({
         <img
           src={displayAvatar}
           alt={freelancer.name}
+          decoding="async"
           onError={() => {
             if (displayAvatar !== '/images/freelancers/aarav-behera.jpg') {
               setAvatarSrc('/images/freelancers/aarav-behera.jpg');
@@ -77,8 +78,8 @@ export default function FreelancerCard({
           className="absolute inset-0 w-full h-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.03]"
         />
 
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-slate-950/55 via-slate-950/20 to-transparent" />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[50%] bg-gradient-to-t from-slate-950/95 via-slate-950/60 to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-slate-950/45 via-slate-950/12 to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[44%] bg-gradient-to-t from-slate-950/92 via-slate-950/48 to-transparent" />
         <div className="pointer-events-none absolute inset-0 rounded-2xl ring-1 ring-inset ring-white/15" />
 
         <div className="relative z-10 p-3 sm:p-3.5 flex items-center justify-between">
@@ -123,6 +124,7 @@ export default function FreelancerCard({
         <img
           src={displayThumb}
           alt={`${freelancer.name} — ${freelancer.role}`}
+          decoding="async"
           onError={() => {
             if (displayThumb !== '/images/categories/cat-custom-gd.jpg') {
               setThumbSrc('/images/categories/cat-custom-gd.jpg');
@@ -146,6 +148,7 @@ export default function FreelancerCard({
               <img
                 src={displayAvatar}
                 alt={freelancer.name}
+                decoding="async"
                 onError={() => {
                   if (displayAvatar !== '/images/freelancers/aarav-behera.jpg') {
                     setAvatarSrc('/images/freelancers/aarav-behera.jpg');

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import EmptyPageNotice from '@/components/common/EmptyPageNotice';
 import FreelancerCard from '@/components/common/FreelancerCard';
@@ -18,6 +18,7 @@ export default function FreelancersSection({
   onSelectDetails,
 }) {
   const marqueeControllerRef = useRef(null);
+  const [canSlide, setCanSlide] = useState(false);
 
   const handleBlockedClick = () => {
     showToast?.(freelancerChatBlockedMsg);
@@ -49,7 +50,7 @@ export default function FreelancersSection({
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 mb-4 sm:mb-5">
           <SectionHeading>Know Our Freelancers</SectionHeading>
-          {freelancers.length > 1 && (
+          {freelancers.length > 1 && canSlide && (
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -83,8 +84,9 @@ export default function FreelancersSection({
         ) : (
           <InteractiveMarquee
             controllerRef={marqueeControllerRef}
-            speedPxPerSec={38}
+            speedPxPerSec={36}
             isPaused={isPaused}
+            onOverflowChange={setCanSlide}
           >
             {(dupKey) => freelancers.map((f) => renderCard(f, dupKey))}
           </InteractiveMarquee>
