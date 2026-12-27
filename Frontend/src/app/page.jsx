@@ -15,7 +15,6 @@ export default function HomePage() {
     categoryCounts,
     customCategoryCounts,
     freelancers,
-    freelancerRanks,
     reviews,
     isFreelancerModalOpen,
     isFreelancerAccount,
@@ -23,8 +22,8 @@ export default function HomePage() {
     showToast,
     openCategoryPage,
     openCustomTemplatePage,
+    openFreelancerDetailsPage,
     openMessageFreelancer,
-    setDetailFreelancer,
   } = useFyvora();
 
   // Support smooth scroll when navigating to /#section from inner routes
@@ -50,13 +49,12 @@ export default function HomePage() {
       />
       <FreelancersSection
         freelancers={freelancers}
-        freelancerRanks={freelancerRanks}
         isPaused={isFreelancerModalOpen}
         isFreelancerAccount={isFreelancerAccount}
         freelancerChatBlockedMsg={freelancerChatBlockedMsg}
         showToast={showToast}
         onSelectMessage={(f) => openMessageFreelancer(f)}
-        onSelectDetails={setDetailFreelancer}
+        onSelectDetails={openFreelancerDetailsPage}
       />
       <ReviewsSection reviews={reviews} />
       <WhyFyvoraSection />

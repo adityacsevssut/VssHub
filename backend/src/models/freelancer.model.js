@@ -263,11 +263,11 @@ const FreelancerModel = {
 
       const recalculated = await client.query(
         `UPDATE freelancer_profiles
-         SET rating = COALESCE((
-               SELECT ROUND(AVG(fr.rating)::numeric, 1)
+         SET rating = (
+               SELECT ROUND(((5.0 + COALESCE(SUM(fr.rating), 0)) / (1 + COUNT(*)))::numeric, 1)
                FROM freelancer_ratings fr
                WHERE fr.freelancer_id = $1
-             ), 5.0),
+             ),
              projects_count = GREATEST(projects_count, (
                SELECT COUNT(DISTINCT fr.project_ref)::int
                FROM freelancer_ratings fr
@@ -343,6 +343,7 @@ const FreelancerModel = {
       quote: r.review_text,
       freelancerName: r.freelancer_name,
       freelancerRole: r.freelancer_role,
+      createdAt: r.created_at,
     }));
   },
 };

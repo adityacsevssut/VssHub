@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   Sparkles,
   Star,
+  Trash2,
 } from 'lucide-react';
 import BackButton from '@/components/common/BackButton';
 import FinalCheckoutCard, {
@@ -103,6 +104,7 @@ function TimelineMilestone({
 
 export default function FreelancersChatView({
   isFreelancerView = false,
+  freelancers = [],
   freelancerRequests,
   goBackHome,
   backLabel = 'Back',
@@ -116,6 +118,8 @@ export default function FreelancersChatView({
   onUpdateAvailability,
   myRatingsByProject = {},
   onSubmitFreelancerRating,
+  onProjectZipDownloaded,
+  onDeleteStudentChat,
   showToast,
 }) {
   const [selectedReqId, setSelectedReqId] = useState(
@@ -127,6 +131,13 @@ export default function FreelancersChatView({
   const [draftAdvanceEnabled, setDraftAdvanceEnabled] = useState(false);
   const [ratingModalOpen, setRatingModalOpen] = useState(false);
   const [ratingBusy, setRatingBusy] = useState(false);
+  const [confirmDeleteChatId, setConfirmDeleteChatId] = useState(null);
+
+  const getFreelancerAvgRating = (req) => {
+    const liveProfile = freelancers.find((f) => f.id === req?.freelancerId);
+    const val = Number(liveProfile?.rating ?? req?.freelancerRating ?? 5.0);
+    return Number.isFinite(val) ? val.toFixed(1) : '5.0';
+  };
 
   const activeReq = useMemo(
     () =>
@@ -139,6 +150,7 @@ export default function FreelancersChatView({
   useEffect(() => {
     if (!activeReq) return;
     setSelectedReqId(activeReq.id);
+    setConfirmDeleteChatId(null);
     setDraftPrice(String(activeReq.totalPrice || 149));
     setDraftPhases(String(activeReq.totalPhases || 2));
     setDraftAdvanceEnabled(!!activeReq.advanceEnabled);
@@ -358,9 +370,15 @@ export default function FreelancersChatView({
               <div className="bg-white border border-[#dceae8] rounded-2xl p-5 sm:p-6 shadow-[0_12px_32px_-26px_rgba(47,117,114,0.22)]">
                 <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[#edf4f3]">
                   <div className="min-w-0">
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#ebf6f5] text-[#2f7572] text-[11px] font-semibold">
-                      {activeReq.freelancerDomain}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#ebf6f5] text-[#2f7572] text-[11px] font-semibold">
+                        {activeReq.freelancerDomain}
+                      </span>
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#fafdfd] border border-[#dceae8] text-slate-800 text-[11px] font-semibold tabular-nums">
+                        <Star className="w-3 h-3 fill-[#2f7572] text-[#2f7572]" />
+                        <span>{getFreelancerAvgRating(activeReq)} Avg Rating</span>
+                      </span>
+                    </div>
                     <h2 className="text-lg sm:text-xl font-bold text-slate-900 mt-1.5">
                       {activeReq.projectTitle}
                     </h2>
@@ -1170,76 +1188,162 @@ export default function FreelancersChatView({
                         )}
                       </div>
                     ) : (
-                      <div className="rounded-xl border border-[#cde4e1] bg-[#ebf6f5]/70 p-4 flex flex-wrap items-center justify-between gap-4">
-                        <div className="flex items-center gap-3 min-w-0">
-                          <div className="w-10 h-10 rounded-xl bg-white border border-[#cde4e1] text-[#2f7572] flex items-center justify-center shrink-0">
-                            <FileArchive className="w-5 h-5" />
+                      <div className="rounded-xl border border-[#cde4e1] bg-[#ebf6f5]/70 p-4 space-y-3.5">
+                        {/* Download ZIP Row */}
+                        <div className="flex flex-wrap items-center justify-between gap-4">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-10 h-10 rounded-xl bg-white border border-[#cde4e1] text-[#2f7572] flex items-center justify-center shrink-0">
+                              <FileArchive className="w-5 h-5" />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-sm font-bold text-slate-900 truncate">
+                                {activeReq.zipFileName ||
+                                  `${activeReq.projectTitle
+                                    .toLowerCase()
+                                    .replace(/[^a-z0-9]+/g, '-')
+                                    .replace(/^-|-$/g, '') || 'fyvora-project'}.zip`}
+                              </p>
+                              <p className="text-xs text-slate-600 mt-0.5">
+                                {activeReq.zipDownloaded
+                                  ? 'Downloaded & saved to My Projects'
+                                  : 'Complete project archive · Verified final delivery'}
+                              </p>
+                            </div>
                           </div>
-                          <div className="min-w-0">
-                            <p className="text-sm font-bold text-slate-900 truncate">
-                              {activeReq.zipFileName ||
-                                `${activeReq.projectTitle
-                                  .toLowerCase()
-                                  .replace(/[^a-z0-9]+/g, '-')
-                                  .replace(/^-|-$/g, '') || 'fyvora-project'}.zip`}
-                            </p>
-                            <p className="text-xs text-slate-600 mt-0.5">
-                              Complete project archive · Verified final delivery
-                            </p>
+
+                          <div className="flex flex-wrap items-center gap-2 shrink-0">
+                            {isFreelancerView && (
+                              <label className="px-3.5 py-2 rounded-full border border-[#cfe2df] bg-white hover:border-[#2f7572] text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 cursor-pointer transition-colors">
+                                <FileArchive className="w-3.5 h-3.5 text-[#2f7572]" />
+                                <span>Replace ZIP</span>
+                                <input
+                                  type="file"
+                                  accept=".zip,application/zip"
+                                  onChange={handleUploadZip}
+                                  className="sr-only"
+                                />
+                              </label>
+                            )}
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                triggerProjectZipDownload(activeReq);
+                                if (!isFreelancerView) {
+                                  onProjectZipDownloaded?.(activeReq);
+                                  showToast(
+                                    'Downloading your project ZIP — saved to My Projects'
+                                  );
+                                } else {
+                                  showToast('Downloading your project ZIP archive');
+                                }
+                              }}
+                              className="px-5 py-2.5 rounded-full bg-[#2f7572] hover:bg-[#245e5b] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 shadow-sm transition-colors cursor-pointer shrink-0"
+                            >
+                              <Download className="w-4 h-4" />
+                              <span>
+                                {activeReq.zipDownloaded
+                                  ? 'Download ZIP Again'
+                                  : 'Download ZIP'}
+                              </span>
+                            </button>
                           </div>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2 shrink-0">
-                          {isFreelancerView && (
-                            <label className="px-3.5 py-2 rounded-full border border-[#cfe2df] bg-white hover:border-[#2f7572] text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 cursor-pointer transition-colors">
-                              <FileArchive className="w-3.5 h-3.5 text-[#2f7572]" />
-                              <span>Replace ZIP</span>
-                              <input
-                                type="file"
-                                accept=".zip,application/zip"
-                                onChange={handleUploadZip}
-                                className="sr-only"
-                              />
-                            </label>
-                          )}
+                        {/* Average Rating & Rate Action — Directly Below Download ZIP */}
+                        {!isFreelancerView && (() => {
+                          const savedRating =
+                            myRatingsByProject?.[activeReq.id]?.rating ??
+                            activeReq.ratedByStudent ??
+                            null;
+                          const avgRating = getFreelancerAvgRating(activeReq);
+                          return (
+                            <div className="pt-3.5 border-t border-[#d6e8e5] flex flex-wrap items-center justify-between gap-3">
+                              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-[#cde4e1] font-semibold text-[#2f7572] tabular-nums">
+                                  <Star className="w-3.5 h-3.5 fill-[#2f7572] text-[#2f7572]" />
+                                  <span>{avgRating} Avg Rating</span>
+                                </span>
+                                <span>
+                                  {savedRating
+                                    ? `You rated ${activeReq.freelancerName} ${savedRating}/5`
+                                    : `Rate ${activeReq.freelancerName} (starts at 5.0 average)`}
+                                </span>
+                              </div>
 
-                          <button
-                            type="button"
-                            onClick={() => {
-                              triggerProjectZipDownload(activeReq);
-                              showToast('Downloading your project ZIP archive');
-                            }}
-                            className="px-5 py-2.5 rounded-full bg-[#2f7572] hover:bg-[#245e5b] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 shadow-sm transition-colors cursor-pointer shrink-0"
-                          >
-                            <Download className="w-4 h-4" />
-                            <span>Download ZIP</span>
-                          </button>
-
-                          {!isFreelancerView && (() => {
-                            const savedRating =
-                              myRatingsByProject?.[activeReq.id]?.rating ??
-                              activeReq.ratedByStudent ??
-                              null;
-                            if (savedRating) {
-                              return (
+                              {savedRating ? (
                                 <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-[#cfe2df] bg-white text-xs font-semibold text-[#2f7572] tabular-nums shrink-0">
                                   <Star className="w-3.5 h-3.5 fill-[#2f7572] text-[#2f7572]" />
                                   <span>Rated {savedRating}/5</span>
                                 </span>
-                              );
-                            }
-                            return (
-                              <button
-                                type="button"
-                                onClick={() => setRatingModalOpen(true)}
-                                className="px-4 py-2 rounded-md border border-[#cadad7] hover:border-[#2f7572] bg-white hover:bg-[#f4fbfa] text-slate-800 hover:text-[#2f7572] text-xs sm:text-sm font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
-                              >
-                                <Star className="w-3.5 h-3.5 text-[#2f7572]" />
-                                <span>Rate This Freelancer</span>
-                              </button>
-                            );
-                          })()}
-                        </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => setRatingModalOpen(true)}
+                                  className="px-4 py-2 rounded-md border border-[#cadad7] hover:border-[#2f7572] bg-white hover:bg-[#f4fbfa] text-slate-800 hover:text-[#2f7572] text-xs sm:text-sm font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                                >
+                                  <Star className="w-3.5 h-3.5 text-[#2f7572]" />
+                                  <span>Rate This Freelancer</span>
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })()}
+
+                        {/* Delete Chat Option — Shown After User Successfully Downloads ZIP */}
+                        {!isFreelancerView && activeReq.zipDownloaded && (
+                          <div className="pt-3.5 border-t border-[#d6e8e5]">
+                            {confirmDeleteChatId === activeReq.id ? (
+                              <div className="rounded-lg border border-rose-200 bg-white p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <p className="text-xs text-slate-600 leading-relaxed">
+                                  Your project ZIP stays saved inside{' '}
+                                  <span className="font-semibold text-slate-800">
+                                    My Projects
+                                  </span>
+                                  . Deleting this chat will clear the thread and its rating option from chat.
+                                </p>
+                                <div className="flex items-center gap-2 shrink-0">
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmDeleteChatId(null)}
+                                    className="px-3 py-1.5 rounded-md border border-[#d5e3e1] bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 transition-colors cursor-pointer"
+                                  >
+                                    Cancel
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setConfirmDeleteChatId(null);
+                                      onDeleteStudentChat?.(activeReq.id);
+                                    }}
+                                    className="px-3.5 py-1.5 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                    <span>Confirm Delete</span>
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                                <p className="text-xs text-slate-600">
+                                  ZIP downloaded — your deliverable is now saved in{' '}
+                                  <span className="font-semibold text-[#2f7572]">
+                                    My Projects
+                                  </span>
+                                  .
+                                </p>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteChatId(activeReq.id)}
+                                  className="px-3.5 py-2 rounded-md border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                  <span>Delete Chat with Freelancer</span>
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </div>
                     )}
                   </TimelineMilestone>

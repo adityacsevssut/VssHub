@@ -660,7 +660,7 @@ export default function ManageAccountView({
                   : 'Want to be a Freelancer?'}
               </h2>
               <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                Fill in the details shown on your campus card. Rank and completed count are tracked automatically.
+                Fill in the details shown on your campus card. Completed count and ratings are tracked automatically.
               </p>
             </div>
             {currentUser.role === 'freelancer' && (
@@ -891,8 +891,6 @@ export default function ManageAccountView({
                     <FreelancerCard
                       variant="extended"
                       isPreview
-                      rank={1}
-                      totalFreelancers={8}
                       freelancer={{
                         id: currentUser?.freelancerProfile?.id || 'preview',
                         name: currentUser.name || 'Your Name',

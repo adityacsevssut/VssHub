@@ -1,4 +1,7 @@
-import React from 'react';
+'use client';
+
+import React, { useState } from 'react';
+import { Loader2, Star } from 'lucide-react';
 import ProtectedImage from '@/components/common/ProtectedImage';
 import { CATEGORIES, CUSTOM_TEMPLATE_CATEGORIES } from '@/data/categories';
 
@@ -11,10 +14,49 @@ export default function Footer({
   openFreelancersChatPage,
   openLoginPage,
   openAboutPage,
+  onSubmitFeedback,
+  showToast,
 }) {
+  const [feedbackRating, setFeedbackRating] = useState(5);
+  const [hoverRating, setHoverRating] = useState(0);
+  const [feedbackMessage, setFeedbackMessage] = useState('');
+  const [feedbackBusy, setFeedbackBusy] = useState(false);
+
   const linkClass =
     'text-left text-[13px] text-slate-600 hover:text-[#2f7572] hover:underline underline-offset-4 transition-colors cursor-pointer leading-snug';
   const colTitleClass = 'text-sm font-bold text-slate-900 mb-3.5';
+
+  const activeStar = hoverRating || feedbackRating;
+
+  const handleFeedbackSubmit = async (e) => {
+    e.preventDefault();
+    if (!currentUser) {
+      showToast?.('Please log in first to share your feedback');
+      openLoginPage?.('login');
+      return;
+    }
+    const trimmed = feedbackMessage.trim();
+    if (trimmed.length < 5) {
+      showToast?.('Please write at least 5 characters of feedback');
+      return;
+    }
+    if (!onSubmitFeedback) return;
+
+    setFeedbackBusy(true);
+    try {
+      const ok = await onSubmitFeedback({
+        rating: feedbackRating,
+        message: trimmed,
+      });
+      if (ok) {
+        setFeedbackMessage('');
+        setFeedbackRating(5);
+        setHoverRating(0);
+      }
+    } finally {
+      setFeedbackBusy(false);
+    }
+  };
 
   return (
     <footer className="border-t border-[#e5eeee] bg-white">
@@ -90,15 +132,6 @@ export default function Footer({
                   className={linkClass}
                 >
                   Freelancers (Chat)
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={() => goHome('services-section')}
-                  className={linkClass}
-                >
-                  Student Discount (FYVORA10)
                 </button>
               </li>
               <li>
@@ -200,6 +233,84 @@ export default function Footer({
                 </button>
               </li>
             </ul>
+          </div>
+        </div>
+
+        {/* Classic Student Feedback Form */}
+        <div className="mb-8 rounded-xl border border-[#dceae8] bg-[#fafdfd] p-5 sm:p-6">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-start">
+            <div className="lg:col-span-4 space-y-1.5">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#2f7572]">
+                Student Feedback
+              </p>
+              <h3 className="text-base sm:text-lg font-bold text-slate-900">
+                Share Your Experience
+              </h3>
+              <p className="text-xs sm:text-[13px] text-slate-500 leading-relaxed">
+                Your feedback appears in the Verified Student Feedback section with your name and initial avatar only.
+              </p>
+            </div>
+
+            <form
+              onSubmit={handleFeedbackSubmit}
+              className="lg:col-span-8 space-y-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1" role="group" aria-label="Select rating">
+                  {[1, 2, 3, 4, 5].map((value) => (
+                    <button
+                      key={value}
+                      type="button"
+                      onMouseEnter={() => setHoverRating(value)}
+                      onMouseLeave={() => setHoverRating(0)}
+                      onClick={() => setFeedbackRating(value)}
+                      aria-label={`Rate ${value} out of 5`}
+                      className="p-0.5 rounded hover:bg-[#ebf6f5] transition-colors cursor-pointer"
+                    >
+                      <Star
+                        className={`w-5 h-5 transition-colors ${
+                          value <= activeStar
+                            ? 'fill-[#2f7572] text-[#2f7572]'
+                            : 'text-slate-300'
+                        }`}
+                      />
+                    </button>
+                  ))}
+                  <span className="ml-2 text-xs font-semibold text-[#2f7572] tabular-nums">
+                    {activeStar}/5
+                  </span>
+                </div>
+
+                <span className="text-[11px] text-slate-400 tabular-nums">
+                  {feedbackMessage.length}/500
+                </span>
+              </div>
+
+              <div className="flex flex-col sm:flex-row sm:items-end gap-3">
+                <textarea
+                  rows={2}
+                  maxLength={500}
+                  value={feedbackMessage}
+                  onChange={(e) => setFeedbackMessage(e.target.value)}
+                  placeholder={
+                    currentUser
+                      ? 'Write a short review about Fyvora...'
+                      : 'Log in to share your feedback with fellow students...'
+                  }
+                  aria-label="Student feedback message"
+                  className="flex-1 w-full rounded-lg border border-[#d5e3e1] bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#2f7572] focus:ring-2 focus:ring-[#2f7572]/10 resize-none"
+                />
+
+                <button
+                  type="submit"
+                  disabled={feedbackBusy}
+                  className="h-10 px-5 rounded-lg bg-[#2f7572] hover:bg-[#245e5b] active:scale-[0.99] text-white text-xs sm:text-sm font-medium inline-flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-60 shrink-0 whitespace-nowrap"
+                >
+                  {feedbackBusy && <Loader2 className="w-4 h-4 animate-spin" />}
+                  <span>Submit Feedback</span>
+                </button>
+              </div>
+            </form>
           </div>
         </div>
 

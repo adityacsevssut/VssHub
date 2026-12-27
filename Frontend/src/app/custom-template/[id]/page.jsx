@@ -17,17 +17,16 @@ export default function CustomTemplateCategoryPage() {
 
   const {
     freelancers,
-    freelancerRanks,
     isFreelancerAccount,
     freelancerChatBlockedMsg,
     showToast,
     goHome,
-    setDetailFreelancer,
+    openFreelancerDetailsPage,
     openMessageFreelancer,
   } = useFyvora();
 
   const [customTemplateFilters, setCustomTemplateFilters] = useState([]);
-  const [customTemplateSort, setCustomTemplateSort] = useState('rank');
+  const [customTemplateSort, setCustomTemplateSort] = useState('default');
   const [categoryFilterOpen, setCategoryFilterOpen] = useState(false);
   const categoryFilterRef = useRef(null);
 
@@ -79,26 +78,27 @@ export default function CustomTemplateCategoryPage() {
       Number(
         String(f.lowestProjectCost ?? f.price ?? '99').replace(/\D/g, '') || 99
       );
-    const getRank = (f) => freelancerRanks[f.id] || freelancers.length;
     return list.sort((a, b) => {
       if (customTemplateSort === 'price-asc') {
-        return getCost(a) - getCost(b) || getRank(a) - getRank(b);
+        return getCost(a) - getCost(b);
       }
       if (customTemplateSort === 'price-desc') {
-        return getCost(b) - getCost(a) || getRank(a) - getRank(b);
+        return getCost(b) - getCost(a);
       }
-      return getRank(a) - getRank(b);
+      return (
+        (Number(b.rating) || 0) - (Number(a.rating) || 0) ||
+        (Number(b.projects) || 0) - (Number(a.projects) || 0)
+      );
     });
   }, [
     freelancers,
-    freelancerRanks,
     activeCustomCategoryObj,
     customTemplateFilters,
     customTemplateSort,
   ]);
 
   const hasActiveCustomFilter =
-    customTemplateFilters.length > 0 || customTemplateSort !== 'rank';
+    customTemplateFilters.length > 0 || customTemplateSort !== 'default';
   const activeCustomFilterSummary = [
     customTemplateFilters.length === 1
       ? customTemplateFilters[0]
@@ -149,14 +149,12 @@ export default function CustomTemplateCategoryPage() {
       toggleCustomTemplateFilter={toggleCustomTemplateFilter}
       totalServiceFreelancers={totalServiceFreelancers}
       displayedCustomFreelancers={displayedCustomFreelancers}
-      freelancers={freelancers}
-      freelancerRanks={freelancerRanks}
       isFreelancerAccount={isFreelancerAccount}
       freelancerChatBlockedMsg={freelancerChatBlockedMsg}
       showToast={showToast}
       goHome={handleBackToCustomTemplates}
       backLabel="Back to Custom Templates"
-      setDetailFreelancer={setDetailFreelancer}
+      openFreelancerDetailsPage={openFreelancerDetailsPage}
       openMessageFreelancer={openMessageFreelancer}
     />
   );

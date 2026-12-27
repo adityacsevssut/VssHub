@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import {
+  getFreelancerById,
   getMyFreelancerProfile,
   getMyRatings,
   listFreelancers,
@@ -17,6 +18,7 @@ import { writeLimiter } from '../middlewares/rateLimit.middleware.js';
 import { validate } from '../middlewares/validate.middleware.js';
 import {
   avatarUploadSchema,
+  getFreelancerByIdSchema,
   listFreelancersQuerySchema,
   responseTimeSchema,
   submitRatingSchema,
@@ -71,6 +73,14 @@ router.post(
   writeLimiter,
   validate(submitRatingSchema),
   submitFreelancerRating
+);
+
+// Public single freelancer details endpoint (kept after static paths /reviews, /me, /ratings/mine)
+router.get(
+  '/:freelancerId',
+  optionalAuth,
+  validate(getFreelancerByIdSchema),
+  getFreelancerById
 );
 
 export default router;

@@ -300,7 +300,7 @@ export async function resizeProfileImageFile(file, options = {}) {
   return result.dataUrl;
 }
 
-/** Build a normalized freelancer card entry from registration details (Rank & Completed remain system-managed). */
+/** Build a normalized freelancer card entry from registration details (Completed count & ratings remain system-managed). */
 export function buildFreelancerProfile({
   id,
   ownerEmail = '',

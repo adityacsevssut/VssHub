@@ -1,0 +1,435 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import {
+  Award,
+  ExternalLink,
+  GraduationCap,
+  Lock,
+  MapPin,
+  Send,
+  Star,
+} from 'lucide-react';
+import BackButton from '@/components/common/BackButton';
+import {
+  normalizePortfolioUrl,
+  parseHostelInfo,
+  resolveFreelancerPortrait,
+} from '@/utils/freelancer';
+
+export default function FreelancerDetailsView({
+  freelancer,
+  backLabel = 'Back',
+  goBack,
+  isFreelancerAccount = false,
+  freelancerChatBlockedMsg = "You are a freelancer, so you can't communicate with freelancers. Make a student account to chat.",
+  onRequestProject,
+  showToast,
+}) {
+  const initialAvatar = resolveFreelancerPortrait(freelancer);
+  const [avatarSrc, setAvatarSrc] = useState(initialAvatar);
+  const [bioExpanded, setBioExpanded] = useState(false);
+
+  useEffect(() => {
+    setAvatarSrc(initialAvatar);
+    setBioExpanded(false);
+  }, [initialAvatar, freelancer?.id]);
+
+  if (!freelancer) return null;
+
+  const detailHostel = parseHostelInfo(freelancer.hostel);
+  const responseTime = freelancer.responseTime || detailHostel?.responseTime || '';
+  const collegeName = freelancer.college || detailHostel?.hall || '';
+  const lowestCostDigits = String(
+    freelancer.lowestProjectCost ?? freelancer.price ?? '99'
+  ).replace(/\D/g, '');
+  const detailLowestCost = `₹${lowestCostDigits || '99'}`;
+  const detailDomain = freelancer.domain || freelancer.role || '';
+  const detailPortfolioUrl = normalizePortfolioUrl(freelancer.portfolioUrl);
+  const displayAvatar = freelancer.avatar || avatarSrc;
+  const ratingVal = Number(freelancer.rating ?? 5);
+  const ratingLabel = ratingVal.toFixed(1);
+  const ratingCount = Number(freelancer.ratingCount ?? 0);
+  const filledStars = Math.max(1, Math.min(5, Math.round(ratingVal)));
+
+  // Build classic text-only service cards strictly from what the freelancer entered
+  const rawCoreSkills = Array.isArray(freelancer.customCoreSkills)
+    ? freelancer.customCoreSkills.map((s) => String(s || '').trim()).filter(Boolean)
+    : [];
+  const rawSpecialistList = String(freelancer.specialistIn || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const serviceItems = Array.from(
+    new Set(
+      rawCoreSkills.length > 0
+        ? rawCoreSkills
+        : rawSpecialistList.length > 0
+          ? rawSpecialistList
+          : detailDomain
+            ? [detailDomain]
+            : []
+    )
+  );
+
+  const skills = Array.isArray(freelancer.skills)
+    ? freelancer.skills.filter(Boolean)
+    : [];
+  const achievements = Array.isArray(freelancer.achievements)
+    ? freelancer.achievements.filter(Boolean).slice(0, 5)
+    : [];
+
+  const bioText = String(freelancer.bio || '').trim();
+  const isLongBio = bioText.length > 260;
+  const visibleBio =
+    isLongBio && !bioExpanded ? `${bioText.slice(0, 260).trimEnd()}...` : bioText;
+
+  const handleActionClick = () => {
+    if (isFreelancerAccount) {
+      showToast?.(freelancerChatBlockedMsg);
+      return;
+    }
+    onRequestProject?.(freelancer);
+  };
+
+  return (
+    <main className="flex-1 bg-white pb-16">
+      {/* Top Strip: Back button + optional Portfolio link */}
+      <div className="bg-[#ebf6f5]/70 border-b border-[#e0ecea]">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
+          <BackButton onClick={goBack} label={backLabel} />
+
+          {detailPortfolioUrl && (
+            <a
+              href={detailPortfolioUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[#cfe2df] hover:border-[#245e5b] bg-white text-xs sm:text-[13px] font-medium text-slate-800 hover:text-[#245e5b] transition-colors shrink-0"
+            >
+              <span>Portfolio & Works</span>
+              <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+            </a>
+          )}
+        </div>
+      </div>
+
+      {/* Main Classic 2-Column Freelancer Profile Layout */}
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-11">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+          {/* Left Column: Profile Header, About, Skills, Text-Only Services & Achievements */}
+          <div className="lg:col-span-8 space-y-9 min-w-0">
+            {/* Profile Identity Header */}
+            <div className="flex flex-col sm:flex-row sm:items-center gap-5 sm:gap-6">
+              <div className="relative w-24 h-24 sm:w-28 sm:h-28 shrink-0">
+                {displayAvatar ? (
+                  <img
+                    src={displayAvatar}
+                    alt={freelancer.name}
+                    decoding="async"
+                    onError={() => {
+                      if (avatarSrc !== '/images/freelancers/rohan-das.jpg') {
+                        setAvatarSrc('/images/freelancers/rohan-das.jpg');
+                      }
+                    }}
+                    className="w-full h-full rounded-full object-cover object-top border border-[#d6e6e3] bg-[#f4fbfa]"
+                  />
+                ) : (
+                  <div className="w-full h-full rounded-full bg-[#ebf6f5] border border-[#d6e6e3] text-[#2f7572] font-bold text-3xl flex items-center justify-center">
+                    {(freelancer.name?.trim()?.[0] || 'F').toUpperCase()}
+                  </div>
+                )}
+                <span
+                  title="On Campus"
+                  className="absolute bottom-1.5 right-1.5 w-4 h-4 rounded-full bg-emerald-500 ring-2 ring-white"
+                />
+              </div>
+
+              <div className="min-w-0 space-y-1.5">
+                <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+                  <h1 className="text-2xl sm:text-[26px] font-bold text-slate-900 leading-tight">
+                    {freelancer.name}
+                  </h1>
+                  {detailDomain && (
+                    <span className="text-xs font-medium text-[#2f7572] bg-[#ebf6f5] border border-[#d4e7e4] px-2.5 py-0.5 rounded-full">
+                      {detailDomain}
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs sm:text-[13px] text-slate-600">
+                  <span className="inline-flex items-center gap-1 font-semibold text-slate-900 tabular-nums">
+                    <Star className="w-3.5 h-3.5 fill-[#2f7572] text-[#2f7572]" />
+                    <span>{ratingLabel}</span>
+                    {ratingCount > 0 && (
+                      <span className="font-normal text-slate-500">
+                        ({ratingCount})
+                      </span>
+                    )}
+                  </span>
+                  <span className="text-slate-300">·</span>
+                  <span className="tabular-nums">
+                    {Number(freelancer.projects ?? 0)}{' '}
+                    {Number(freelancer.projects ?? 0) === 1 ? 'project' : 'projects'} completed
+                  </span>
+                </div>
+
+                {freelancer.role && (
+                  <p className="text-sm sm:text-[15px] font-medium text-slate-800">
+                    {freelancer.role}
+                  </p>
+                )}
+
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs sm:text-[13px] text-slate-600 pt-0.5">
+                  {collegeName && (
+                    <span className="inline-flex items-center gap-1.5 min-w-0">
+                      <MapPin className="w-3.5 h-3.5 text-[#2f7572] shrink-0" />
+                      <span className="truncate">{collegeName}</span>
+                    </span>
+                  )}
+                  {freelancer.branch && (
+                    <span className="inline-flex items-center gap-1.5 min-w-0">
+                      <GraduationCap className="w-3.5 h-3.5 text-[#2f7572] shrink-0" />
+                      <span className="truncate">{freelancer.branch}</span>
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* About Me */}
+            {bioText && (
+              <section className="space-y-2.5">
+                <h2 className="text-base font-bold text-slate-900">About me</h2>
+                <p className="text-sm text-slate-600 leading-relaxed">
+                  {visibleBio}{' '}
+                  {isLongBio && (
+                    <button
+                      type="button"
+                      onClick={() => setBioExpanded((v) => !v)}
+                      className="font-semibold text-slate-900 underline underline-offset-2 hover:text-[#2f7572] transition-colors cursor-pointer"
+                    >
+                      {bioExpanded ? 'Show less' : 'Read more'}
+                    </button>
+                  )}
+                </p>
+              </section>
+            )}
+
+            {/* Skills */}
+            {skills.length > 0 && (
+              <section className="space-y-3">
+                <h2 className="text-base font-bold text-slate-900">Skills</h2>
+                <div className="flex flex-wrap gap-2">
+                  {skills.map((skill) => (
+                    <span
+                      key={skill}
+                      className="px-3.5 py-1.5 rounded-full border border-[#d6e4e2] bg-white text-xs sm:text-[13px] font-medium text-slate-700"
+                    >
+                      {skill}
+                    </span>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* See My Services — Classic Designed Text-Only Cards (No Images) */}
+            {serviceItems.length > 0 && (
+              <section className="pt-2 space-y-4">
+                <h2 className="text-lg font-bold text-slate-900">
+                  See my services
+                </h2>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {serviceItems.map((serviceTitle) => (
+                    <article
+                      key={serviceTitle}
+                      className="relative rounded-xl border border-[#dceae8] hover:border-[#8ec9c3] bg-white p-5 flex flex-col justify-between gap-5 shadow-[0_6px_20px_-16px_rgba(15,23,42,0.18)] hover:shadow-[0_12px_28px_-16px_rgba(47,117,114,0.28)] transition-all overflow-hidden"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-[#245e5b] via-[#5cbdb9] to-[#cbe8e5]"
+                      />
+
+                      <div className="space-y-2 pt-0.5">
+                        {detailDomain && (
+                          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#2f7572]">
+                            {detailDomain}
+                          </p>
+                        )}
+                        <h3 className="text-[15px] font-bold text-slate-900 leading-snug">
+                          {serviceTitle}
+                        </h3>
+                        {freelancer.role && (
+                          <p className="text-xs text-slate-500 leading-relaxed">
+                            {freelancer.role}
+                            {collegeName ? ` · ${collegeName}` : ''}
+                          </p>
+                        )}
+
+                        <div className="pt-1 flex items-center gap-1 text-xs">
+                          {[1, 2, 3, 4, 5].map((n) => (
+                            <Star
+                              key={n}
+                              className={`w-3.5 h-3.5 ${
+                                n <= filledStars
+                                  ? 'fill-[#2f7572] text-[#2f7572]'
+                                  : 'text-slate-200'
+                              }`}
+                            />
+                          ))}
+                          <span className="ml-1 font-bold text-slate-900 tabular-nums">
+                            {ratingLabel}
+                          </span>
+                          {ratingCount > 0 && (
+                            <span className="text-slate-400 tabular-nums">
+                              ({ratingCount})
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="pt-3.5 border-t border-[#edf3f2] flex items-center justify-between gap-3">
+                        <div className="leading-tight">
+                          <p className="text-[11px] font-medium text-slate-500">
+                            From
+                          </p>
+                          <p className="text-sm font-bold text-slate-900 tabular-nums mt-0.5">
+                            {detailLowestCost}{' '}
+                            <span className="text-xs font-normal text-slate-500">
+                              / project
+                            </span>
+                          </p>
+                        </div>
+
+                        {isFreelancerAccount ? (
+                          <button
+                            type="button"
+                            aria-disabled="true"
+                            onClick={handleActionClick}
+                            className="h-8 px-3 rounded-md border border-slate-200 bg-slate-50 text-slate-400 text-xs font-medium inline-flex items-center gap-1 cursor-not-allowed shrink-0"
+                          >
+                            <Lock className="w-3 h-3 shrink-0" />
+                            <span>Blocked</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={handleActionClick}
+                            className="h-8 px-3.5 rounded-md border border-[#c7dbd8] hover:border-[#245e5b] bg-white hover:bg-[#f2f9f8] text-slate-800 hover:text-[#245e5b] text-xs font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                          >
+                            Req for Project
+                          </button>
+                        )}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* Achievements (Only shown if entered by the freelancer) */}
+            {achievements.length > 0 && (
+              <section className="pt-2 space-y-3.5">
+                <h2 className="text-lg font-bold text-slate-900">
+                  Achievements
+                </h2>
+                <div className="divide-y divide-[#edf3f2] border border-[#dceae8] rounded-xl bg-white overflow-hidden">
+                  {achievements.map((item) => (
+                    <div
+                      key={item}
+                      className="px-4 py-3.5 flex items-start gap-3 text-sm text-slate-700 leading-snug"
+                    >
+                      <Award
+                        className="w-4 h-4 text-[#2f7572] mt-0.5 shrink-0"
+                        strokeWidth={1.9}
+                      />
+                      <span>{item}</span>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+          </div>
+
+          {/* Right Column: Sticky Classic Contact / Request Card */}
+          <aside className="lg:col-span-4 lg:sticky lg:top-8">
+            <div className="rounded-xl border border-[#dceae8] bg-white p-5 sm:p-6 shadow-[0_10px_28px_-20px_rgba(15,23,42,0.22)] space-y-4">
+              <div className="flex items-center gap-3">
+                <div className="relative w-11 h-11 shrink-0">
+                  {displayAvatar ? (
+                    <img
+                      src={displayAvatar}
+                      alt={freelancer.name}
+                      decoding="async"
+                      onError={() => {
+                        if (avatarSrc !== '/images/freelancers/rohan-das.jpg') {
+                          setAvatarSrc('/images/freelancers/rohan-das.jpg');
+                        }
+                      }}
+                      className="w-full h-full rounded-full object-cover object-top border border-[#d6e6e3] bg-[#f4fbfa]"
+                    />
+                  ) : (
+                    <div className="w-full h-full rounded-full bg-[#ebf6f5] border border-[#d6e6e3] text-[#2f7572] font-bold text-sm flex items-center justify-center">
+                      {(freelancer.name?.trim()?.[0] || 'F').toUpperCase()}
+                    </div>
+                  )}
+                  <span
+                    title="On Campus"
+                    className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-white"
+                  />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-slate-900 truncate">
+                    {freelancer.name}
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {freelancer.status || 'On Campus'}
+                  </p>
+                </div>
+              </div>
+
+              {isFreelancerAccount ? (
+                <button
+                  type="button"
+                  aria-disabled="true"
+                  title="Blocked for Freelancer accounts"
+                  onClick={handleActionClick}
+                  className="w-full h-10 px-4 rounded-lg border border-slate-200 bg-slate-50 text-slate-400 text-sm font-medium inline-flex items-center justify-center gap-2 cursor-not-allowed"
+                >
+                  <Lock className="w-4 h-4 shrink-0" />
+                  <span>Blocked</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleActionClick}
+                  className="w-full h-10 px-4 rounded-lg bg-[#245e5b] hover:bg-[#1c4b49] active:scale-[0.99] text-white text-sm font-semibold shadow-sm inline-flex items-center justify-center gap-2 transition-all cursor-pointer"
+                >
+                  <Send className="w-4 h-4 shrink-0" />
+                  <span>Req for Project</span>
+                </button>
+              )}
+
+              <div className="space-y-1 text-center text-xs text-slate-500 pt-1">
+                {responseTime && (
+                  <p>
+                    Average response time:{' '}
+                    <span className="font-medium text-slate-700">
+                      {responseTime}
+                    </span>
+                  </p>
+                )}
+                <p>
+                  Starting from{' '}
+                  <span className="font-semibold text-slate-800 tabular-nums">
+                    {detailLowestCost}
+                  </span>
+                </p>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </main>
+  );
+}

@@ -59,34 +59,37 @@ export default function ReviewsSection({ reviews = STUDENT_REVIEWS }) {
                 >
                   <div>
                     <div className="flex items-center gap-1 mb-4">
-                      {[...Array(5)].map((_, s) => (
-                        <Star
-                          key={s}
-                          className="w-4 h-4 fill-[#5cbdb9] text-[#5cbdb9]"
-                        />
-                      ))}
+                      {[...Array(5)].map((_, s) => {
+                        const score = Math.max(1, Math.min(5, Math.round(Number(rev.rating) || 5)));
+                        const filled = s < score;
+                        return (
+                          <Star
+                            key={s}
+                            className={`w-4 h-4 ${
+                              filled
+                                ? 'fill-[#5cbdb9] text-[#5cbdb9]'
+                                : 'text-slate-200'
+                            }`}
+                          />
+                        );
+                      })}
                     </div>
                     <p className="text-sm sm:text-[15px] text-slate-700 leading-relaxed font-normal">
                       &ldquo;{rev.quote}&rdquo;
                     </p>
                   </div>
                   <div className="mt-6 pt-4 border-t border-[#eef5f4] flex items-center gap-3">
-                    {rev.avatar ? (
-                      <img
-                        src={rev.avatar}
-                        alt={rev.name}
-                        className="w-10 h-10 rounded-full object-cover border border-[#e5eeee] shrink-0"
-                      />
-                    ) : (
-                      <div className="w-10 h-10 rounded-full bg-[#ebf6f5] border border-[#dceae8] text-[#2f7572] font-bold text-xs flex items-center justify-center shrink-0">
-                        {(rev.name?.trim()?.[0] || 'S').toUpperCase()}
-                      </div>
-                    )}
-                    <div>
-                      <p className="text-sm font-semibold text-slate-900">
+                    <div
+                      aria-hidden="true"
+                      className="w-10 h-10 rounded-full bg-[#ebf6f5] border border-[#dceae8] text-[#2f7572] font-bold text-sm flex items-center justify-center shrink-0"
+                    >
+                      {(rev.name?.trim()?.[0] || 'S').toUpperCase()}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-slate-900 truncate">
                         {rev.name}
                       </p>
-                      <p className="text-xs text-slate-500">{rev.meta}</p>
+                      <p className="text-xs text-slate-500 truncate">{rev.meta}</p>
                     </div>
                   </div>
                 </div>

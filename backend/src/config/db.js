@@ -114,6 +114,8 @@ if (env.DATABASE_URL) {
     min: env.PG_POOL_MIN,
     idleTimeoutMillis: env.PG_IDLE_TIMEOUT_MS,
     connectionTimeoutMillis: env.PG_CONNECTION_TIMEOUT_MS,
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 10000,
     // Transaction poolers (e.g. PgBouncer on port 6543) can reject startup parameters
     ...(isTxPooler ? {} : { statement_timeout: env.PG_STATEMENT_TIMEOUT_MS }),
     application_name: env.APP_NAME,
@@ -139,12 +141,40 @@ export function getPool() {
   return pool;
 }
 
+const TRANSIENT_CONN_ERROR_CODES = new Set(['ECONNRESET', 'ETIMEDOUT', 'EPIPE', '57P01', '57P02', '57P03']);
+
+function isTransientConnectionDrop(err) {
+  if (!err) return false;
+  if (TRANSIENT_CONN_ERROR_CODES.has(err.code)) return true;
+  const msg = String(err.message || '');
+  return (
+    msg.includes('Connection terminated unexpectedly') ||
+    msg.includes('Connection terminated due to connection timeout') ||
+    msg.includes('server closed the connection unexpectedly')
+  );
+}
+
 /**
  * Always pass user values via the `params` array to enforce parameterized SQL queries.
+ * Retries read-only SELECT queries once on transient idle pooler/NAT socket drops.
  */
 export async function query(text, params = []) {
   const start = process.hrtime.bigint();
-  const result = await getPool().query(text, params);
+  const isReadOnlySelect = /^\s*SELECT\b/i.test(String(text || ''));
+  let result;
+  try {
+    result = await getPool().query(text, params);
+  } catch (err) {
+    if (isReadOnlySelect && isTransientConnectionDrop(err)) {
+      logger.warn(
+        { code: err?.code, message: err?.message },
+        'Transient PostgreSQL socket drop on read query; retrying once'
+      );
+      result = await getPool().query(text, params);
+    } else {
+      throw err;
+    }
+  }
   const durationMs = Number(process.hrtime.bigint() - start) / 1e6;
 
   if (durationMs > 1000) {

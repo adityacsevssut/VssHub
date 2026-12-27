@@ -1,0 +1,66 @@
+import { query } from '../config/db.js';
+
+function formatFeedbackRow(row) {
+  return {
+    id: `fb-${row.id}`,
+    name: row.author_name || 'Student',
+    meta:
+      [
+        [row.year_of_study, row.branch].filter(Boolean).join(' '),
+        row.college,
+      ]
+        .filter(Boolean)
+        .join(' · ') || 'Campus Student',
+    rating: Number(row.rating),
+    quote: row.message,
+    createdAt: row.created_at,
+  };
+}
+
+const StudentFeedbackModel = {
+  async create({ userId, rating, message }) {
+    const { rows } = await query(
+      `WITH inserted AS (
+         INSERT INTO student_feedbacks (user_id, rating, message)
+         VALUES ($1, $2, $3)
+         RETURNING id, user_id, rating, message, created_at
+       )
+       SELECT
+         i.id,
+         i.rating,
+         i.message,
+         i.created_at,
+         u.full_name AS author_name,
+         u.year_of_study,
+         u.branch,
+         u.college
+       FROM inserted i
+       INNER JOIN users u ON u.id = i.user_id`,
+      [userId, rating, message]
+    );
+    return formatFeedbackRow(rows[0]);
+  },
+
+  async listPublic(limit = 30) {
+    const { rows } = await query(
+      `SELECT
+         sf.id,
+         sf.rating,
+         sf.message,
+         sf.created_at,
+         u.full_name AS author_name,
+         u.year_of_study,
+         u.branch,
+         u.college
+       FROM student_feedbacks sf
+       INNER JOIN users u ON u.id = sf.user_id
+       WHERE u.is_active = TRUE
+       ORDER BY sf.created_at DESC
+       LIMIT $1`,
+      [limit]
+    );
+    return rows.map(formatFeedbackRow);
+  },
+};
+
+export default StudentFeedbackModel;

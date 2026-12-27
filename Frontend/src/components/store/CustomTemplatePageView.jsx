@@ -27,19 +27,17 @@ export default function CustomTemplatePageView({
   toggleCustomTemplateFilter,
   totalServiceFreelancers = 0,
   displayedCustomFreelancers,
-  freelancers,
-  freelancerRanks,
   isFreelancerAccount = false,
   freelancerChatBlockedMsg = "You are a freelancer, so you can't communicate with freelancers. Make a student account to chat.",
   showToast,
   goHome,
   backLabel = 'Back to Home',
-  setDetailFreelancer,
+  openFreelancerDetailsPage,
   openMessageFreelancer,
 }) {
   const resetCustomFilters = () => {
     setCustomTemplateFilters([]);
-    setCustomTemplateSort('rank');
+    setCustomTemplateSort('default');
     setCategoryFilterOpen(false);
   };
 
@@ -166,7 +164,7 @@ export default function CustomTemplatePageView({
                             type="button"
                             onClick={() =>
                               setCustomTemplateSort((prev) =>
-                                prev === lvl.id ? 'rank' : lvl.id
+                                prev === lvl.id ? 'default' : lvl.id
                               )
                             }
                             className={`py-2 px-3 rounded-lg text-xs font-semibold border transition-colors ${
@@ -239,14 +237,10 @@ export default function CustomTemplatePageView({
             }`}
           >
             {displayedCustomFreelancers.map((f) => {
-              const rank = freelancerRanks[f.id] || freelancers.length;
-
               return (
                 <div key={f.id} className="w-full">
                   <FreelancerCard
                     freelancer={f}
-                    rank={rank}
-                    totalFreelancers={freelancers.length}
                     isFreelancerAccount={isFreelancerAccount}
                     highlightedSkills={customTemplateFilters}
                     variant="extended"
@@ -254,7 +248,7 @@ export default function CustomTemplatePageView({
                     onBlockedClick={() => {
                       showToast?.(freelancerChatBlockedMsg);
                     }}
-                    onDetails={setDetailFreelancer}
+                    onDetails={openFreelancerDetailsPage}
                   />
                 </div>
               );

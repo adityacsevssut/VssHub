@@ -10,8 +10,6 @@ import {
 
 export default function FreelancerCard({
   freelancer,
-  rank,
-  totalFreelancers,
   isFreelancerAccount = false,
   variant = 'portrait',
   onMessage,
@@ -78,15 +76,8 @@ export default function FreelancerCard({
           className="absolute inset-0 w-full h-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.03]"
         />
 
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-slate-950/45 via-slate-950/12 to-transparent" />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[44%] bg-gradient-to-t from-slate-950/92 via-slate-950/48 to-transparent" />
         <div className="pointer-events-none absolute inset-0 rounded-2xl ring-1 ring-inset ring-white/15" />
-
-        <div className="relative z-10 p-3 sm:p-3.5 flex items-center justify-between">
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-black/20 backdrop-blur-md border border-white/40 text-white text-[11px] font-bold tracking-wide tabular-nums">
-            #{rank}/{totalFreelancers}
-          </span>
-        </div>
 
         <div className="absolute inset-x-0 bottom-0 z-10 p-3 sm:p-3.5 space-y-0.5">
           <div className="flex items-center justify-between gap-2">
@@ -132,11 +123,6 @@ export default function FreelancerCard({
           }}
           className="w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.03]"
         />
-        {rank && totalFreelancers ? (
-          <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-slate-900/65 backdrop-blur-sm text-white text-[10px] font-semibold tracking-wide tabular-nums">
-            #{rank}/{totalFreelancers}
-          </span>
-        ) : null}
       </div>
 
       {/* Body */}

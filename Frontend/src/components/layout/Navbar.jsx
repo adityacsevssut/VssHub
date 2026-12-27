@@ -9,6 +9,7 @@ import {
   LogOut,
   MessagesSquare,
   Package,
+  FolderKanban,
   SlidersHorizontal,
 } from 'lucide-react';
 
@@ -27,10 +28,12 @@ export default function Navbar({
   openManageAccountPage,
   openWishlistPage,
   openMyProductPage,
+  openMyProjectsPage,
   openFreelancersChatPage,
   openAboutPage,
   wishlistCount = 0,
   purchasedCount = 0,
+  myProjectsCount = 0,
   freelancerRequestCount = 0,
   handleLogout,
   setBagOpen,
@@ -255,6 +258,25 @@ export default function Navbar({
                         {purchasedCount > 0 && (
                           <span className="px-1.5 py-0.5 rounded-full bg-[#ebf6f5] text-[#2f7572] text-[11px] font-semibold tabular-nums shrink-0">
                             {purchasedCount}
+                          </span>
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={openMyProjectsPage}
+                        className="w-full flex items-center justify-between gap-2 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-[#f4fbfa] hover:text-[#2f7572] transition-colors text-left"
+                      >
+                        <span className="inline-flex items-center gap-3 min-w-0">
+                          <FolderKanban
+                            className="w-4 h-4 text-[#2f7572] shrink-0"
+                            strokeWidth={1.75}
+                          />
+                          <span className="truncate">My Projects</span>
+                        </span>
+                        {myProjectsCount > 0 && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-[#ebf6f5] text-[#2f7572] text-[11px] font-semibold tabular-nums shrink-0">
+                            {myProjectsCount}
                           </span>
                         )}
                       </button>

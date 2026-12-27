@@ -21,7 +21,7 @@ export default function LiveSearchBar({
     openProductPage,
     openCategoryPage,
     openCustomTemplatePage,
-    setDetailFreelancer,
+    openFreelancerDetailsPage,
   } = useFyvora();
 
   const [isMounted, setIsMounted] = useState(false);
@@ -137,7 +137,7 @@ export default function LiveSearchBar({
       return;
     }
     if (results.freelancers[0]) {
-      runSelection(() => setDetailFreelancer(results.freelancers[0]));
+      runSelection(() => openFreelancerDetailsPage(results.freelancers[0]));
     }
   };
 
@@ -377,7 +377,7 @@ export default function LiveSearchBar({
                               key={f.id}
                               type="button"
                               onClick={() =>
-                                runSelection(() => setDetailFreelancer(f))
+                                runSelection(() => openFreelancerDetailsPage(f))
                               }
                               className="w-full flex items-center justify-between gap-3 px-4 sm:px-5 py-2.5 hover:bg-slate-50 transition-colors text-left cursor-pointer"
                             >

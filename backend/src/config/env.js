@@ -67,10 +67,10 @@ const envSchema = z
       .optional()
       .transform((val) => (val && val.trim() ? val.trim() : undefined)),
     PG_POOL_MAX: intFromString(10, { min: 1, max: 100 }),
-    PG_POOL_MIN: intFromString(1, { min: 0, max: 50 }),
+    PG_POOL_MIN: intFromString(0, { min: 0, max: 50 }),
     PG_IDLE_TIMEOUT_MS: intFromString(30000, { min: 1000 }),
-    PG_CONNECTION_TIMEOUT_MS: intFromString(5000, { min: 1000 }),
-    PG_STATEMENT_TIMEOUT_MS: intFromString(10000, { min: 1000 }),
+    PG_CONNECTION_TIMEOUT_MS: intFromString(15000, { min: 1000 }),
+    PG_STATEMENT_TIMEOUT_MS: intFromString(15000, { min: 1000 }),
 
     JWT_ACCESS_SECRET: z
       .string()

@@ -22,6 +22,20 @@ export const listFreelancers = asyncHandler(async (req, res) => {
   });
 });
 
+export const getFreelancerById = asyncHandler(async (req, res) => {
+  const row = await FreelancerModel.findById(req.params.freelancerId);
+  if (!row) {
+    throw new AppError('Freelancer profile not found.', 404, 'FREELANCER_NOT_FOUND');
+  }
+  const viewerId = req.user?.id || null;
+  sendSuccess(res, {
+    message: 'Freelancer loaded',
+    data: {
+      freelancer: serializeFreelancer(row, { viewerUserId: viewerId }),
+    },
+  });
+});
+
 export const listPublicReviews = asyncHandler(async (_req, res) => {
   const reviews = await FreelancerModel.listPublicReviews(20);
   sendSuccess(res, {

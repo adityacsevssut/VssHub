@@ -16,7 +16,6 @@ import FyvoraEntranceLoader from '@/components/loaders/FyvoraEntranceLoader';
 import FyvoraLoader from '@/components/loaders/FyvoraLoader';
 import AuthModal from '@/components/modals/AuthModal';
 import SetPasswordModal from '@/components/modals/SetPasswordModal';
-import FreelancerDetailsModal from '@/components/modals/FreelancerDetailsModal';
 import MessageFreelancerModal from '@/components/modals/MessageFreelancerModal';
 import FloatingCartButton from '@/components/store/FloatingCartButton';
 import ShoppingBagDrawer from '@/components/store/ShoppingBagDrawer';
@@ -96,11 +95,11 @@ export function FyvoraProvider({ children }) {
   const [freelancers, setFreelancers] = useState([]);
   const [reviews, setReviews] = useState([]);
   const [myRatingsByProject, setMyRatingsByProject] = useState({});
-  const [detailFreelancer, setDetailFreelancer] = useState(null);
   const [selectedFreelancer, setSelectedFreelancer] = useState(null);
   const [hireTitle, setHireTitle] = useState('');
   const [hireMessage, setHireMessage] = useState('');
   const [freelancerRequests, setFreelancerRequests] = useState([]);
+  const [myProjectsByUser, setMyProjectsByUser] = useState({});
 
   // Auth & Account State
   const [authModalOpen, setAuthModalOpen] = useState(false);
@@ -183,7 +182,6 @@ export function FyvoraProvider({ children }) {
     setPromoInput('');
     setPromoApplied(false);
     setBagOpen(false);
-    setDetailFreelancer(null);
     setSelectedFreelancer(null);
     setHireTitle('');
     setHireMessage('');
@@ -320,23 +318,43 @@ export function FyvoraProvider({ children }) {
         setFreelancers([]);
       });
 
-    // Load real verified student reviews from PostgreSQL
-    apiRequest('/freelancers/reviews', { skipAuthRefresh: true })
-      .then((res) => {
-        const dbReviews = Array.isArray(res?.data?.reviews)
-          ? res.data.reviews
+    // Load live verified reviews & student feedback from PostgreSQL
+    Promise.allSettled([
+      apiRequest('/freelancers/reviews', { skipAuthRefresh: true }),
+      apiRequest('/feedback', { skipAuthRefresh: true }),
+    ]).then(([revResult, fbResult]) => {
+      const freelancerReviews =
+        revResult.status === 'fulfilled' &&
+        Array.isArray(revResult.value?.data?.reviews)
+          ? revResult.value.data.reviews
           : [];
-        setReviews(dbReviews);
-      })
-      .catch(() => {
-        setReviews([]);
+      const studentFeedback =
+        fbResult.status === 'fulfilled' &&
+        Array.isArray(fbResult.value?.data?.feedback)
+          ? fbResult.value.data.feedback
+          : [];
+      const combined = [...studentFeedback, ...freelancerReviews].sort((a, b) => {
+        const ta = a?.createdAt ? new Date(a.createdAt).getTime() : 0;
+        const tb = b?.createdAt ? new Date(b.createdAt).getTime() : 0;
+        return tb - ta;
       });
+      setReviews(combined);
+    });
 
     const storedRequests = loadJsonStorage('fyvora_freelancer_requests', []);
     if (Array.isArray(storedRequests)) {
       setFreelancerRequests(
         storedRequests.filter((r) => r && r.freelancerId !== 'test-f1')
       );
+    }
+
+    const storedMyProjects = loadJsonStorage('fyvora_my_projects_by_user', {});
+    if (
+      storedMyProjects &&
+      typeof storedMyProjects === 'object' &&
+      !Array.isArray(storedMyProjects)
+    ) {
+      setMyProjectsByUser(storedMyProjects);
     }
 
     const exitTimer = setTimeout(() => setIsBootExiting(true), 850);
@@ -470,20 +488,75 @@ export function FyvoraProvider({ children }) {
           req.id === projectRef ? { ...req, ratedByStudent: Number(rating) } : req
         )
       );
+      const emailKey = (currentUser?.email || '').trim().toLowerCase();
+      if (emailKey) {
+        setMyProjectsByUser((prev) => {
+          const existing = Array.isArray(prev[emailKey]) ? prev[emailKey] : [];
+          if (!existing.some((item) => item.id === projectRef)) return prev;
+          const nextList = existing.map((item) =>
+            item.id === projectRef
+              ? { ...item, ratingGiven: Number(rating) }
+              : item
+          );
+          const nextMap = { ...prev, [emailKey]: nextList };
+          saveJsonStorage('fyvora_my_projects_by_user', nextMap);
+          return nextMap;
+        });
+      }
       if (String(reviewText || '').trim()) {
-        apiRequest('/freelancers/reviews', { skipAuthRefresh: true })
-          .then((revRes) => {
-            if (Array.isArray(revRes?.data?.reviews)) {
-              setReviews(revRes.data.reviews);
-            }
-          })
-          .catch(() => {});
+        Promise.allSettled([
+          apiRequest('/freelancers/reviews', { skipAuthRefresh: true }),
+          apiRequest('/feedback', { skipAuthRefresh: true }),
+        ]).then(([revResult, fbResult]) => {
+          const freelancerReviews =
+            revResult.status === 'fulfilled' &&
+            Array.isArray(revResult.value?.data?.reviews)
+              ? revResult.value.data.reviews
+              : [];
+          const studentFeedback =
+            fbResult.status === 'fulfilled' &&
+            Array.isArray(fbResult.value?.data?.feedback)
+              ? fbResult.value.data.feedback
+              : [];
+          const combined = [...studentFeedback, ...freelancerReviews].sort((a, b) => {
+            const ta = a?.createdAt ? new Date(a.createdAt).getTime() : 0;
+            const tb = b?.createdAt ? new Date(b.createdAt).getTime() : 0;
+            return tb - ta;
+          });
+          setReviews(combined);
+        });
       }
       showToast(res?.message || 'Thank you! Your rating has been saved.');
       return { ok: true };
     } catch (err) {
       showToast(err?.message || 'Could not submit rating right now.');
       return { ok: false };
+    }
+  };
+
+  const submitStudentFeedback = async ({ rating, message }) => {
+    if (!currentUser || currentUser.authSource !== 'backend') {
+      showToast('Please log in first to share your feedback');
+      openLoginPage('login');
+      return false;
+    }
+    try {
+      const res = await apiRequest('/feedback', {
+        method: 'POST',
+        body: {
+          rating: Number(rating),
+          message: String(message || '').trim(),
+        },
+      });
+      const entry = res?.data?.feedback;
+      if (entry) {
+        setReviews((prev) => [entry, ...prev]);
+      }
+      showToast(res?.message || 'Thank you for sharing your feedback!');
+      return true;
+    } catch (err) {
+      showToast(err?.message || 'Could not submit feedback right now. Please try again.');
+      return false;
     }
   };
 
@@ -736,7 +809,6 @@ export function FyvoraProvider({ children }) {
     if (setPasswordModalOpen) {
       setSetPasswordModalOpen(false);
     }
-    if (detailFreelancer) setDetailFreelancer(null);
     if (selectedFreelancer) setSelectedFreelancer(null);
     if (bagOpen) setBagOpen(false);
     if (mobileMenuOpen) setMobileMenuOpen(false);
@@ -928,6 +1000,25 @@ export function FyvoraProvider({ children }) {
     pushRoute('/my-product');
   };
 
+  const openMyProjectsPage = () => {
+    if (!currentUser) {
+      openLoginPage('login', '/my-projects');
+      return;
+    }
+    setBagOpen(false);
+    setMobileMenuOpen(false);
+    setAccountMenuOpen(false);
+    pushRoute('/my-projects');
+  };
+
+  const openFreelancerDetailsPage = (freelancer) => {
+    if (!freelancer?.id) return;
+    setBagOpen(false);
+    setMobileMenuOpen(false);
+    setAccountMenuOpen(false);
+    pushRoute(`/freelancers/${encodeURIComponent(freelancer.id)}`);
+  };
+
   const openAboutPage = () => {
     setMobileMenuOpen(false);
     setAccountMenuOpen(false);
@@ -1086,7 +1177,7 @@ export function FyvoraProvider({ children }) {
     showToast(`Order ${orderId} confirmed — Check My Product to download`);
   };
 
-  // Counts & Rankings
+  // Counts
   const categoryCounts = useMemo(() => {
     const map = {};
     CATEGORIES.forEach((c) => {
@@ -1104,24 +1195,6 @@ export function FyvoraProvider({ children }) {
     });
     return map;
   }, [freelancers]);
-
-  const freelancerRanks = useMemo(() => {
-    const sorted = [...freelancers].sort(
-      (a, b) =>
-        b.rating - a.rating ||
-        b.projects - a.projects ||
-        (b.kudos || 0) - (a.kudos || 0)
-    );
-    const map = {};
-    sorted.forEach((item, index) => {
-      map[item.id] = index + 1;
-    });
-    return map;
-  }, [freelancers]);
-
-  const detailRank = detailFreelancer
-    ? freelancerRanks[detailFreelancer.id] || freelancers.length
-    : null;
 
   const wishlistProducts = useMemo(
     () => products.filter((p) => Boolean(wishlistedProducts[p.id])),
@@ -1161,6 +1234,91 @@ export function FyvoraProvider({ children }) {
         showToast(err?.message || 'Could not update wishlist right now.');
       });
     }
+  };
+
+  const upsertProjectForStudent = (req, ratingOverride = null) => {
+    const studentKey = (req?.studentEmail || currentUser?.email || '')
+      .trim()
+      .toLowerCase();
+    if (!studentKey || !req?.id) return;
+    const savedRating =
+      ratingOverride ??
+      myRatingsByProject?.[req.id]?.rating ??
+      req.ratedByStudent ??
+      null;
+    const nowIso = new Date().toISOString();
+    const projectEntry = {
+      id: req.id,
+      projectTitle: req.projectTitle || 'Custom Project',
+      requirement: req.requirement || '',
+      freelancerId: req.freelancerId || '',
+      freelancerName: req.freelancerName || 'Campus Freelancer',
+      freelancerRole: req.freelancerRole || '',
+      freelancerDomain: req.freelancerDomain || '',
+      freelancerCollege: req.freelancerCollege || '',
+      freelancerBranch: req.freelancerBranch || '',
+      studentEmail: studentKey,
+      studentName: req.studentName || currentUser?.name || 'Student',
+      totalPrice: Number(req.totalPrice ?? req.startingPrice ?? 0),
+      finalPaidTotal: Number(req.finalPaidTotal ?? req.totalPrice ?? 0),
+      startingPrice: Number(req.startingPrice ?? 0),
+      completedPhases: Number(req.completedPhases ?? req.totalPhases ?? 1),
+      totalPhases: Number(req.totalPhases ?? 1),
+      createdAt: req.createdAt || '',
+      zipFileName: req.zipFileName || '',
+      zipDataUrl: req.zipDataUrl || '',
+      deliveredAt: req.deliveredAt || nowIso,
+      downloadedAt: nowIso,
+      ratingGiven: savedRating,
+    };
+
+    setMyProjectsByUser((prev) => {
+      const existing = Array.isArray(prev[studentKey]) ? prev[studentKey] : [];
+      const idx = existing.findIndex((p) => p.id === req.id);
+      const nextList =
+        idx >= 0
+          ? existing.map((p, i) => (i === idx ? { ...p, ...projectEntry } : p))
+          : [projectEntry, ...existing];
+      const nextMap = { ...prev, [studentKey]: nextList };
+      saveJsonStorage('fyvora_my_projects_by_user', nextMap);
+      return nextMap;
+    });
+  };
+
+  const recordProjectDownloaded = (req) => {
+    const email = getActiveEmail();
+    if (!req || !isOwnedByStudent(req, email)) return;
+    const nowIso = new Date().toISOString();
+    updateRequestsList((prev) =>
+      prev.map((item) =>
+        item.id === req.id
+          ? {
+              ...item,
+              zipDownloaded: true,
+              zipDownloadedAt: nowIso,
+            }
+          : item
+      )
+    );
+    upsertProjectForStudent({ ...req, zipDownloaded: true, zipDownloadedAt: nowIso });
+  };
+
+  const deleteStudentChat = (reqId) => {
+    const email = getActiveEmail();
+    if (!email) return;
+    const target = freelancerRequests.find((r) => r.id === reqId);
+    if (!target || !isOwnedByStudent(target, email)) return;
+    if (!target.zipDownloaded) {
+      showToast('Please download the project ZIP before deleting this chat.');
+      return;
+    }
+    upsertProjectForStudent(target);
+    updateRequestsList((prev) =>
+      prev.map((item) =>
+        item.id === reqId ? { ...item, deletedByStudent: true } : item
+      )
+    );
+    showToast('Chat deleted — project saved in My Projects');
   };
 
   const updateRequestsList = (updater) => {
@@ -2167,6 +2325,7 @@ export function FyvoraProvider({ children }) {
       pathname.startsWith('/account') ||
       pathname.startsWith('/freelancers-chat') ||
       pathname.startsWith('/my-product') ||
+      pathname.startsWith('/my-projects') ||
       pathname.startsWith('/wishlist')
     ) {
       pushRoute('/');
@@ -2186,6 +2345,7 @@ export function FyvoraProvider({ children }) {
   const isAccountRoute = pathname.startsWith('/account');
   const isFreelancersChatRoute = pathname.startsWith('/freelancers-chat');
   const isMyProductRoute = pathname.startsWith('/my-product');
+  const isMyProjectsRoute = pathname.startsWith('/my-projects');
   const isPreviewRoute = pathname.startsWith('/preview');
 
   const showNavbar = isHomeRoute;
@@ -2196,6 +2356,7 @@ export function FyvoraProvider({ children }) {
     !isAccountRoute &&
     !isFreelancersChatRoute &&
     !isMyProductRoute &&
+    !isMyProjectsRoute &&
     !isProductRoute &&
     !isPreviewRoute &&
     currentUser &&
@@ -2224,9 +2385,18 @@ export function FyvoraProvider({ children }) {
       );
     }
     return freelancerRequests.filter(
-      (r) => Boolean(r.studentEmail) && r.studentEmail === normalizedUserEmail
+      (r) =>
+        Boolean(r.studentEmail) &&
+        r.studentEmail === normalizedUserEmail &&
+        !r.deletedByStudent
     );
   }, [currentUser, isFreelancerAccount, normalizedUserEmail, freelancerRequests]);
+
+  const myProjects = useMemo(() => {
+    if (!currentUser || !normalizedUserEmail) return [];
+    const saved = myProjectsByUser?.[normalizedUserEmail];
+    return Array.isArray(saved) ? saved : [];
+  }, [currentUser, normalizedUserEmail, myProjectsByUser]);
 
   const contextValue = {
     pathname,
@@ -2238,11 +2408,13 @@ export function FyvoraProvider({ children }) {
     submitFreelancerRating,
     categoryCounts,
     customCategoryCounts,
-    freelancerRanks,
     heroQuery,
     setHeroQuery,
     purchasedProducts,
     purchasedProductIds,
+    myProjects,
+    recordProjectDownloaded,
+    deleteStudentChat,
     wishlistedProducts,
     wishlistProducts,
     wishlistCount: wishlistProducts.length,
@@ -2265,15 +2437,15 @@ export function FyvoraProvider({ children }) {
     setSpecialistSelectOpen,
     domainSelectRef,
     specialistSelectRef,
-    isFreelancerModalOpen: !!(detailFreelancer || selectedFreelancer),
+    isFreelancerModalOpen: !!selectedFreelancer,
     isFreelancerAccount,
     freelancerChatBlockedMsg: FREELANCER_CHAT_BLOCKED_MSG,
     freelancerRequests,
     visibleFreelancerRequests,
     hireTitle,
     setHireTitle,
-    setDetailFreelancer,
     setSelectedFreelancer,
+    openFreelancerDetailsPage,
     openMessageFreelancer,
     setHireMessage,
     goHome,
@@ -2288,6 +2460,7 @@ export function FyvoraProvider({ children }) {
     openManageAccountPage,
     openWishlistPage,
     openMyProductPage,
+    openMyProjectsPage,
     openFreelancersChatPage,
     openAboutPage,
     toggleWishlist,
@@ -2339,10 +2512,12 @@ export function FyvoraProvider({ children }) {
             openManageAccountPage={openManageAccountPage}
             openWishlistPage={openWishlistPage}
             openMyProductPage={openMyProductPage}
+            openMyProjectsPage={openMyProjectsPage}
             openFreelancersChatPage={openFreelancersChatPage}
             openAboutPage={openAboutPage}
             wishlistCount={wishlistProducts.length}
             purchasedCount={purchasedProducts.length}
+            myProjectsCount={myProjects.length}
             freelancerRequestCount={visibleFreelancerRequests.length}
             handleLogout={handleLogout}
             setBagOpen={setBagOpen}
@@ -2361,6 +2536,8 @@ export function FyvoraProvider({ children }) {
             openFreelancersChatPage={openFreelancersChatPage}
             openLoginPage={openLoginPage}
             openAboutPage={openAboutPage}
+            onSubmitFeedback={submitStudentFeedback}
+            showToast={showToast}
           />
         )}
 
@@ -2385,13 +2562,6 @@ export function FyvoraProvider({ children }) {
           openMyProductPage={openMyProductPage}
           goHome={goHome}
           openManageAccountPage={openManageAccountPage}
-        />
-
-        <FreelancerDetailsModal
-          detailFreelancer={detailFreelancer}
-          detailRank={detailRank}
-          totalFreelancers={freelancers.length}
-          onClose={() => setDetailFreelancer(null)}
         />
 
         <MessageFreelancerModal

@@ -9,7 +9,6 @@ import SectionHeading from '@/components/common/SectionHeading';
 
 export default function FreelancersSection({
   freelancers,
-  freelancerRanks,
   isPaused,
   isFreelancerAccount = false,
   freelancerChatBlockedMsg = "You are a freelancer, so you can't communicate with freelancers. Make a student account to chat.",
@@ -25,14 +24,10 @@ export default function FreelancersSection({
   };
 
   const renderCard = (f, keyPrefix) => {
-    const rank = freelancerRanks[f.id] || freelancers.length;
-
     return (
       <div key={`${keyPrefix}-${f.id}`} className="w-[225px] sm:w-[240px] shrink-0">
         <FreelancerCard
           freelancer={f}
-          rank={rank}
-          totalFreelancers={freelancers.length}
           isFreelancerAccount={isFreelancerAccount}
           onMessage={onSelectMessage}
           onBlockedClick={handleBlockedClick}

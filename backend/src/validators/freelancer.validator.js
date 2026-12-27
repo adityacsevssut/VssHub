@@ -33,6 +33,12 @@ export const listFreelancersQuerySchema = {
   }),
 };
 
+export const getFreelancerByIdSchema = {
+  params: z.object({
+    freelancerId: z.string().uuid('Invalid freelancer ID'),
+  }),
+};
+
 export const upsertFreelancerSchema = {
   body: z.object({
     role: z.string().trim().min(2, 'Role title is required').max(100),

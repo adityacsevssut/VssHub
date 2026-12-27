@@ -3,7 +3,7 @@ export const WHY_CHOOSE_FYVORA = [
     step: '01',
     title: 'Verified University Peers',
     description:
-      'Work with ranked student creators across campuses—every profile displays verified college, branch, and academic year.',
+      'Work with verified student creators across campuses—every profile displays college, branch, and academic year.',
   },
   {
     step: '02',

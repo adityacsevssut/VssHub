@@ -24,6 +24,8 @@ export default function FreelancersChatPage() {
     updateFreelancerAvailability,
     myRatingsByProject,
     submitFreelancerRating,
+    recordProjectDownloaded,
+    deleteStudentChat,
     showToast,
   } = useFyvora();
 
@@ -86,8 +88,11 @@ export default function FreelancersChatPage() {
       freelancerStatus={activeStatus}
       freelancerResponseTime={activeResponseTime}
       onUpdateAvailability={updateFreelancerAvailability}
+      freelancers={freelancers}
       myRatingsByProject={myRatingsByProject}
       onSubmitFreelancerRating={submitFreelancerRating}
+      onProjectZipDownloaded={recordProjectDownloaded}
+      onDeleteStudentChat={deleteStudentChat}
       showToast={showToast}
     />
   );
