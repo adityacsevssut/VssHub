@@ -23,6 +23,7 @@ export default function FreelancersChatPage() {
     payRequestFinal,
     updateFreelancerAvailability,
     myRatingsByProject,
+    myRatingsByFreelancer,
     submitFreelancerRating,
     recordProjectDownloaded,
     deleteStudentChat,
@@ -90,6 +91,7 @@ export default function FreelancersChatPage() {
       onUpdateAvailability={updateFreelancerAvailability}
       freelancers={freelancers}
       myRatingsByProject={myRatingsByProject}
+      myRatingsByFreelancer={myRatingsByFreelancer}
       onSubmitFreelancerRating={submitFreelancerRating}
       onProjectZipDownloaded={recordProjectDownloaded}
       onDeleteStudentChat={deleteStudentChat}

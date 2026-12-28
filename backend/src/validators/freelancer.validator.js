@@ -27,6 +27,71 @@ const safeUrlSchema = z
     'URL must start with https://, http://, or /'
   );
 
+function isValidLinkedInProfileUrl(raw) {
+  const val = String(raw || '').trim();
+  if (!val) return true;
+  try {
+    const candidate = /^https?:\/\//i.test(val) ? val : `https://${val}`;
+    const parsed = new URL(candidate);
+    if (!['https:', 'http:'].includes(parsed.protocol)) return false;
+    const host = parsed.hostname.toLowerCase();
+    if (host !== 'linkedin.com' && host !== 'www.linkedin.com') return false;
+    return /^\/in\/[a-zA-Z0-9][a-zA-Z0-9._-]{1,99}\/?$/i.test(parsed.pathname);
+  } catch {
+    return false;
+  }
+}
+
+function normalizeAndValidateTelegramInput(raw) {
+  const val = String(raw || '').trim();
+  if (!val) return '';
+  if (val.startsWith('@')) {
+    return `https://t.me/${val.slice(1)}`;
+  }
+  return /^https?:\/\//i.test(val) ? val : `https://${val}`;
+}
+
+function isValidTelegramProfileUrl(raw) {
+  const val = String(raw || '').trim();
+  if (!val) return true;
+  try {
+    const normalized = normalizeAndValidateTelegramInput(val);
+    const parsed = new URL(normalized);
+    if (!['https:', 'http:'].includes(parsed.protocol)) return false;
+    const host = parsed.hostname.toLowerCase();
+    if (host !== 't.me' && host !== 'www.t.me' && host !== 'telegram.me') {
+      return false;
+    }
+    return /^\/[a-zA-Z0-9_]{3,32}\/?$/.test(parsed.pathname);
+  } catch {
+    return false;
+  }
+}
+
+const linkedinUrlSchema = z
+  .string()
+  .trim()
+  .max(400)
+  .optional()
+  .transform((v) => {
+    const trimmed = String(v || '').trim();
+    if (!trimmed) return '';
+    return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  })
+  .refine(isValidLinkedInProfileUrl, {
+    message: 'Enter a valid LinkedIn profile URL (e.g. https://www.linkedin.com/in/username).',
+  });
+
+const telegramUrlSchema = z
+  .string()
+  .trim()
+  .max(400)
+  .optional()
+  .transform((v) => normalizeAndValidateTelegramInput(v))
+  .refine(isValidTelegramProfileUrl, {
+    message: 'Enter a valid Telegram link or handle (e.g. https://t.me/username or @username).',
+  });
+
 export const listFreelancersQuerySchema = {
   query: z.object({
     category: z.enum(ALLOWED_CATEGORY_IDS).optional(),
@@ -49,8 +114,8 @@ export const upsertFreelancerSchema = {
     customCategories: z.array(z.string().trim().min(1).max(60)).max(6).optional().default([]),
     customCoreSkills: z.array(z.string().trim().min(1).max(100)).max(12).optional().default([]),
     portfolioUrl: safeUrlSchema,
-    telegramUrl: safeUrlSchema,
-    linkedinUrl: safeUrlSchema,
+    telegramUrl: telegramUrlSchema,
+    linkedinUrl: linkedinUrlSchema,
     avatarUrl: z
       .string()
       .trim()

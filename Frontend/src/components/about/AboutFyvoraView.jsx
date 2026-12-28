@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { Star, Users } from 'lucide-react';
 import BackButton from '@/components/common/BackButton';
 import ProtectedImage from '@/components/common/ProtectedImage';
 import SectionHeading from '@/components/common/SectionHeading';
@@ -45,7 +46,19 @@ const FREELANCER_FLOW = [
 export default function AboutFyvoraView({
   goBackHome,
   backLabel = 'Back to Home',
+  stats = { activeUsers: null, avgRating: null, feedbackCount: 0 },
+  statsLoading = false,
+  onRefreshStats,
 }) {
+  const avgRatingLabel = statsLoading
+    ? 'Loading...'
+    : stats?.avgRating !== null && stats?.avgRating !== undefined
+      ? `${Number(stats.avgRating).toFixed(1)} / 5`
+      : 'No ratings yet';
+  const activeUsersLabel = statsLoading
+    ? 'Loading...'
+    : Number(stats?.activeUsers ?? 0).toLocaleString('en-IN');
+
   return (
     <main className="flex-1 bg-white pb-14">
       {/* Compact Classic Header */}
@@ -58,10 +71,56 @@ export default function AboutFyvoraView({
           />
 
           <div className="flex flex-col-reverse md:flex-row md:items-center justify-between gap-6">
-            <div className="text-center md:text-left">
+            <div className="text-center md:text-left space-y-4">
               <h1 className="text-2xl sm:text-3xl font-bold uppercase tracking-wider text-[#2f7572]">
                 About Fyvora
               </h1>
+
+              {/* Classic Dynamic Backend Stat Buttons */}
+              <div className="flex flex-wrap items-center justify-center md:justify-start gap-3">
+                <button
+                  type="button"
+                  onClick={() => onRefreshStats?.()}
+                  title="Live average Fyvora rating from student feedback"
+                  className="inline-flex items-center gap-2.5 px-4 py-2.5 rounded-lg border border-[#cde4e1] hover:border-[#2f7572] bg-white text-left transition-colors cursor-pointer shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+                >
+                  <span className="w-8 h-8 rounded-md bg-[#ebf6f5] text-[#2f7572] inline-flex items-center justify-center shrink-0">
+                    <Star className="w-4 h-4 fill-[#2f7572] text-[#2f7572]" />
+                  </span>
+                  <span className="leading-tight">
+                    <span className="block text-[11px] font-medium uppercase tracking-wider text-slate-500">
+                      Avg Rating
+                    </span>
+                    <span className="block text-sm font-bold text-slate-900 tabular-nums mt-0.5">
+                      {avgRatingLabel}
+                      {!statsLoading && stats?.feedbackCount > 0 && (
+                        <span className="ml-1.5 text-[11px] font-normal text-slate-500">
+                          ({stats.feedbackCount})
+                        </span>
+                      )}
+                    </span>
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => onRefreshStats?.()}
+                  title="Total unique users who have logged in to Fyvora"
+                  className="inline-flex items-center gap-2.5 px-4 py-2.5 rounded-lg border border-[#cde4e1] hover:border-[#2f7572] bg-white text-left transition-colors cursor-pointer shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+                >
+                  <span className="w-8 h-8 rounded-md bg-[#ebf6f5] text-[#2f7572] inline-flex items-center justify-center shrink-0">
+                    <Users className="w-4 h-4" />
+                  </span>
+                  <span className="leading-tight">
+                    <span className="block text-[11px] font-medium uppercase tracking-wider text-slate-500">
+                      Active Users
+                    </span>
+                    <span className="block text-sm font-bold text-slate-900 tabular-nums mt-0.5">
+                      {activeUsersLabel}
+                    </span>
+                  </span>
+                </button>
+              </div>
             </div>
 
             <div

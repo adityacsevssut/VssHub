@@ -8,7 +8,12 @@ import { useFyvora } from '@/context/FyvoraContext';
 export default function MyProjectsPage() {
   const {
     currentUser,
+    isFreelancerAccount,
     myProjects,
+    deliveredProjects,
+    myRatingsByProject,
+    myRatingsByFreelancer,
+    submitFreelancerRating,
     previousPath,
     goBack,
     goHome,
@@ -24,7 +29,7 @@ export default function MyProjectsPage() {
         <div className="max-w-md w-full bg-white border border-[#dceae8] rounded-xl p-6 sm:p-8 text-center space-y-4 shadow-sm">
           <h1 className="text-lg font-bold text-slate-900">Sign In Required</h1>
           <p className="text-sm text-slate-500">
-            Log in to your Fyvora account to view My Projects and download deliverables received from freelancers.
+            Log in to your Fyvora account to view My Projects and download deliverables.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             <BackButton
@@ -47,7 +52,11 @@ export default function MyProjectsPage() {
 
   return (
     <MyProjectsView
-      myProjects={myProjects}
+      isFreelancerView={isFreelancerAccount}
+      myProjects={isFreelancerAccount ? deliveredProjects : myProjects}
+      myRatingsByProject={myRatingsByProject}
+      myRatingsByFreelancer={myRatingsByFreelancer}
+      onSubmitFreelancerRating={isFreelancerAccount ? undefined : submitFreelancerRating}
       backLabel={backLabel}
       goBack={() => goBack('/')}
       goHome={goHome}

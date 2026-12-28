@@ -204,6 +204,15 @@ const UserModel = {
     );
     return rows[0] || null;
   },
+  async deleteById(userId) {
+    const { rows } = await query(
+      `DELETE FROM users
+       WHERE id = $1
+       RETURNING id, email, role`,
+      [userId]
+    );
+    return rows[0] || null;
+  },
 };
 
 export default UserModel;

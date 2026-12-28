@@ -28,6 +28,9 @@ export default function AccountPage() {
     handleRemoveFreelancerThumbnail,
     handleLogout,
     openSetPasswordModal,
+    activeProjectsCount,
+    handleDeleteAccount,
+    accountDeleting,
     showToast,
     previousPath,
     goBack,
@@ -83,6 +86,9 @@ export default function AccountPage() {
       onRemoveFreelancerThumbnail={handleRemoveFreelancerThumbnail}
       handleLogout={handleLogout}
       openSetPasswordModal={openSetPasswordModal}
+      activeProjectsCount={activeProjectsCount}
+      onDeleteAccount={handleDeleteAccount}
+      accountDeleting={accountDeleting}
       showToast={showToast}
       goHome={() => goBack('/')}
       backLabel={backLabel}

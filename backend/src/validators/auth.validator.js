@@ -79,6 +79,17 @@ export const updateProfileSchema = {
     }),
 };
 
+const safeProductUrlSchema = z
+  .string()
+  .trim()
+  .max(500)
+  .optional()
+  .transform((v) => v || '')
+  .refine(
+    (v) => !v || v.startsWith('/') || /^https?:\/\//i.test(v),
+    'URL must start with https://, http://, or /'
+  );
+
 export const wishlistProductParamSchema = {
   params: z.object({
     productId: z
@@ -87,5 +98,56 @@ export const wishlistProductParamSchema = {
       .min(1, 'Product ID is required')
       .max(120, 'Product ID is too long')
       .regex(/^[a-zA-Z0-9_-]+$/, 'Invalid product ID format'),
+  }),
+  body: z
+    .object({
+      title: z.string().trim().max(240).optional(),
+      categoryId: z.string().trim().max(80).optional(),
+      format: z.string().trim().max(80).optional(),
+      price: z.coerce.number().min(0).max(1000000).optional(),
+      originalPrice: z.coerce.number().min(0).max(1000000).optional(),
+      image: safeProductUrlSchema,
+      demoUrl: safeProductUrlSchema,
+    })
+    .optional(),
+};
+
+export const cartProductParamSchema = {
+  params: z.object({
+    productId: z
+      .string({ required_error: 'Product ID is required' })
+      .trim()
+      .min(1, 'Product ID is required')
+      .max(120, 'Product ID is too long')
+      .regex(/^[a-zA-Z0-9_-]+$/, 'Invalid product ID format'),
+  }),
+};
+
+export const upsertCartItemSchema = {
+  params: cartProductParamSchema.params,
+  body: z.object({
+    title: z
+      .string({ required_error: 'Item title is required' })
+      .trim()
+      .min(1, 'Item title is required')
+      .max(240),
+    categoryId: z.string().trim().max(80).optional().default(''),
+    format: z.string().trim().max(80).optional().default('Digital File'),
+    price: z.coerce.number().min(0, 'Price cannot be negative').max(1000000),
+    originalPrice: z.coerce.number().min(0).max(1000000).optional(),
+    image: safeProductUrlSchema,
+    demoUrl: safeProductUrlSchema,
+  }),
+};
+
+export const deleteAccountSchema = {
+  body: z.object({
+    confirmText: z
+      .string({ required_error: 'Please type DELETE to confirm account deletion.' })
+      .trim()
+      .refine((v) => v.toUpperCase() === 'DELETE', {
+        message: 'Please type DELETE to confirm account deletion.',
+      }),
+    hasActiveProjects: z.boolean().optional(),
   }),
 };

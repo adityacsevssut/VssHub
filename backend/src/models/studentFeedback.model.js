@@ -41,6 +41,26 @@ const StudentFeedbackModel = {
     return formatFeedbackRow(rows[0]);
   },
 
+  async findByUserId(userId) {
+    const { rows } = await query(
+      `SELECT
+         sf.id,
+         sf.rating,
+         sf.message,
+         sf.created_at,
+         u.full_name AS author_name,
+         u.year_of_study,
+         u.branch,
+         u.college
+       FROM student_feedbacks sf
+       INNER JOIN users u ON u.id = sf.user_id
+       WHERE sf.user_id = $1
+       LIMIT 1`,
+      [userId]
+    );
+    return rows[0] ? formatFeedbackRow(rows[0]) : null;
+  },
+
   async listPublic(limit = 30) {
     const { rows } = await query(
       `SELECT

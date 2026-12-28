@@ -56,6 +56,9 @@ export default function ManageAccountView({
   onRemoveFreelancerThumbnail,
   handleLogout,
   openSetPasswordModal,
+  activeProjectsCount = 0,
+  onDeleteAccount,
+  accountDeleting = false,
   showToast,
   goHome,
   backLabel = 'Back to Home',
@@ -66,6 +69,8 @@ export default function ManageAccountView({
   const [thumbUploading, setThumbUploading] = useState(false);
   const [photoMeta, setPhotoMeta] = useState(null);
   const [thumbMeta, setThumbMeta] = useState(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
 
   // College autocomplete state (ScholarDB primary -> OpenAlex fallback -> manual / Other)
   const collegeBoxRef = useRef(null);
@@ -1326,7 +1331,7 @@ export default function ManageAccountView({
                           linkedinUrl: e.target.value,
                         }))
                       }
-                      placeholder="https://linkedin.com/in/yourname"
+                      placeholder="https://www.linkedin.com/in/yourname"
                       className={inputBoxClass}
                     />
                   </div>
@@ -1469,6 +1474,113 @@ export default function ManageAccountView({
             )}
           </section>
         )}
+
+        {/* Classic Account Deletion Section (Bottom of Manage Your Account) */}
+        <section className="bg-white border border-[#ebd2d6] rounded-xl px-5 py-5 sm:px-6 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="min-w-0 max-w-2xl">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-rose-600">
+                Account Removal
+              </p>
+              <h2 className="mt-0.5 text-sm sm:text-base font-semibold text-slate-900">
+                Delete Account
+              </h2>
+              <p className="mt-1 text-xs sm:text-sm text-slate-500 leading-relaxed">
+                {activeProjectsCount > 0
+                  ? `You currently have ${activeProjectsCount} ongoing ${
+                      activeProjectsCount === 1 ? 'project' : 'projects'
+                    }. You cannot delete your account while project work is in progress.`
+                  : currentUser.role === 'freelancer'
+                    ? 'Permanently delete your Fyvora account, freelancer profile, uploaded images, wishlist, cart, and feedback. This action cannot be undone.'
+                    : 'Permanently delete your Fyvora account, wishlist, cart, and submitted feedback. This action cannot be undone.'}
+              </p>
+            </div>
+
+            {!deleteOpen && (
+              <button
+                type="button"
+                disabled={activeProjectsCount > 0 || accountDeleting}
+                onClick={() => {
+                  if (activeProjectsCount > 0) {
+                    showToast?.(
+                      'Complete all active project work before deleting your account.'
+                    );
+                    return;
+                  }
+                  setDeleteConfirmText('');
+                  setDeleteOpen(true);
+                }}
+                className={`px-4 py-2 rounded-lg border text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors shrink-0 ${
+                  activeProjectsCount > 0
+                    ? 'border-slate-200 bg-slate-50 text-slate-400 cursor-not-allowed'
+                    : 'border-rose-200 bg-white hover:bg-rose-50 text-rose-700 cursor-pointer'
+                }`}
+              >
+                <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                <span>Delete Account</span>
+              </button>
+            )}
+          </div>
+
+          {deleteOpen && activeProjectsCount === 0 && (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (deleteConfirmText.trim().toUpperCase() !== 'DELETE') {
+                  showToast?.('Please type DELETE to confirm account deletion.');
+                  return;
+                }
+                const ok = await onDeleteAccount?.(deleteConfirmText.trim());
+                if (!ok) {
+                  setDeleteConfirmText('');
+                }
+              }}
+              className="pt-4 border-t border-[#f3e1e4] space-y-3"
+            >
+              <label
+                htmlFor="fyvora-delete-confirm"
+                className="block text-xs font-medium text-slate-700"
+              >
+                Type <span className="font-bold text-rose-700">DELETE</span> below to permanently remove your account.
+              </label>
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                <input
+                  id="fyvora-delete-confirm"
+                  type="text"
+                  autoComplete="off"
+                  value={deleteConfirmText}
+                  onChange={(e) => setDeleteConfirmText(e.target.value)}
+                  placeholder="Type DELETE"
+                  className="w-full sm:w-56 px-3.5 py-2 rounded-lg border border-rose-200 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-rose-400"
+                />
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={accountDeleting}
+                    onClick={() => {
+                      setDeleteOpen(false);
+                      setDeleteConfirmText('');
+                    }}
+                    className="px-4 py-2 rounded-lg border border-[#d5e3e1] bg-white hover:bg-slate-50 text-xs sm:text-sm font-medium text-slate-700 transition-colors cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={
+                      accountDeleting ||
+                      deleteConfirmText.trim().toUpperCase() !== 'DELETE'
+                    }
+                    className="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    {accountDeleting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                    <span>Permanently Delete</span>
+                  </button>
+                </div>
+              </div>
+            </form>
+          )}
+        </section>
       </div>
     </main>
   );

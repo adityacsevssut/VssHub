@@ -43,6 +43,8 @@ import { getProductUrl } from '@/lib/catalogService';
 import { startSupabaseGoogleLogin } from '@/lib/supabaseAuth';
 import {
   buildFreelancerProfile,
+  isValidLinkedInUrl,
+  isValidTelegramUrl,
   formatStudentName,
   getFreelancerCustomMeta,
   getFreelancerDomainOption,
@@ -73,6 +75,7 @@ export function FyvoraProvider({ children }) {
   // Wishlist & Catalog
   const products = useMemo(() => INITIAL_PRODUCTS, []);
   const [wishlistedProducts, setWishlistedProducts] = useState({});
+  const [wishlistItems, setWishlistItems] = useState([]);
   const [heroQuery, setHeroQuery] = useState('');
 
   // Cart, Purchases & Shopping Bag State
@@ -95,6 +98,9 @@ export function FyvoraProvider({ children }) {
   const [freelancers, setFreelancers] = useState([]);
   const [reviews, setReviews] = useState([]);
   const [myRatingsByProject, setMyRatingsByProject] = useState({});
+  const [myRatingsByFreelancer, setMyRatingsByFreelancer] = useState({});
+  const [myProductRatings, setMyProductRatings] = useState({});
+  const [myFeedback, setMyFeedback] = useState(null);
   const [selectedFreelancer, setSelectedFreelancer] = useState(null);
   const [hireTitle, setHireTitle] = useState('');
   const [hireMessage, setHireMessage] = useState('');
@@ -115,6 +121,7 @@ export function FyvoraProvider({ children }) {
     password: '',
   });
   const [studentSaving, setStudentSaving] = useState(false);
+  const [accountDeleting, setAccountDeleting] = useState(false);
   const [studentForm, setStudentForm] = useState({
     name: '',
     stream: 'B.Tech',
@@ -177,11 +184,16 @@ export function FyvoraProvider({ children }) {
     saveJsonStorage('fyvora_current_user', null);
     setCart([]);
     setWishlistedProducts({});
+    setWishlistItems([]);
     saveJsonStorage('fyvora_wishlist', {});
     setCheckoutOrder(null);
     setPromoInput('');
     setPromoApplied(false);
     setBagOpen(false);
+    setMyFeedback(null);
+    setMyRatingsByProject({});
+    setMyRatingsByFreelancer({});
+    setMyProductRatings({});
     setSelectedFreelancer(null);
     setHireTitle('');
     setHireMessage('');
@@ -365,15 +377,32 @@ export function FyvoraProvider({ children }) {
     };
   }, []);
 
-  // Load user-scoped cart whenever the signed-in account changes
+  // Hydrate cart strictly from PostgreSQL for authenticated backend users
   useEffect(() => {
     if (!cartHydrated) return;
-    const emailKey = (currentUser?.email || '').trim().toLowerCase();
-    if (!emailKey) {
+    if (!currentUser) {
       setCart([]);
       setWishlistedProducts({});
+      setWishlistItems([]);
       return;
     }
+    if (currentUser.authSource === 'backend') {
+      let cancelled = false;
+      apiRequest('/users/me/cart')
+        .then((res) => {
+          if (cancelled) return;
+          const dbItems = Array.isArray(res?.data?.items) ? res.data.items : [];
+          setCart(dbItems.map((item) => ({ ...item, qty: 1 })));
+        })
+        .catch(() => {
+          if (!cancelled) setCart([]);
+        });
+      return () => {
+        cancelled = true;
+      };
+    }
+    const emailKey = (currentUser?.email || '').trim().toLowerCase();
+    if (!emailKey) return undefined;
     const cartsByUser = loadJsonStorage('fyvora_cart_by_user', {});
     const userCart = Array.isArray(cartsByUser?.[emailKey])
       ? cartsByUser[emailKey]
@@ -387,12 +416,16 @@ export function FyvoraProvider({ children }) {
       }
     });
     setCart(uniqueCart);
-  }, [currentUser?.email, cartHydrated]);
+    return undefined;
+  }, [currentUser?.id, currentUser?.email, currentUser?.authSource, cartHydrated]);
 
   // Hydrate persisted wishlist strictly from PostgreSQL for the authenticated user (never merge anonymous/other-user items)
   useEffect(() => {
     if (!currentUser || currentUser.authSource !== 'backend') {
-      if (!currentUser) setWishlistedProducts({});
+      if (!currentUser) {
+        setWishlistedProducts({});
+        setWishlistItems([]);
+      }
       return;
     }
     let cancelled = false;
@@ -402,24 +435,34 @@ export function FyvoraProvider({ children }) {
         const serverIds = Array.isArray(res?.data?.productIds)
           ? res.data.productIds
           : [];
+        const serverItems = Array.isArray(res?.data?.items)
+          ? res.data.items
+          : [];
         const nextMap = {};
         serverIds.forEach((id) => {
           nextMap[id] = true;
         });
         setWishlistedProducts(nextMap);
+        setWishlistItems(serverItems);
       })
       .catch(() => {
-        if (!cancelled) setWishlistedProducts({});
+        if (!cancelled) {
+          setWishlistedProducts({});
+          setWishlistItems([]);
+        }
       });
     return () => {
       cancelled = true;
     };
   }, [currentUser?.id, currentUser?.authSource]);
 
-  // Hydrate authenticated student's submitted ratings from PostgreSQL
+  // Hydrate authenticated user's submitted freelancer ratings, product ratings & Fyvora feedback from PostgreSQL
   useEffect(() => {
     if (!currentUser || currentUser.authSource !== 'backend') {
       setMyRatingsByProject({});
+      setMyRatingsByFreelancer({});
+      setMyProductRatings({});
+      setMyFeedback(null);
       return;
     }
     let cancelled = false;
@@ -427,17 +470,45 @@ export function FyvoraProvider({ children }) {
       .then((res) => {
         if (cancelled) return;
         const list = Array.isArray(res?.data?.ratings) ? res.data.ratings : [];
-        const map = {};
+        const byProject = {};
+        const byFreelancer = {};
         list.forEach((item) => {
-          if (item?.projectRef) {
-            map[item.projectRef] = item;
-          }
+          if (item?.projectRef) byProject[item.projectRef] = item;
+          if (item?.freelancerId) byFreelancer[item.freelancerId] = item;
         });
-        setMyRatingsByProject(map);
+        setMyRatingsByProject(byProject);
+        setMyRatingsByFreelancer(byFreelancer);
       })
       .catch(() => {
-        if (!cancelled) setMyRatingsByProject({});
+        if (!cancelled) {
+          setMyRatingsByProject({});
+          setMyRatingsByFreelancer({});
+        }
       });
+
+    apiRequest('/feedback/mine')
+      .then((res) => {
+        if (cancelled) return;
+        setMyFeedback(res?.data?.feedback || null);
+      })
+      .catch(() => {
+        if (!cancelled) setMyFeedback(null);
+      });
+
+    apiRequest('/products/ratings/mine')
+      .then((res) => {
+        if (cancelled) return;
+        const list = Array.isArray(res?.data?.ratings) ? res.data.ratings : [];
+        const map = {};
+        list.forEach((item) => {
+          if (item?.productId) map[item.productId] = item;
+        });
+        setMyProductRatings(map);
+      })
+      .catch(() => {
+        if (!cancelled) setMyProductRatings({});
+      });
+
     return () => {
       cancelled = true;
     };
@@ -447,6 +518,10 @@ export function FyvoraProvider({ children }) {
     if (!currentUser || currentUser.authSource !== 'backend') {
       showToast('Please log in first to rate a freelancer.');
       openLoginPage('login');
+      return { ok: false };
+    }
+    if (myRatingsByFreelancer?.[freelancerId]) {
+      showToast('You have already rated.');
       return { ok: false };
     }
     try {
@@ -474,14 +549,19 @@ export function FyvoraProvider({ children }) {
           )
         );
       }
+      const savedEntry = {
+        freelancerId,
+        projectRef,
+        rating: Number(rating),
+        reviewText: String(reviewText || '').trim(),
+      };
       setMyRatingsByProject((prev) => ({
         ...prev,
-        [projectRef]: {
-          freelancerId,
-          projectRef,
-          rating: Number(rating),
-          reviewText: String(reviewText || '').trim(),
-        },
+        [projectRef]: savedEntry,
+      }));
+      setMyRatingsByFreelancer((prev) => ({
+        ...prev,
+        [freelancerId]: savedEntry,
       }));
       updateRequestsList((prev) =>
         prev.map((req) =>
@@ -534,10 +614,51 @@ export function FyvoraProvider({ children }) {
     }
   };
 
+  const submitProductRating = async ({ productId, rating, reviewText = '' }) => {
+    if (!currentUser || currentUser.authSource !== 'backend') {
+      showToast('Please log in first to rate this product.');
+      openLoginPage('login');
+      return { ok: false };
+    }
+    if (myProductRatings?.[productId]) {
+      showToast('You have already rated.');
+      return { ok: false };
+    }
+    try {
+      const res = await apiRequest(
+        `/products/${encodeURIComponent(productId)}/ratings`,
+        {
+          method: 'POST',
+          body: {
+            rating: Number(rating),
+            reviewText: String(reviewText || '').trim(),
+          },
+        }
+      );
+      setMyProductRatings((prev) => ({
+        ...prev,
+        [productId]: {
+          productId,
+          rating: Number(rating),
+          reviewText: String(reviewText || '').trim(),
+        },
+      }));
+      showToast(res?.message || 'Thank you! Your product rating has been saved.');
+      return { ok: true, data: res?.data };
+    } catch (err) {
+      showToast(err?.message || 'Could not submit product rating right now.');
+      return { ok: false };
+    }
+  };
+
   const submitStudentFeedback = async ({ rating, message }) => {
     if (!currentUser || currentUser.authSource !== 'backend') {
       showToast('Please log in first to share your feedback');
       openLoginPage('login');
+      return false;
+    }
+    if (myFeedback) {
+      showToast('You have already rated.');
       return false;
     }
     try {
@@ -550,11 +671,21 @@ export function FyvoraProvider({ children }) {
       });
       const entry = res?.data?.feedback;
       if (entry) {
+        setMyFeedback(entry);
         setReviews((prev) => [entry, ...prev]);
       }
       showToast(res?.message || 'Thank you for sharing your feedback!');
       return true;
     } catch (err) {
+      if (err?.status === 409) {
+        showToast('You have already rated.');
+        apiRequest('/feedback/mine')
+          .then((mineRes) => {
+            if (mineRes?.data?.feedback) setMyFeedback(mineRes.data.feedback);
+          })
+          .catch(() => {});
+        return false;
+      }
       showToast(err?.message || 'Could not submit feedback right now. Please try again.');
       return false;
     }
@@ -616,9 +747,9 @@ export function FyvoraProvider({ children }) {
     };
   }, [currentUser?.id, currentUser?.authSource]);
 
-  // Persist cart scoped strictly per signed-in user email
+  // Persist cart locally only for non-backend sessions (backend users sync directly with PostgreSQL)
   useEffect(() => {
-    if (!cartHydrated) return;
+    if (!cartHydrated || currentUser?.authSource === 'backend') return;
     const emailKey = (currentUser?.email || '').trim().toLowerCase();
     if (!emailKey) return;
     const existingMap = loadJsonStorage('fyvora_cart_by_user', {});
@@ -632,7 +763,7 @@ export function FyvoraProvider({ children }) {
       nextMap[emailKey] = cart;
     }
     saveJsonStorage('fyvora_cart_by_user', nextMap);
-  }, [cart, cartHydrated, currentUser?.email]);
+  }, [cart, cartHydrated, currentUser?.email, currentUser?.authSource]);
 
   // Sync account form defaults whenever currentUser loads/changes
   useEffect(() => {
@@ -1086,6 +1217,7 @@ export function FyvoraProvider({ children }) {
       return;
     }
 
+    const prevCart = cart;
     setCart((prev) => {
       if (prev.some((item) => item.id === product.id)) {
         return prev;
@@ -1094,6 +1226,33 @@ export function FyvoraProvider({ children }) {
     });
     setCheckoutOrder(null);
     showToast(`Added "${product.title}" to your bag`);
+
+    if (currentUser.authSource === 'backend') {
+      apiRequest(`/users/me/cart/${encodeURIComponent(product.id)}`, {
+        method: 'PUT',
+        body: {
+          title: product.title || 'Digital Resource',
+          categoryId: product.categoryId || '',
+          format: product.format || 'Digital File',
+          price: Number(product.price ?? 0),
+          originalPrice:
+            product.originalPrice !== undefined && product.originalPrice !== null
+              ? Number(product.originalPrice)
+              : undefined,
+          image: product.image || '',
+          demoUrl: product.demoUrl || '',
+        },
+      })
+        .then((res) => {
+          if (Array.isArray(res?.data?.items)) {
+            setCart(res.data.items.map((item) => ({ ...item, qty: 1 })));
+          }
+        })
+        .catch((err) => {
+          setCart(prevCart);
+          showToast(err?.message || 'Could not update your cart right now.');
+        });
+    }
   };
 
   const updateCartQty = (id, delta) => {
@@ -1109,7 +1268,23 @@ export function FyvoraProvider({ children }) {
   };
 
   const removeFromCart = (id) => {
+    const prevCart = cart;
     setCart((prev) => prev.filter((item) => item.id !== id));
+
+    if (currentUser?.authSource === 'backend') {
+      apiRequest(`/users/me/cart/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      })
+        .then((res) => {
+          if (Array.isArray(res?.data?.items)) {
+            setCart(res.data.items.map((item) => ({ ...item, qty: 1 })));
+          }
+        })
+        .catch((err) => {
+          setCart(prevCart);
+          showToast(err?.message || 'Could not remove item from cart right now.');
+        });
+    }
   };
 
   const totalItems = cart.reduce((sum, item) => sum + item.qty, 0);
@@ -1196,10 +1371,32 @@ export function FyvoraProvider({ children }) {
     return map;
   }, [freelancers]);
 
-  const wishlistProducts = useMemo(
-    () => products.filter((p) => Boolean(wishlistedProducts[p.id])),
-    [products, wishlistedProducts]
-  );
+  const wishlistProducts = useMemo(() => {
+    const resolved = [];
+    const seen = new Set();
+
+    wishlistItems.forEach((entry) => {
+      if (!entry?.id || !wishlistedProducts[entry.id] || seen.has(entry.id)) {
+        return;
+      }
+      seen.add(entry.id);
+      const base = products.find((p) => p.id === entry.id);
+      if (base) {
+        resolved.push({ ...base, ...entry });
+      } else if (entry.title) {
+        resolved.push(entry);
+      }
+    });
+
+    products.forEach((p) => {
+      if (wishlistedProducts[p.id] && !seen.has(p.id)) {
+        seen.add(p.id);
+        resolved.push(p);
+      }
+    });
+
+    return resolved;
+  }, [products, wishlistItems, wishlistedProducts]);
 
   // Interactive Handlers
   const toggleWishlist = (product) => {
@@ -1212,6 +1409,7 @@ export function FyvoraProvider({ children }) {
     const already = !!wishlistedProducts[product.id];
     const nextValue = !already;
     const prevSnapshot = { ...wishlistedProducts };
+    const prevItems = wishlistItems;
     const nextMap = { ...wishlistedProducts };
     if (nextValue) {
       nextMap[product.id] = true;
@@ -1220,6 +1418,11 @@ export function FyvoraProvider({ children }) {
     }
 
     setWishlistedProducts(nextMap);
+    setWishlistItems((prev) => {
+      if (!nextValue) return prev.filter((item) => item.id !== product.id);
+      if (prev.some((item) => item.id === product.id)) return prev;
+      return [{ ...product }, ...prev];
+    });
     showToast(
       already
         ? `Removed "${product.title}" from wishlist`
@@ -1229,10 +1432,34 @@ export function FyvoraProvider({ children }) {
     if (currentUser.authSource === 'backend') {
       apiRequest(`/users/me/wishlist/${encodeURIComponent(product.id)}`, {
         method: nextValue ? 'PUT' : 'DELETE',
-      }).catch((err) => {
-        setWishlistedProducts(prevSnapshot);
-        showToast(err?.message || 'Could not update wishlist right now.');
-      });
+        ...(nextValue
+          ? {
+              body: {
+                title: product.title || '',
+                categoryId: product.categoryId || '',
+                format: product.format || '',
+                price: Number(product.price ?? 0),
+                originalPrice:
+                  product.originalPrice !== undefined &&
+                  product.originalPrice !== null
+                    ? Number(product.originalPrice)
+                    : undefined,
+                image: product.image || '',
+                demoUrl: product.demoUrl || '',
+              },
+            }
+          : {}),
+      })
+        .then((res) => {
+          if (Array.isArray(res?.data?.items)) {
+            setWishlistItems(res.data.items);
+          }
+        })
+        .catch((err) => {
+          setWishlistedProducts(prevSnapshot);
+          setWishlistItems(prevItems);
+          showToast(err?.message || 'Could not update wishlist right now.');
+        });
     }
   };
 
@@ -2105,6 +2332,20 @@ export function FyvoraProvider({ children }) {
       return;
     }
 
+    if (!isValidTelegramUrl(freelancerForm.telegramUrl)) {
+      showToast(
+        'Enter a valid Telegram link or handle (e.g. https://t.me/username or @username)'
+      );
+      return;
+    }
+
+    if (!isValidLinkedInUrl(freelancerForm.linkedinUrl)) {
+      showToast(
+        'Enter a valid LinkedIn profile URL (e.g. https://www.linkedin.com/in/username)'
+      );
+      return;
+    }
+
     const cleanSkills = freelancerForm.skills.map((s) => s.trim()).filter(Boolean).slice(0, 5);
     const cleanAchievements = freelancerForm.achievements
       .map((a) => a.trim())
@@ -2314,6 +2555,117 @@ export function FyvoraProvider({ children }) {
     showToast(`Reply time updated to ${nextReply}`);
   };
 
+  const handleDeleteAccount = async (confirmText = '') => {
+    if (!currentUser) return false;
+    const email = (currentUser.email || '').trim().toLowerCase();
+    const ongoingCount = freelancerRequests.filter((r) => {
+      if (!r || r.finalPaid) return false;
+      if (currentUser.role === 'freelancer') {
+        return Boolean(r.freelancerOwnerEmail) && r.freelancerOwnerEmail === email;
+      }
+      return Boolean(r.studentEmail) && r.studentEmail === email;
+    }).length;
+
+    if (ongoingCount > 0) {
+      showToast(
+        'You cannot delete your account while a project is still in progress.'
+      );
+      return false;
+    }
+
+    if (String(confirmText || '').trim().toUpperCase() !== 'DELETE') {
+      showToast('Please type DELETE to confirm account deletion.');
+      return false;
+    }
+
+    setAccountDeleting(true);
+    try {
+      if (currentUser.authSource === 'backend') {
+        await apiRequest('/users/me', {
+          method: 'DELETE',
+          body: {
+            confirmText: 'DELETE',
+            hasActiveProjects: false,
+          },
+        });
+      }
+
+      // Clean up deleted user's local records and remove their live freelancer card if applicable
+      const deletedFreelancerId = currentUser?.freelancerProfile?.id || '';
+      if (email) {
+        const pruneKey = (storageKey) => {
+          const map = loadJsonStorage(storageKey, {});
+          if (map && typeof map === 'object' && !Array.isArray(map)) {
+            const next = { ...map };
+            delete next[email];
+            saveJsonStorage(storageKey, next);
+          }
+        };
+        pruneKey('fyvora_cart_by_user');
+        pruneKey('fyvora_registered_users');
+        pruneKey('fyvora_purchased_products');
+        pruneKey('fyvora_my_projects_by_user');
+
+        setMyProjectsByUser((prev) => {
+          const next = { ...prev };
+          delete next[email];
+          return next;
+        });
+        setPurchasedByUser((prev) => {
+          const next = { ...prev };
+          delete next[email];
+          return next;
+        });
+      }
+
+      if (deletedFreelancerId || email) {
+        setFreelancers((prev) =>
+          prev.filter(
+            (f) =>
+              f.id !== deletedFreelancerId &&
+              (!email || f.ownerEmail !== email)
+          )
+        );
+      }
+
+      Promise.allSettled([
+        apiRequest('/freelancers/reviews', { skipAuthRefresh: true }),
+        apiRequest('/feedback', { skipAuthRefresh: true }),
+      ]).then(([revResult, fbResult]) => {
+        const freelancerReviews =
+          revResult.status === 'fulfilled' &&
+          Array.isArray(revResult.value?.data?.reviews)
+            ? revResult.value.data.reviews
+            : [];
+        const studentFeedback =
+          fbResult.status === 'fulfilled' &&
+          Array.isArray(fbResult.value?.data?.feedback)
+            ? fbResult.value.data.feedback
+            : [];
+        const combined = [...studentFeedback, ...freelancerReviews].sort((a, b) => {
+          const ta = a?.createdAt ? new Date(a.createdAt).getTime() : 0;
+          const tb = b?.createdAt ? new Date(b.createdAt).getTime() : 0;
+          return tb - ta;
+        });
+        setReviews(combined);
+      });
+
+      clearActiveUserSessionState();
+      setMobileMenuOpen(false);
+      setAccountMenuOpen(false);
+      pushRoute('/');
+      showToast('Your Fyvora account has been permanently deleted.');
+      return true;
+    } catch (err) {
+      showToast(
+        err?.message || 'Could not delete your account right now. Please try again.'
+      );
+      return false;
+    } finally {
+      setAccountDeleting(false);
+    }
+  };
+
   const handleLogout = async () => {
     if (currentUser?.authSource === 'backend') {
       await apiRequest('/auth/logout', { method: 'POST' }).catch(() => {});
@@ -2398,6 +2750,35 @@ export function FyvoraProvider({ children }) {
     return Array.isArray(saved) ? saved : [];
   }, [currentUser, normalizedUserEmail, myProjectsByUser]);
 
+  const deliveredProjects = useMemo(() => {
+    if (!currentUser || !normalizedUserEmail || !isFreelancerAccount) return [];
+    return freelancerRequests
+      .filter(
+        (r) =>
+          Boolean(r.freelancerOwnerEmail) &&
+          r.freelancerOwnerEmail === normalizedUserEmail &&
+          Boolean(r.finalPaid)
+      )
+      .map((r) => ({
+        ...r,
+        deliveredAt: r.deliveredAt || r.zipDownloadedAt || r.createdAt || '',
+      }));
+  }, [currentUser, normalizedUserEmail, isFreelancerAccount, freelancerRequests]);
+
+  const activeProjectsCount = useMemo(() => {
+    if (!currentUser || !normalizedUserEmail) return 0;
+    return freelancerRequests.filter((r) => {
+      if (!r || r.finalPaid) return false;
+      if (isFreelancerAccount) {
+        return (
+          Boolean(r.freelancerOwnerEmail) &&
+          r.freelancerOwnerEmail === normalizedUserEmail
+        );
+      }
+      return Boolean(r.studentEmail) && r.studentEmail === normalizedUserEmail;
+    }).length;
+  }, [currentUser, normalizedUserEmail, isFreelancerAccount, freelancerRequests]);
+
   const contextValue = {
     pathname,
     previousPath,
@@ -2405,7 +2786,11 @@ export function FyvoraProvider({ children }) {
     freelancers,
     reviews,
     myRatingsByProject,
+    myRatingsByFreelancer,
+    myProductRatings,
+    myFeedback,
     submitFreelancerRating,
+    submitProductRating,
     categoryCounts,
     customCategoryCounts,
     heroQuery,
@@ -2413,6 +2798,10 @@ export function FyvoraProvider({ children }) {
     purchasedProducts,
     purchasedProductIds,
     myProjects,
+    deliveredProjects,
+    activeProjectsCount,
+    handleDeleteAccount,
+    accountDeleting,
     recordProjectDownloaded,
     deleteStudentChat,
     wishlistedProducts,
@@ -2517,7 +2906,9 @@ export function FyvoraProvider({ children }) {
             openAboutPage={openAboutPage}
             wishlistCount={wishlistProducts.length}
             purchasedCount={purchasedProducts.length}
-            myProjectsCount={myProjects.length}
+            myProjectsCount={
+              isFreelancerAccount ? deliveredProjects.length : myProjects.length
+            }
             freelancerRequestCount={visibleFreelancerRequests.length}
             handleLogout={handleLogout}
             setBagOpen={setBagOpen}
@@ -2536,6 +2927,7 @@ export function FyvoraProvider({ children }) {
             openFreelancersChatPage={openFreelancersChatPage}
             openLoginPage={openLoginPage}
             openAboutPage={openAboutPage}
+            myFeedback={myFeedback}
             onSubmitFeedback={submitStudentFeedback}
             showToast={showToast}
           />

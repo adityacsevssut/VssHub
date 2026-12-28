@@ -127,6 +127,44 @@ export function normalizeTelegramUrl(raw) {
   return normalizePortfolioUrl(trimmed);
 }
 
+/** Validate a LinkedIn personal profile URL (e.g. https://www.linkedin.com/in/aditya). */
+export function isValidLinkedInUrl(raw) {
+  const val = String(raw || '').trim();
+  if (!val) return true;
+  try {
+    const candidate = /^https?:\/\//i.test(val) ? val : `https://${val}`;
+    const parsed = new URL(candidate);
+    if (!['https:', 'http:'].includes(parsed.protocol)) return false;
+    const host = parsed.hostname.toLowerCase();
+    if (host !== 'linkedin.com' && host !== 'www.linkedin.com') return false;
+    return /^\/in\/[a-zA-Z0-9][a-zA-Z0-9._-]{1,99}\/?$/i.test(parsed.pathname);
+  } catch {
+    return false;
+  }
+}
+
+/** Validate a Telegram profile URL or @handle (e.g. https://t.me/aditya123 or @aditya123). */
+export function isValidTelegramUrl(raw) {
+  const val = String(raw || '').trim();
+  if (!val) return true;
+  try {
+    const normalized = val.startsWith('@')
+      ? `https://t.me/${val.slice(1)}`
+      : /^https?:\/\//i.test(val)
+        ? val
+        : `https://${val}`;
+    const parsed = new URL(normalized);
+    if (!['https:', 'http:'].includes(parsed.protocol)) return false;
+    const host = parsed.hostname.toLowerCase();
+    if (host !== 't.me' && host !== 'www.t.me' && host !== 'telegram.me') {
+      return false;
+    }
+    return /^\/[a-zA-Z0-9_]{3,32}\/?$/.test(parsed.pathname);
+  } catch {
+    return false;
+  }
+}
+
 const DOMAIN_PORTRAIT_MAP = {
   'website-design': '/images/freelancers/aarav-behera.jpg',
   'graphic-design': '/images/freelancers/ananya-panda.jpg',

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   createFeedback,
+  getMyFeedback,
   listFeedback,
 } from '../controllers/feedback.controller.js';
 import { authenticate } from '../middlewares/auth.middleware.js';
@@ -13,7 +14,10 @@ const router = Router();
 // Public list of real verified student feedback (zero emails or images exposed)
 router.get('/', listFeedback);
 
-// Authenticated student feedback submission (author strictly derived from req.user.id)
+// Authenticated check whether the signed-in user has already rated Fyvora
+router.get('/mine', authenticate, getMyFeedback);
+
+// Authenticated one-time Fyvora feedback submission (author strictly derived from req.user.id)
 router.post('/', authenticate, writeLimiter, validate(createFeedbackSchema), createFeedback);
 
 export default router;

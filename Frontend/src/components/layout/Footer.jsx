@@ -14,6 +14,7 @@ export default function Footer({
   openFreelancersChatPage,
   openLoginPage,
   openAboutPage,
+  myFeedback = null,
   onSubmitFeedback,
   showToast,
 }) {
@@ -33,6 +34,10 @@ export default function Footer({
     if (!currentUser) {
       showToast?.('Please log in first to share your feedback');
       openLoginPage?.('login');
+      return;
+    }
+    if (myFeedback) {
+      showToast?.('You have already rated.');
       return;
     }
     const trimmed = feedbackMessage.trim();
@@ -251,6 +256,22 @@ export default function Footer({
               </p>
             </div>
 
+            {myFeedback ? (
+              <div className="lg:col-span-8 rounded-lg border border-[#cde4e1] bg-white px-4 py-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-1 min-w-0">
+                  <p className="text-sm font-semibold text-[#2f7572]">
+                    You have already rated.
+                  </p>
+                  <p className="text-xs text-slate-600 line-clamp-2">
+                    &ldquo;{myFeedback.quote}&rdquo;
+                  </p>
+                </div>
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#cde4e1] bg-[#ebf6f5] text-xs font-semibold text-[#2f7572] tabular-nums shrink-0">
+                  <Star className="w-3.5 h-3.5 fill-[#2f7572] text-[#2f7572]" />
+                  <span>{Number(myFeedback.rating || 5)}/5</span>
+                </span>
+              </div>
+            ) : (
             <form
               onSubmit={handleFeedbackSubmit}
               className="lg:col-span-8 space-y-3"
@@ -311,6 +332,7 @@ export default function Footer({
                 </button>
               </div>
             </form>
+            )}
           </div>
         </div>
 

@@ -87,11 +87,7 @@ export const submitFreelancerRating = asyncHandler(async (req, res) => {
     });
   } catch (err) {
     if (err?.code === '23505') {
-      throw new AppError(
-        'You have already rated this freelancer for this completed project.',
-        409,
-        'ALREADY_RATED'
-      );
+      throw new AppError('You have already rated.', 409, 'ALREADY_RATED');
     }
     throw err;
   }

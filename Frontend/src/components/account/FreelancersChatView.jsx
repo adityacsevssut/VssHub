@@ -117,6 +117,7 @@ export default function FreelancersChatView({
   freelancerResponseTime = '~15m',
   onUpdateAvailability,
   myRatingsByProject = {},
+  myRatingsByFreelancer = {},
   onSubmitFreelancerRating,
   onProjectZipDownloaded,
   onDeleteStudentChat,
@@ -1253,6 +1254,7 @@ export default function FreelancersChatView({
                         {/* Average Rating & Rate Action — Directly Below Download ZIP */}
                         {!isFreelancerView && (() => {
                           const savedRating =
+                            myRatingsByFreelancer?.[activeReq.freelancerId]?.rating ??
                             myRatingsByProject?.[activeReq.id]?.rating ??
                             activeReq.ratedByStudent ??
                             null;

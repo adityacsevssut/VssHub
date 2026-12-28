@@ -1,4 +1,4 @@
-# FYVORA — Campus Freelancing & Digital Storefront
+cd# FYVORA — Campus Freelancing & Digital Storefront
 
 FYVORA is a full-stack platform built for university students to buy ready-made digital resources (resumes, PPT kits, graphic design templates, DSA/coding sheets, personal portfolios) and hire verified campus freelancers across Graphic Design, Website Design, Video Editing, and Custom AI Models.
 

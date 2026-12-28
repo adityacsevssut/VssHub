@@ -1,16 +1,24 @@
 import { Router } from 'express';
 import {
   addWishlistItem,
+  clearMyCart,
+  deleteMyAccount,
+  getMyCart,
   getMyProfile,
   getMyWishlist,
+  removeMyCartItem,
   removeWishlistItem,
   updateMyProfile,
+  upsertMyCartItem,
 } from '../controllers/users.controller.js';
 import { authenticate } from '../middlewares/auth.middleware.js';
 import { writeLimiter } from '../middlewares/rateLimit.middleware.js';
 import { validate } from '../middlewares/validate.middleware.js';
 import {
+  cartProductParamSchema,
+  deleteAccountSchema,
   updateProfileSchema,
+  upsertCartItemSchema,
   wishlistProductParamSchema,
 } from '../validators/auth.validator.js';
 
@@ -20,6 +28,7 @@ router.use(authenticate);
 
 router.get('/me', getMyProfile);
 router.patch('/me', writeLimiter, validate(updateProfileSchema), updateMyProfile);
+router.delete('/me', writeLimiter, validate(deleteAccountSchema), deleteMyAccount);
 
 router.get('/me/wishlist', getMyWishlist);
 router.put(
@@ -34,5 +43,20 @@ router.delete(
   validate(wishlistProductParamSchema),
   removeWishlistItem
 );
+
+router.get('/me/cart', getMyCart);
+router.put(
+  '/me/cart/:productId',
+  writeLimiter,
+  validate(upsertCartItemSchema),
+  upsertMyCartItem
+);
+router.delete(
+  '/me/cart/:productId',
+  writeLimiter,
+  validate(cartProductParamSchema),
+  removeMyCartItem
+);
+router.delete('/me/cart', writeLimiter, clearMyCart);
 
 export default router;
