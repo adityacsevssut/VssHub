@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Eye, EyeOff, Loader2, X } from 'lucide-react';
+import PasswordStrengthMeter from '@/components/common/PasswordStrengthMeter';
 
 const labelClass = 'block text-xs font-semibold text-slate-700 mb-1.5';
 const inputClass =
@@ -111,6 +112,7 @@ export default function SetPasswordModal({
                 )}
               </button>
             </div>
+            <PasswordStrengthMeter password={newPassword} />
           </div>
 
           <div>

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import PasswordStrengthMeter from '@/components/common/PasswordStrengthMeter';
 import { ArrowLeft, Eye, EyeOff, KeyRound, Loader2, Lock, Mail, X } from 'lucide-react';
 
 const fieldLabelClass = 'block text-xs font-semibold text-slate-700 mb-1.5';
@@ -432,6 +433,7 @@ export default function AuthModal({
                     )}
                   </button>
                 </div>
+                <PasswordStrengthMeter password={newPassword} />
               </div>
 
               <div>
