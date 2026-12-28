@@ -11,6 +11,7 @@ import {
   Package,
   FolderKanban,
   SlidersHorizontal,
+  Terminal,
 } from 'lucide-react';
 
 export default function Navbar({
@@ -30,6 +31,7 @@ export default function Navbar({
   openMyProductPage,
   openMyProjectsPage,
   openFreelancersChatPage,
+  openDevPortalPage,
   openAboutPage,
   wishlistCount = 0,
   purchasedCount = 0,
@@ -303,6 +305,20 @@ export default function Navbar({
                           </span>
                         )}
                       </button>
+
+                      {currentUser.isDeveloper && (
+                        <button
+                          type="button"
+                          onClick={openDevPortalPage}
+                          className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-[#2f7572] bg-[#f4fbfa]/70 hover:bg-[#ebf6f5] transition-colors text-left border-y border-[#e7f2f0]"
+                        >
+                          <Terminal
+                            className="w-4 h-4 text-[#2f7572] shrink-0"
+                            strokeWidth={2}
+                          />
+                          <span>Dev Mode</span>
+                        </button>
+                      )}
 
                       <button
                         type="button"

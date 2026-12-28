@@ -25,7 +25,7 @@ export default function CustomTemplateSection({
           const freelancerCountLabel =
             count > 0
               ? `${count} ${count === 1 ? 'Freelancer' : 'Freelancers'}`
-              : 'Onboarding soon';
+              : 'Available shortly';
 
           return (
             <button

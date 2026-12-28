@@ -15,10 +15,10 @@ import ProtectedImage from '@/components/common/ProtectedImage';
 import { DSA_FILTER_GROUPS, GD_TEMPLATE_TYPES } from '@/data/categories';
 
 const EMPTY_CATEGORY_TEXT = {
-  'resume-cv': 'GD templates arriving soon.',
-  'ppt-templates': 'PPT templates arriving soon.',
-  'personal-portfolio': 'Portfolio templates launching soon.',
-  'dsa-coding': 'Coding sheets & notes arriving soon.',
+  'resume-cv': 'This GD template collection will be available very shortly.',
+  'ppt-templates': 'This PPT template collection will be available very shortly.',
+  'personal-portfolio': 'This portfolio template collection will be available very shortly.',
+  'dsa-coding': 'This DSA & coding resource will be available very shortly.',
 };
 
 export default function CategoryPageView({
@@ -347,7 +347,7 @@ export default function CategoryPageView({
             imageAlt={activeCategoryObj.name}
             text={
               EMPTY_CATEGORY_TEXT[selectedCategoryId] ||
-              `${activeCategoryObj.name} arriving soon.`
+              `This ${activeCategoryObj.name} item will be available very shortly.`
             }
           />
         ) : displayedProducts.length === 0 ? (
@@ -398,12 +398,18 @@ export default function CategoryPageView({
                   <div
                     onClick={() => openProductPage(item)}
                     onContextMenu={(e) => e.preventDefault()}
-                    className="relative aspect-[4/3] bg-[#f8fbfb] overflow-hidden cursor-pointer protected-media"
+                    className={`relative aspect-[4/3] overflow-hidden cursor-pointer protected-media ${
+                      selectedCategoryId === 'dsa-coding'
+                        ? 'bg-white p-2 sm:p-2.5 border-b border-[#edf4f3]'
+                        : 'bg-[#f8fbfb]'
+                    }`}
                   >
                     <ProtectedImage
                       src={item.image}
                       alt={item.title}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      className={`w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-300 ${
+                        selectedCategoryId === 'dsa-coding' ? 'rounded-md' : ''
+                      }`}
                     />
                     <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-white/95 text-slate-800 text-[9px] sm:text-[10px] font-bold uppercase tracking-wide border border-slate-100 shadow-sm">
                       {item.badge}
@@ -480,9 +486,9 @@ export default function CategoryPageView({
                           </div>
                         )}
 
-                        {(item.demoUrl || !isFreeItem) && (
+                        {((isPortfolioCard && item.demoUrl) || !isFreeItem) && (
                         <div className="flex items-center gap-1.5 shrink-0">
-                          {item.demoUrl && (
+                          {isPortfolioCard && item.demoUrl && (
                             <a
                               href={item.demoUrl}
                               target="_blank"

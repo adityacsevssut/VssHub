@@ -1491,8 +1491,8 @@ export default function ManageAccountView({
                       activeProjectsCount === 1 ? 'project' : 'projects'
                     }. You cannot delete your account while project work is in progress.`
                   : currentUser.role === 'freelancer'
-                    ? 'Permanently delete your Fyvora account, freelancer profile, uploaded images, wishlist, cart, and feedback. This action cannot be undone.'
-                    : 'Permanently delete your Fyvora account, wishlist, cart, and submitted feedback. This action cannot be undone.'}
+                    ? 'Permanently delete your entire Fyvora account from the database — including your freelancer profile, uploaded images, ratings, reviews, feedback, cart, wishlist, and login credentials. This action cannot be undone.'
+                    : 'Permanently delete your entire Fyvora account from the database — including your profile, ratings, feedback, cart, wishlist, and login credentials. This action cannot be undone.'}
               </p>
             </div>
 

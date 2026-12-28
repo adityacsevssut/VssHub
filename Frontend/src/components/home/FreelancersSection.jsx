@@ -2,7 +2,6 @@
 
 import React, { useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import EmptyPageNotice from '@/components/common/EmptyPageNotice';
 import FreelancerCard from '@/components/common/FreelancerCard';
 import InteractiveMarquee from '@/components/common/InteractiveMarquee';
 import SectionHeading from '@/components/common/SectionHeading';
@@ -22,6 +21,10 @@ export default function FreelancersSection({
   const handleBlockedClick = () => {
     showToast?.(freelancerChatBlockedMsg);
   };
+
+  if (!Array.isArray(freelancers) || freelancers.length === 0) {
+    return null;
+  }
 
   const renderCard = (f, keyPrefix) => {
     return (
@@ -67,14 +70,7 @@ export default function FreelancersSection({
           )}
         </div>
 
-        {freelancers.length === 0 ? (
-          <EmptyPageNotice
-            image="/images/banners/why-fyvora-banner.jpg"
-            imageAlt="Fyvora Campus Freelancers"
-            text="Student freelancers joining soon."
-            compact
-          />
-        ) : freelancers.length === 1 ? (
+        {freelancers.length === 1 ? (
           <div className="flex pb-2">{renderCard(freelancers[0], 'single')}</div>
         ) : (
           <InteractiveMarquee

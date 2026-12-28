@@ -4,6 +4,8 @@ import {
   clearMyCart,
   deleteMyAccount,
   getMyCart,
+  getMyProductDownloadLink,
+  getMyProducts,
   getMyProfile,
   getMyWishlist,
   removeMyCartItem,
@@ -58,5 +60,13 @@ router.delete(
   removeMyCartItem
 );
 router.delete('/me/cart', writeLimiter, clearMyCart);
+
+router.get('/me/products', getMyProducts);
+router.get(
+  '/me/products/:productId/download',
+  writeLimiter,
+  validate(cartProductParamSchema),
+  getMyProductDownloadLink
+);
 
 export default router;

@@ -1,7 +1,16 @@
 import AppError from '../utils/AppError.js';
+import { env } from '../config/env.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { ACCESS_COOKIE_NAME, verifyAccessToken } from '../utils/tokens.js';
 import UserModel from '../models/user.model.js';
+
+export function isDeveloperEmail(email) {
+  const normalized = String(email || '').trim().toLowerCase();
+  if (!normalized || !Array.isArray(env.DEVELOPER_EMAILS) || env.DEVELOPER_EMAILS.length === 0) {
+    return false;
+  }
+  return env.DEVELOPER_EMAILS.includes(normalized);
+}
 
 function extractAccessToken(req) {
   const cookieToken = req.cookies?.[ACCESS_COOKIE_NAME];
@@ -46,6 +55,7 @@ export const authenticate = asyncHandler(async (req, res, next) => {
     email: user.email,
     role: user.role,
     fullName: user.full_name,
+    isDeveloper: isDeveloperEmail(user.email),
   };
   next();
 });
@@ -73,6 +83,26 @@ export const optionalAuth = asyncHandler(async (req, _res, next) => {
   }
   return next();
 });
+
+/**
+ * Developer Portal authorization guard (use after `authenticate`).
+ * Access is granted strictly to emails listed in DEVELOPER_EMAIL / DEVELOPER_EMAILS env.
+ */
+export function authorizeDeveloper(req, _res, next) {
+  if (!req.user) {
+    return next(new AppError('Authentication required', 401, 'AUTH_REQUIRED'));
+  }
+  if (!isDeveloperEmail(req.user.email)) {
+    return next(
+      new AppError(
+        'Access denied. Developer credentials required.',
+        403,
+        'DEVELOPER_ACCESS_REQUIRED'
+      )
+    );
+  }
+  return next();
+}
 
 /**
  * Role-based authorization guard (use after `authenticate`).

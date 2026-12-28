@@ -13,6 +13,7 @@ import {
 import BackButton from '@/components/common/BackButton';
 import ProtectedImage from '@/components/common/ProtectedImage';
 import { CATEGORIES } from '@/data/categories';
+import { formatBytes } from '@/utils/zipCompressor';
 
 export default function ProductDetailsView({
   selectedProduct,
@@ -107,7 +108,11 @@ export default function ProductDetailsView({
                 }
               }}
               onContextMenu={(e) => e.preventDefault()}
-              className="relative aspect-[4/3] sm:aspect-square rounded-xl border border-slate-200 bg-slate-50 overflow-hidden touch-pan-y select-none protected-media"
+              className={`relative aspect-[4/3] sm:aspect-square rounded-xl border border-slate-200 overflow-hidden touch-pan-y select-none protected-media ${
+                selectedProduct.categoryId === 'dsa-coding'
+                  ? 'bg-white p-2.5 sm:p-3.5'
+                  : 'bg-slate-50'
+              }`}
             >
               <div
                 className="flex h-full transition-transform duration-300 ease-out"
@@ -116,13 +121,18 @@ export default function ProductDetailsView({
                 }}
               >
                 {previewImages.map((imgSrc, idx) => (
-                  <div key={idx} className="w-full h-full shrink-0">
+                  <div
+                    key={idx}
+                    className={`w-full h-full shrink-0 overflow-hidden ${
+                      selectedProduct.categoryId === 'dsa-coding' ? 'rounded-lg bg-white' : ''
+                    }`}
+                  >
                     <img
                       src={imgSrc}
                       alt={`${selectedProduct.title} preview ${idx + 1}`}
                       draggable={false}
                       onDragStart={(e) => e.preventDefault()}
-                      className="w-full h-full object-cover pointer-events-none select-none"
+                      className="w-full h-full object-cover object-top pointer-events-none select-none"
                     />
                   </div>
                 ))}
@@ -183,7 +193,7 @@ export default function ProductDetailsView({
                     <ProtectedImage
                       src={imgSrc}
                       alt={`Thumbnail ${idx + 1}`}
-                      className="w-full h-full object-cover"
+                      className="w-full h-full object-cover object-top"
                     />
                   </button>
                 ))}
@@ -246,7 +256,10 @@ export default function ProductDetailsView({
                 </p>
               ) : (
                 <p className="text-xs text-slate-600">
-                  Free student resource · Instant download
+                  Free student resource
+                  {selectedProduct.hasZip && selectedProduct.zipSizeBytes
+                    ? ` · Direct ZIP download (${formatBytes(selectedProduct.zipSizeBytes)})`
+                    : ' · Direct download'}
                 </p>
               )}
             </div>
@@ -506,7 +519,7 @@ export default function ProductDetailsView({
                 <button
                   type="button"
                   onClick={() => downloadFreeProduct(selectedProduct)}
-                  className="px-7 py-2.5 rounded-full bg-[#ebf6f5] hover:bg-[#dcefed] border border-[#cde4e1] hover:border-[#2f7572] text-[#2f7572] text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  className="px-7 py-2.5 rounded-full bg-[#2f7572] hover:bg-[#245e5b] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
                   <Download className="w-4 h-4" />
                   <span>Download</span>
@@ -545,7 +558,8 @@ export default function ProductDetailsView({
                 </button>
               )}
 
-              {selectedProduct.demoUrl && (
+              {selectedProduct.categoryId === 'personal-portfolio' &&
+                selectedProduct.demoUrl && (
                 <a
                   href={selectedProduct.demoUrl}
                   target="_blank"
@@ -594,11 +608,17 @@ export default function ProductDetailsView({
                     onClick={() => openProductPage(rel)}
                     className="group text-left bg-white border border-slate-200 hover:border-slate-300 rounded-xl overflow-hidden flex flex-col transition-colors"
                   >
-                    <div className="relative aspect-[4/3] w-full bg-slate-50 overflow-hidden">
+                    <div
+                      className={`relative aspect-[4/3] w-full overflow-hidden ${
+                        rel.categoryId === 'dsa-coding'
+                          ? 'bg-white p-2'
+                          : 'bg-slate-50'
+                      }`}
+                    >
                       <img
                         src={rel.image}
                         alt={rel.title}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        className="w-full h-full object-cover object-top rounded-sm group-hover:scale-105 transition-transform duration-300"
                       />
                     </div>
                     <div className="p-3 flex-1 flex flex-col justify-between gap-1.5">
@@ -643,7 +663,8 @@ export default function ProductDetailsView({
             <span>{isSaved ? 'Saved' : 'Save'}</span>
           </button>
 
-          {selectedProduct.demoUrl && (
+          {selectedProduct.categoryId === 'personal-portfolio' &&
+            selectedProduct.demoUrl && (
             <a
               href={selectedProduct.demoUrl}
               target="_blank"
@@ -659,7 +680,7 @@ export default function ProductDetailsView({
             <button
               type="button"
               onClick={() => downloadFreeProduct(selectedProduct)}
-              className="flex-1 py-2.5 px-4 rounded-full bg-[#ebf6f5] hover:bg-[#dcefed] border border-[#cde4e1] hover:border-[#2f7572] text-[#2f7572] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              className="flex-1 py-2.5 px-4 rounded-full bg-[#2f7572] hover:bg-[#245e5b] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
               <span>Download</span>

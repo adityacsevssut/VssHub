@@ -94,3 +94,56 @@ export async function verifySupabaseGoogleToken(accessToken) {
     avatarUrl: typeof avatarUrl === 'string' && avatarUrl.startsWith('https://') ? avatarUrl : null,
   };
 }
+
+function buildSupabaseAdminHeaders() {
+  const key = env.SUPABASE_SERVICE_ROLE_KEY;
+  const headers = { apikey: key };
+  // Legacy service_role keys are JWTs; new sb_secret_ keys authenticate via `apikey`
+  if (key && key.split('.').length === 3) {
+    headers.Authorization = `Bearer ${key}`;
+  }
+  return headers;
+}
+
+/**
+ * Permanently removes the user from Supabase Auth (`auth.users`) during account deletion.
+ */
+export async function deleteSupabaseAuthUser(supabaseUserId) {
+  if (!supabaseUserId) {
+    return { deleted: false, skipped: true };
+  }
+  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
+    logger.warn('Skipping Supabase Auth user delete: missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY');
+    return { deleted: false, skipped: true };
+  }
+
+  const adminUrl = `${env.SUPABASE_URL}/auth/v1/admin/users/${encodeURIComponent(supabaseUserId)}`;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
+  try {
+    const res = await fetch(adminUrl, {
+      method: 'DELETE',
+      headers: buildSupabaseAdminHeaders(),
+      signal: controller.signal,
+    });
+
+    if (res.ok || res.status === 404) {
+      return { deleted: true, skipped: false };
+    }
+
+    const bodyText = await res.text().catch(() => '');
+    logger.warn(
+      { status: res.status, supabaseUserId, body: bodyText.slice(0, 200) },
+      'Supabase Auth admin user deletion returned non-OK status'
+    );
+    return { deleted: false, skipped: false };
+  } catch (err) {
+    logger.warn(
+      { err: err?.message, supabaseUserId },
+      'Failed to delete user from Supabase Auth'
+    );
+    return { deleted: false, skipped: false };
+  } finally {
+    clearTimeout(timeout);
+  }
+}

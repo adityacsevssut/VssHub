@@ -6,7 +6,7 @@ import ProtectedImage from '@/components/common/ProtectedImage';
 export default function EmptyPageNotice({
   image,
   imageAlt = 'Fyvora preview',
-  text = 'Resources arriving soon.',
+  text = 'This item will be available very shortly.',
   compact = false,
 }) {
   return (

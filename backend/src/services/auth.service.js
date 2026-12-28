@@ -21,6 +21,7 @@ import {
   isEmailProviderConfigured,
   sendPasswordResetOtpEmail,
 } from './email.service.js';
+import { isDeveloperEmail } from '../middlewares/auth.middleware.js';
 import { verifySupabaseGoogleToken } from './supabaseAuth.service.js';
 
 const LOCK_AFTER_ATTEMPTS = 5;
@@ -47,6 +48,7 @@ export function serializeUser(row) {
     name: row.full_name,
     fullName: row.full_name,
     role: row.role,
+    isDeveloper: isDeveloperEmail(row.email),
     stream: row.stream || '',
     college: row.college || '',
     branch,

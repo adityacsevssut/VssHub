@@ -21,7 +21,7 @@ export default function PortfolioPreviewPage({ params }) {
         <EmptyPageNotice
           image="/images/categories/cat-portfolio.jpg"
           imageAlt="Personal Portfolio Showcase"
-          text="Live previews launching soon."
+          text="This live preview will be available very shortly."
         />
       </main>
     </div>

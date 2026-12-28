@@ -109,6 +109,7 @@ const envSchema = z
       .optional()
       .transform((v) => (v && v.trim() ? v.trim() : undefined)),
     SUPABASE_STORAGE_BUCKET: z.string().trim().min(1).default('freelancer-avatars'),
+    SUPABASE_PRIVATE_BUCKET: z.string().trim().min(1).default('fyvora-files'),
 
     // Transactional Email OTP (Brevo — 300 free emails/day)
     EMAIL_PROVIDER: z.enum(['brevo']).default('brevo'),
@@ -144,6 +145,10 @@ const envSchema = z
     RAZORPAY_KEY_ID: z.string().optional().transform((v) => v?.trim() || undefined),
     RAZORPAY_KEY_SECRET: z.string().optional().transform((v) => v?.trim() || undefined),
     RAZORPAY_WEBHOOK_SECRET: z.string().optional().transform((v) => v?.trim() || undefined),
+
+    // Developer Portal access allowlist (comma-separated emails; zero hardcoded emails in code)
+    DEVELOPER_EMAIL: z.string().optional().transform((v) => v?.trim() || ''),
+    DEVELOPER_EMAILS: z.string().optional().transform((v) => v?.trim() || ''),
   })
   .superRefine((data, ctx) => {
     const isProd = data.NODE_ENV === 'production';
@@ -277,8 +282,20 @@ const jwtAccessSecret =
 const jwtRefreshSecret =
   rawEnv.JWT_REFRESH_SECRET || crypto.randomBytes(48).toString('hex');
 
+const developerEmails = Array.from(
+  new Set(
+    [rawEnv.DEVELOPER_EMAIL, rawEnv.DEVELOPER_EMAILS]
+      .filter(Boolean)
+      .join(',')
+      .split(',')
+      .map((item) => item.trim().toLowerCase())
+      .filter(Boolean)
+  )
+);
+
 export const env = Object.freeze({
   ...rawEnv,
+  DEVELOPER_EMAILS: developerEmails,
   JWT_ACCESS_SECRET: jwtAccessSecret,
   JWT_REFRESH_SECRET: jwtRefreshSecret,
   USED_EPHEMERAL_JWT_SECRETS: usedEphemeralJwtSecrets,

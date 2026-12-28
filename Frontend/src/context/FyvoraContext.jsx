@@ -2,6 +2,7 @@
 
 import React, {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -28,7 +29,6 @@ import {
   getYearOptionsForStream,
 } from '@/data/categories';
 import { SEED_FREELANCERS } from '@/data/freelancers';
-import { INITIAL_PRODUCTS } from '@/data/products';
 import { useDraggableCart } from '@/hooks/useDraggableCart';
 import { useEscapeKey, useOutsideDismiss } from '@/hooks/useOutsideDismiss';
 import { useScrolled } from '@/hooks/useScrolled';
@@ -72,8 +72,9 @@ export function FyvoraProvider({ children }) {
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const accountMenuRef = useRef(null);
 
-  // Wishlist & Catalog
-  const products = useMemo(() => INITIAL_PRODUCTS, []);
+  // Wishlist & Catalog (loaded live from PostgreSQL)
+  const [products, setProducts] = useState([]);
+  const [productsLoading, setProductsLoading] = useState(true);
   const [wishlistedProducts, setWishlistedProducts] = useState({});
   const [wishlistItems, setWishlistItems] = useState([]);
   const [heroQuery, setHeroQuery] = useState('');
@@ -81,6 +82,7 @@ export function FyvoraProvider({ children }) {
   // Cart, Purchases & Shopping Bag State
   const [cart, setCart] = useState([]);
   const [purchasedByUser, setPurchasedByUser] = useState({});
+  const [libraryItems, setLibraryItems] = useState([]);
   const [cartHydrated, setCartHydrated] = useState(false);
   const [bagOpen, setBagOpen] = useState(false);
   const [promoInput, setPromoInput] = useState('');
@@ -164,14 +166,29 @@ export function FyvoraProvider({ children }) {
   const [toastState, setToastState] = useState(null);
   const toastSeqRef = useRef(0);
 
-  const showToast = (message) => {
+  const showToast = useCallback((message) => {
     if (!message) {
       setToastState(null);
       return;
     }
     toastSeqRef.current += 1;
     setToastState({ id: toastSeqRef.current, message });
-  };
+  }, []);
+
+  const refreshStoreProducts = useCallback(async () => {
+    try {
+      const res = await apiRequest('/products', { skipAuthRefresh: true });
+      const dbList = Array.isArray(res?.data?.products)
+        ? res.data.products
+        : [];
+      setProducts(dbList);
+      return dbList;
+    } catch {
+      return null;
+    } finally {
+      setProductsLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     if (!toastState) return;
@@ -183,6 +200,7 @@ export function FyvoraProvider({ children }) {
     setCurrentUser(null);
     saveJsonStorage('fyvora_current_user', null);
     setCart([]);
+    setLibraryItems([]);
     setWishlistedProducts({});
     setWishlistItems([]);
     saveJsonStorage('fyvora_wishlist', {});
@@ -318,6 +336,9 @@ export function FyvoraProvider({ children }) {
       // Ignore storage errors
     }
 
+    // Load live store catalog from PostgreSQL
+    refreshStoreProducts();
+
     // Load live database freelancers only (no dummy seed data)
     apiRequest('/freelancers', { skipAuthRefresh: true })
       .then((res) => {
@@ -419,6 +440,26 @@ export function FyvoraProvider({ children }) {
     return undefined;
   }, [currentUser?.id, currentUser?.email, currentUser?.authSource, cartHydrated]);
 
+  // Hydrate persisted My Product library (claimed free items & verified purchases) strictly from PostgreSQL
+  useEffect(() => {
+    if (!currentUser || currentUser.authSource !== 'backend') {
+      setLibraryItems([]);
+      return undefined;
+    }
+    let cancelled = false;
+    apiRequest('/users/me/products')
+      .then((res) => {
+        if (cancelled) return;
+        const dbItems = Array.isArray(res?.data?.items) ? res.data.items : [];
+        setLibraryItems(dbItems);
+      })
+      .catch(() => {
+        if (!cancelled) setLibraryItems([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUser?.id, currentUser?.authSource]);
   // Hydrate persisted wishlist strictly from PostgreSQL for the authenticated user (never merge anonymous/other-user items)
   useEffect(() => {
     if (!currentUser || currentUser.authSource !== 'backend') {
@@ -1156,14 +1197,78 @@ export function FyvoraProvider({ children }) {
     pushRoute('/about');
   };
 
-  // Direct ZIP Download & Paid Cart Actions (Login required before any user activity)
-  const downloadFreeProduct = (product) => {
-    if (!product) return;
+  const openDevPortalPage = () => {
+    if (!currentUser) {
+      openLoginPage('login', '/dev-portal');
+      return;
+    }
+    if (!currentUser.isDeveloper) {
+      showToast('Developer access required.');
+      return;
+    }
+    setBagOpen(false);
+    setMobileMenuOpen(false);
+    setAccountMenuOpen(false);
+    pushRoute('/dev-portal');
+  };
+
+  // Direct Real ZIP Download for Free items (via /products/:id/download) & Paid Library Items (via /users/me/products/:id/download)
+  const triggerDirectZipUrlDownload = (downloadUrl, fileName) => {
+    if (typeof window === 'undefined' || !downloadUrl) return;
+    const a = document.createElement('a');
+    a.href = downloadUrl;
+    if (fileName) a.download = fileName;
+    a.rel = 'noopener noreferrer';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  };
+
+  const downloadFreeProduct = async (product) => {
+    if (!product?.id) return;
     if (!currentUser) {
       showToast('Please log in first to download files from Fyvora');
       openLoginPage('login');
       return;
     }
+
+    if (currentUser.authSource === 'backend') {
+      const isFree = Number(product.price) === 0;
+      const endpoint = isFree
+        ? `/products/${encodeURIComponent(product.id)}/download`
+        : `/users/me/products/${encodeURIComponent(product.id)}/download`;
+      if (!isFree && !libraryItems.some((item) => item.id === product.id)) {
+        showToast('Complete payment to unlock this ZIP file.');
+        return;
+      }
+
+      try {
+        const res = await apiRequest(endpoint);
+        const downloadUrl = res?.data?.downloadUrl;
+        const fileName =
+          res?.data?.fileName || product.zipFileName || 'resource.zip';
+        if (Array.isArray(res?.data?.libraryItems)) {
+          setLibraryItems(res.data.libraryItems);
+        }
+        if (!downloadUrl) {
+          showToast('Download link is unavailable right now.');
+          return;
+        }
+        triggerDirectZipUrlDownload(downloadUrl, fileName);
+        showToast(
+          isFree
+            ? `Downloading "${fileName}" — saved to My Product`
+            : `Downloading "${fileName}"`
+        );
+        return;
+      } catch (err) {
+        showToast(
+          err?.message || 'The ZIP file for this resource is not available yet.'
+        );
+        return;
+      }
+    }
+
     triggerProductZipDownload(product);
     showToast(`Downloading "${product.title}" ZIP`);
   };
@@ -1172,6 +1277,10 @@ export function FyvoraProvider({ children }) {
     .trim()
     .toLowerCase();
   const purchasedProducts = useMemo(() => {
+    if (!currentUser) return [];
+    if (currentUser.authSource === 'backend') {
+      return libraryItems;
+    }
     if (!normalizedPurchaseEmail) return [];
     const list = purchasedByUser[normalizedPurchaseEmail];
     if (!Array.isArray(list)) return [];
@@ -1189,16 +1298,22 @@ export function FyvoraProvider({ children }) {
       }
     });
     return resolved;
-  }, [normalizedPurchaseEmail, purchasedByUser, products]);
+  }, [currentUser, libraryItems, normalizedPurchaseEmail, purchasedByUser, products]);
 
   const purchasedProductIds = useMemo(
     () => purchasedProducts.map((p) => p.id),
     [purchasedProducts]
   );
 
-  const addToCart = (product) => {
-    if (Number(product?.price) === 0 || purchasedProductIds.includes(product?.id)) {
-      downloadFreeProduct(product);
+  const addToCart = async (product) => {
+    if (!product?.id) return;
+    if (Number(product?.price) === 0) {
+      showToast('Free items do not need Add to Cart — download directly.');
+      openProductPage(product);
+      return;
+    }
+    if (purchasedProductIds.includes(product?.id)) {
+      await downloadFreeProduct(product);
       return;
     }
     if (!currentUser) {
@@ -2591,6 +2706,7 @@ export function FyvoraProvider({ children }) {
       }
 
       // Clean up deleted user's local records and remove their live freelancer card if applicable
+      const deletedUserId = currentUser?.id || '';
       const deletedFreelancerId = currentUser?.freelancerProfile?.id || '';
       if (email) {
         const pruneKey = (storageKey) => {
@@ -2618,6 +2734,33 @@ export function FyvoraProvider({ children }) {
         });
       }
 
+      if (deletedUserId || email) {
+        try {
+          if (deletedUserId) {
+            window.sessionStorage.removeItem(
+              `fyvora_skip_set_password_${deletedUserId}`
+            );
+          }
+          if (email) {
+            window.sessionStorage.removeItem(`fyvora_skip_set_password_${email}`);
+          }
+        } catch {
+          // Ignore storage errors
+        }
+      }
+
+      updateRequestsList((prev) =>
+        prev.filter((r) => {
+          if (!r) return false;
+          if (email && r.studentEmail === email) return false;
+          if (email && r.freelancerOwnerEmail === email) return false;
+          if (deletedFreelancerId && r.freelancerId === deletedFreelancerId) {
+            return false;
+          }
+          return true;
+        })
+      );
+
       if (deletedFreelancerId || email) {
         setFreelancers((prev) =>
           prev.filter(
@@ -2629,9 +2772,16 @@ export function FyvoraProvider({ children }) {
       }
 
       Promise.allSettled([
+        apiRequest('/freelancers', { skipAuthRefresh: true }),
         apiRequest('/freelancers/reviews', { skipAuthRefresh: true }),
         apiRequest('/feedback', { skipAuthRefresh: true }),
-      ]).then(([revResult, fbResult]) => {
+      ]).then(([flResult, revResult, fbResult]) => {
+        if (
+          flResult.status === 'fulfilled' &&
+          Array.isArray(flResult.value?.data?.freelancers)
+        ) {
+          setFreelancers(flResult.value.data.freelancers);
+        }
         const freelancerReviews =
           revResult.status === 'fulfilled' &&
           Array.isArray(revResult.value?.data?.reviews)
@@ -2654,7 +2804,7 @@ export function FyvoraProvider({ children }) {
       setMobileMenuOpen(false);
       setAccountMenuOpen(false);
       pushRoute('/');
-      showToast('Your Fyvora account has been permanently deleted.');
+      showToast('Your Fyvora account and all data have been permanently deleted.');
       return true;
     } catch (err) {
       showToast(
@@ -2678,7 +2828,8 @@ export function FyvoraProvider({ children }) {
       pathname.startsWith('/freelancers-chat') ||
       pathname.startsWith('/my-product') ||
       pathname.startsWith('/my-projects') ||
-      pathname.startsWith('/wishlist')
+      pathname.startsWith('/wishlist') ||
+      pathname.startsWith('/dev-portal')
     ) {
       pushRoute('/');
     }
@@ -2698,6 +2849,7 @@ export function FyvoraProvider({ children }) {
   const isFreelancersChatRoute = pathname.startsWith('/freelancers-chat');
   const isMyProductRoute = pathname.startsWith('/my-product');
   const isMyProjectsRoute = pathname.startsWith('/my-projects');
+  const isDevPortalRoute = pathname.startsWith('/dev-portal');
   const isPreviewRoute = pathname.startsWith('/preview');
 
   const showNavbar = isHomeRoute;
@@ -2709,6 +2861,7 @@ export function FyvoraProvider({ children }) {
     !isFreelancersChatRoute &&
     !isMyProductRoute &&
     !isMyProjectsRoute &&
+    !isDevPortalRoute &&
     !isProductRoute &&
     !isPreviewRoute &&
     currentUser &&
@@ -2783,6 +2936,8 @@ export function FyvoraProvider({ children }) {
     pathname,
     previousPath,
     products,
+    productsLoading,
+    refreshStoreProducts,
     freelancers,
     reviews,
     myRatingsByProject,
@@ -2852,6 +3007,7 @@ export function FyvoraProvider({ children }) {
     openMyProjectsPage,
     openFreelancersChatPage,
     openAboutPage,
+    openDevPortalPage,
     toggleWishlist,
     downloadFreeProduct,
     addToCart,
@@ -2904,6 +3060,7 @@ export function FyvoraProvider({ children }) {
             openMyProjectsPage={openMyProjectsPage}
             openFreelancersChatPage={openFreelancersChatPage}
             openAboutPage={openAboutPage}
+            openDevPortalPage={openDevPortalPage}
             wishlistCount={wishlistProducts.length}
             purchasedCount={purchasedProducts.length}
             myProjectsCount={

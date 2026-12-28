@@ -66,6 +66,7 @@ const mediaJsonParser = express.json({ limit: '512kb' });
 const mediaUploadPaths = new Set([
   `${env.API_PREFIX}/freelancers/me/avatar`,
   `${env.API_PREFIX}/freelancers/me/thumbnail`,
+  `${env.API_PREFIX}/products/dev/upload-image`,
 ]);
 app.use((req, res, next) => {
   if (req.method === 'POST' && mediaUploadPaths.has(req.path)) {

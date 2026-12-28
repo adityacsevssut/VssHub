@@ -7,10 +7,10 @@ import EmptyPageNotice from '@/components/common/EmptyPageNotice';
 import FreelancerCard from '@/components/common/FreelancerCard';
 
 const EMPTY_CUSTOM_TEXT = {
-  'graphic-design': 'Graphic designers joining soon.',
-  'website-design': 'Website developers joining soon.',
-  'video-editing': 'Video editors joining soon.',
-  'ai-models': 'AI model engineers joining soon.',
+  'graphic-design': 'This graphic design service will be available very shortly.',
+  'website-design': 'This website design service will be available very shortly.',
+  'video-editing': 'This video editing service will be available very shortly.',
+  'ai-models': 'This AI model service will be available very shortly.',
 };
 
 export default function CustomTemplatePageView({
@@ -210,7 +210,7 @@ export default function CustomTemplatePageView({
             imageAlt={activeCustomCategoryObj.name}
             text={
               EMPTY_CUSTOM_TEXT[activeCustomCategoryObj.id] ||
-              `${activeCustomCategoryObj.name} onboarding soon.`
+              `This ${activeCustomCategoryObj.name} service will be available very shortly.`
             }
           />
         ) : displayedCustomFreelancers.length === 0 ? (

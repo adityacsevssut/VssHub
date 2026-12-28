@@ -4,9 +4,31 @@ import {
   getProductRatings,
   submitProductRating,
 } from '../controllers/productRatings.controller.js';
-import { authenticate } from '../middlewares/auth.middleware.js';
+import {
+  createDevProduct,
+  createDevZipUploadUrl,
+  deleteDevProduct,
+  downloadFreeProductFile,
+  getPublishedProductById,
+  listDevProducts,
+  listPublishedProducts,
+  updateDevProduct,
+  uploadDevProductImage,
+} from '../controllers/products.controller.js';
+import {
+  authenticate,
+  authorizeDeveloper,
+} from '../middlewares/auth.middleware.js';
 import { writeLimiter } from '../middlewares/rateLimit.middleware.js';
 import { validate } from '../middlewares/validate.middleware.js';
+import {
+  createProductSchema,
+  listProductsQuerySchema,
+  productIdParamsSchema,
+  updateProductSchema,
+  uploadProductImageSchema,
+  zipUploadUrlSchema,
+} from '../validators/product.validator.js';
 import {
   productRatingParamsSchema,
   submitProductRatingSchema,
@@ -14,23 +36,85 @@ import {
 
 const router = Router();
 
+// Public storefront catalog listing
+router.get('/', validate(listProductsQuerySchema), listPublishedProducts);
+
 // Authenticated list of current user's rated store products
 router.get('/ratings/mine', authenticate, getMyProductRatings);
 
-// Public product ratings summary (zero private emails or images exposed)
+// Strictly protected Developer Portal routes (env-allowlisted email only)
+router.get(
+  '/dev/all',
+  authenticate,
+  authorizeDeveloper,
+  validate(listProductsQuerySchema),
+  listDevProducts
+);
+router.post(
+  '/dev/upload-image',
+  authenticate,
+  authorizeDeveloper,
+  writeLimiter,
+  validate(uploadProductImageSchema),
+  uploadDevProductImage
+);
+router.post(
+  '/dev/zip-upload-url',
+  authenticate,
+  authorizeDeveloper,
+  writeLimiter,
+  validate(zipUploadUrlSchema),
+  createDevZipUploadUrl
+);
+router.post(
+  '/dev',
+  authenticate,
+  authorizeDeveloper,
+  writeLimiter,
+  validate(createProductSchema),
+  createDevProduct
+);
+router.put(
+  '/dev/:productId',
+  authenticate,
+  authorizeDeveloper,
+  writeLimiter,
+  validate(updateProductSchema),
+  updateDevProduct
+);
+router.delete(
+  '/dev/:productId',
+  authenticate,
+  authorizeDeveloper,
+  writeLimiter,
+  validate(productIdParamsSchema),
+  deleteDevProduct
+);
+
+// Public single product & product ratings (kept below static /ratings/mine and /dev/*)
 router.get(
   '/:productId/ratings',
   validate(productRatingParamsSchema),
   getProductRatings
 );
-
-// Authenticated one-time store product rating
 router.post(
   '/:productId/ratings',
   authenticate,
   writeLimiter,
   validate(submitProductRatingSchema),
   submitProductRating
+);
+router.get(
+  '/:productId/download',
+  authenticate,
+  writeLimiter,
+  validate(productIdParamsSchema),
+  downloadFreeProductFile
+);
+router.get(
+  '/:productId',
+  validate(productIdParamsSchema),
+  getPublishedProductById
 );
 
 export default router;

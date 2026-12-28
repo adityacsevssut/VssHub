@@ -205,13 +205,95 @@ const UserModel = {
     return rows[0] || null;
   },
   async deleteById(userId) {
-    const { rows } = await query(
-      `DELETE FROM users
-       WHERE id = $1
-       RETURNING id, email, role`,
-      [userId]
-    );
-    return rows[0] || null;
+    return withTransaction(async (client) => {
+      const targetRes = await client.query(
+        `SELECT id, email, role, supabase_user_id
+         FROM users
+         WHERE id = $1
+         LIMIT 1
+         FOR UPDATE`,
+        [userId]
+      );
+      const target = targetRes.rows[0];
+      if (!target) return null;
+
+      const normalizedEmail = String(target.email || '').trim().toLowerCase();
+
+      const fpRes = await client.query(
+        `SELECT id, avatar_storage_path, thumbnail_storage_path
+         FROM freelancer_profiles
+         WHERE user_id = $1`,
+        [userId]
+      );
+      const freelancerProfile = fpRes.rows[0] || null;
+      const freelancerId = freelancerProfile?.id || null;
+
+      // Explicitly wipe every user & freelancer record in one atomic transaction
+      const otpDel = await client.query(
+        `DELETE FROM password_reset_otps
+         WHERE user_id = $1 OR lower(email) = $2`,
+        [userId, normalizedEmail]
+      );
+      const rtDel = await client.query(
+        `DELETE FROM refresh_tokens WHERE user_id = $1`,
+        [userId]
+      );
+      const wishDel = await client.query(
+        `DELETE FROM user_wishlists WHERE user_id = $1`,
+        [userId]
+      );
+      const cartDel = await client.query(
+        `DELETE FROM user_carts WHERE user_id = $1`,
+        [userId]
+      );
+      const userProdDel = await client.query(
+        `DELETE FROM user_products WHERE user_id = $1`,
+        [userId]
+      );
+      const prodRateDel = await client.query(
+        `DELETE FROM product_ratings WHERE user_id = $1`,
+        [userId]
+      );
+      const fbDel = await client.query(
+        `DELETE FROM student_feedbacks WHERE user_id = $1`,
+        [userId]
+      );
+      const frRateDel = freelancerId
+        ? await client.query(
+            `DELETE FROM freelancer_ratings
+             WHERE reviewer_user_id = $1 OR freelancer_id = $2`,
+            [userId, freelancerId]
+          )
+        : await client.query(
+            `DELETE FROM freelancer_ratings WHERE reviewer_user_id = $1`,
+            [userId]
+          );
+      const fpDel = await client.query(
+        `DELETE FROM freelancer_profiles WHERE user_id = $1`,
+        [userId]
+      );
+      await client.query(`DELETE FROM users WHERE id = $1`, [userId]);
+
+      return {
+        user: target,
+        storagePaths: [
+          freelancerProfile?.avatar_storage_path,
+          freelancerProfile?.thumbnail_storage_path,
+        ].filter(Boolean),
+        deletedCounts: {
+          passwordResetOtps: otpDel.rowCount || 0,
+          refreshTokens: rtDel.rowCount || 0,
+          wishlists: wishDel.rowCount || 0,
+          carts: cartDel.rowCount || 0,
+          userProducts: userProdDel.rowCount || 0,
+          productRatings: prodRateDel.rowCount || 0,
+          studentFeedbacks: fbDel.rowCount || 0,
+          freelancerRatings: frRateDel.rowCount || 0,
+          freelancerProfiles: fpDel.rowCount || 0,
+          users: 1,
+        },
+      };
+    });
   },
 };
 
