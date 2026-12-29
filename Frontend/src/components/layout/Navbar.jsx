@@ -1,18 +1,27 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ChevronDown,
+  FolderKanban,
   Heart,
-  ShoppingBag,
-  User,
   LogIn,
   LogOut,
   MessagesSquare,
   Package,
-  FolderKanban,
+  Search,
+  ShoppingBag,
   SlidersHorizontal,
+  Star,
   Terminal,
+  User,
+  X,
 } from 'lucide-react';
+import {
+  CATEGORIES,
+  CUSTOM_TEMPLATE_CATEGORIES,
+} from '@/data/categories';
+import { QUICK_SEARCH_TOPICS, searchCatalog } from '@/lib/catalogService';
 
 export default function Navbar({
   activePage,
@@ -33,6 +42,16 @@ export default function Navbar({
   openFreelancersChatPage,
   openDevPortalPage,
   openAboutPage,
+  openCategoryPage,
+  openCustomTemplatePage,
+  openFreelancerDetailsPage,
+  openProductPage,
+  products = [],
+  heroQuery = '',
+  setHeroQuery,
+  categoryCounts = {},
+  customCategoryCounts = {},
+  freelancers = [],
   wishlistCount = 0,
   purchasedCount = 0,
   myProjectsCount = 0,
@@ -40,29 +59,543 @@ export default function Navbar({
   handleLogout,
   setBagOpen,
 }) {
+  const [hoveredNav, setHoveredNav] = useState(null);
+  const [mobileSection, setMobileSection] = useState(null);
+  const [isPastHero, setIsPastHero] = useState(false);
+  const [navSearchOpen, setNavSearchOpen] = useState(false);
+
+  const closeTimerRef = useRef(null);
+  const mobileSearchInputRef = useRef(null);
+  const desktopSearchInputRef = useRef(null);
+  const searchAreaRef = useRef(null);
+
+  const focusActiveSearchInput = () => {
+    if (typeof window !== 'undefined' && window.matchMedia?.('(min-width: 768px)').matches) {
+      desktopSearchInputRef.current?.focus({ preventScroll: true });
+    } else {
+      mobileSearchInputRef.current?.focus({ preventScroll: true });
+    }
+  };
+
+  const cancelCloseTimer = () => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  };
+
+  const openHoverNav = (key) => {
+    if (navSearchOpen) return;
+    cancelCloseTimer();
+    setAccountMenuOpen(false);
+    setHoveredNav(key);
+  };
+
+  const scheduleCloseHoverNav = () => {
+    cancelCloseTimer();
+    closeTimerRef.current = setTimeout(() => {
+      setHoveredNav(null);
+    }, 140);
+  };
+
+  const openNavSearch = () => {
+    cancelCloseTimer();
+    setHoveredNav(null);
+    setMobileMenuOpen(false);
+    setAccountMenuOpen(false);
+    setNavSearchOpen(true);
+    setTimeout(() => {
+      focusActiveSearchInput();
+    }, 160);
+  };
+
+  const closeNavSearch = () => {
+    setNavSearchOpen(false);
+  };
+
+  const runNavAction = (fn) => {
+    cancelCloseTimer();
+    setHoveredNav(null);
+    setMobileMenuOpen(false);
+    setAccountMenuOpen(false);
+    setNavSearchOpen(false);
+    fn?.();
+  };
+
+  // Detect scroll past the hero search bar (smoothly glides FYVORA left & reveals compact Search)
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const checkScroll = () => {
+      const threshold = Math.max(260, Math.round(window.innerHeight * 0.62));
+      const past = window.scrollY > threshold;
+      setIsPastHero(past);
+      if (!past) {
+        setNavSearchOpen(false);
+      }
+    };
+    checkScroll();
+    window.addEventListener('scroll', checkScroll, { passive: true });
+    window.addEventListener('resize', checkScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', checkScroll);
+      window.removeEventListener('resize', checkScroll);
+    };
+  }, []);
+
+  // Escape & outside-click dismiss for hover dropdowns and expanded navbar search
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        cancelCloseTimer();
+        setHoveredNav(null);
+        setNavSearchOpen(false);
+      }
+    };
+    const onPointerDown = (e) => {
+      if (
+        navSearchOpen &&
+        searchAreaRef.current &&
+        !searchAreaRef.current.contains(e.target)
+      ) {
+        setNavSearchOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('pointerdown', onPointerDown);
+      cancelCloseTimer();
+    };
+  }, [navSearchOpen]);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) setMobileSection(null);
+  }, [mobileMenuOpen]);
+
+  const hasLiveFreelancers = Array.isArray(freelancers) && freelancers.length > 0;
+  const searchResults = useMemo(
+    () => searchCatalog(heroQuery, { products, freelancers }),
+    [heroQuery, products, freelancers]
+  );
+  const trimmedQuery = String(heroQuery || '').trim();
+
+  const handleSearchSubmit = (e) => {
+    e.preventDefault();
+    if (!trimmedQuery) {
+      focusActiveSearchInput();
+      return;
+    }
+    if (searchResults.products[0]) {
+      runNavAction(() => openProductPage?.(searchResults.products[0]));
+      return;
+    }
+    if (searchResults.categories[0]) {
+      runNavAction(() => openCategoryPage?.(searchResults.categories[0].id));
+      return;
+    }
+    if (searchResults.customServices[0]) {
+      runNavAction(() =>
+        openCustomTemplatePage?.(searchResults.customServices[0].id)
+      );
+      return;
+    }
+    if (searchResults.freelancers[0]) {
+      runNavAction(() =>
+        openFreelancerDetailsPage?.(searchResults.freelancers[0])
+      );
+    }
+  };
+
+  const homeSections = [
+    { id: 'hero', label: 'Hero & Search', action: () => goHome() },
+    {
+      id: 'services',
+      label: 'Digital Store',
+      action: () => goHome('services-section'),
+    },
+    {
+      id: 'custom',
+      label: 'Custom Templates',
+      action: () => goHome('custom-template-section'),
+    },
+    ...(hasLiveFreelancers
+      ? [
+          {
+            id: 'freelancers',
+            label: 'Know Our Freelancers',
+            action: () => goHome('freelancers-section'),
+          },
+        ]
+      : []),
+    {
+      id: 'why',
+      label: 'Why Choose Fyvora',
+      action: () => goHome('about-fyvora-section'),
+    },
+    { id: 'faq', label: 'FAQ', action: () => goHome('faq-section') },
+  ];
+
+  const aboutItems = [
+    { id: 'about-page', label: 'About Fyvora', action: () => openAboutPage() },
+    {
+      id: 'why-fyvora',
+      label: 'Why Choose Fyvora',
+      action: () => goHome('about-fyvora-section'),
+    },
+    { id: 'faq', label: 'FAQ', action: () => goHome('faq-section') },
+    {
+      id: 'account',
+      label: currentUser ? 'Manage Your Account' : 'Sign In',
+      action: () =>
+        currentUser ? openManageAccountPage() : openLoginPage('login'),
+    },
+  ];
+
+  const navItems = [
+    {
+      key: 'home',
+      label: 'Home',
+      isActive: activePage === 'home',
+      onClick: () => runNavAction(() => goHome()),
+    },
+    {
+      key: 'services',
+      label: 'Our Services',
+      isActive:
+        activePage === 'shop' ||
+        activePage === 'category' ||
+        activePage === 'custom-template',
+      onClick: () => runNavAction(() => goHome('services-section')),
+    },
+    {
+      key: 'freelancers',
+      label: 'Know Our Freelancers',
+      isActive: false,
+      onClick: () =>
+        runNavAction(() =>
+          goHome(
+            hasLiveFreelancers
+              ? 'freelancers-section'
+              : 'custom-template-section'
+          )
+        ),
+    },
+    {
+      key: 'about',
+      label: 'About Fyvora',
+      isActive: activePage === 'about',
+      onClick: () => runNavAction(() => openAboutPage()),
+    },
+  ];
+
+  const menuItemClass =
+    'w-full flex items-center justify-between gap-3 px-3.5 py-2 text-[13px] font-medium text-slate-700 hover:bg-[#f4fbfa] hover:text-[#2f7572] transition-colors text-left cursor-pointer';
+
+  const renderDropdownContent = (key) => {
+    if (key === 'home') {
+      return (
+        <div className="py-1.5">
+          {homeSections.map((sec) => (
+            <button
+              key={sec.id}
+              type="button"
+              onClick={() => runNavAction(sec.action)}
+              className={menuItemClass}
+            >
+              <span>{sec.label}</span>
+            </button>
+          ))}
+        </div>
+      );
+    }
+
+    if (key === 'services') {
+      return (
+        <div className="py-1.5 max-h-[70vh] overflow-y-auto thin-scrollbar">
+          <p className="px-3.5 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+            Digital Store
+          </p>
+          {CATEGORIES.map((cat) => {
+            const cnt = categoryCounts[cat.id] || 0;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => runNavAction(() => openCategoryPage?.(cat.id))}
+                className={menuItemClass}
+              >
+                <span className="truncate">{cat.name}</span>
+                {cnt > 0 && (
+                  <span className="text-[11px] font-semibold text-[#2f7572] tabular-nums shrink-0">
+                    {cnt}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+
+          <div className="my-1.5 border-t border-slate-100" />
+
+          <p className="px-3.5 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+            Custom Services
+          </p>
+          {CUSTOM_TEMPLATE_CATEGORIES.map((cat) => {
+            const cnt = customCategoryCounts[cat.id] || 0;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() =>
+                  runNavAction(() => openCustomTemplatePage?.(cat.id))
+                }
+                className={menuItemClass}
+              >
+                <span className="truncate">{cat.name}</span>
+                {cnt > 0 && (
+                  <span className="text-[11px] font-semibold text-[#2f7572] tabular-nums shrink-0">
+                    {cnt}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      );
+    }
+
+    if (key === 'freelancers') {
+      const previewFreelancers = hasLiveFreelancers
+        ? freelancers.slice(0, 4)
+        : [];
+      return (
+        <div className="py-1.5 max-h-[70vh] overflow-y-auto thin-scrollbar">
+          <p className="px-3.5 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+            Browse by Domain
+          </p>
+          {CUSTOM_TEMPLATE_CATEGORIES.map((cat) => {
+            const cnt = customCategoryCounts[cat.id] || 0;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() =>
+                  runNavAction(() => openCustomTemplatePage?.(cat.id))
+                }
+                className={menuItemClass}
+              >
+                <span className="truncate">{cat.name}</span>
+                {cnt > 0 && (
+                  <span className="text-[11px] font-semibold text-[#2f7572] tabular-nums shrink-0">
+                    {cnt}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+
+          {previewFreelancers.length > 0 && (
+            <>
+              <div className="my-1.5 border-t border-slate-100" />
+              <p className="px-3.5 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+                Active Freelancers
+              </p>
+              {previewFreelancers.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() =>
+                    runNavAction(() => openFreelancerDetailsPage?.(f))
+                  }
+                  className={menuItemClass}
+                >
+                  <span className="truncate">{f.name}</span>
+                  <span className="text-[11px] text-slate-400 truncate max-w-[90px] shrink-0">
+                    {f.role}
+                  </span>
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() =>
+                  runNavAction(() => goHome('freelancers-section'))
+                }
+                className="w-full px-3.5 py-2 mt-0.5 text-[12px] font-semibold text-[#2f7572] hover:bg-[#f4fbfa] transition-colors text-left border-t border-slate-100 cursor-pointer"
+              >
+                View All ({freelancers.length})
+              </button>
+            </>
+          )}
+        </div>
+      );
+    }
+
+    if (key === 'about') {
+      return (
+        <div className="py-1.5">
+          {aboutItems.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => runNavAction(item.action)}
+              className={menuItemClass}
+            >
+              <span>{item.label}</span>
+            </button>
+          ))}
+        </div>
+      );
+    }
+
+    return null;
+  };
+
+  const renderSearchResultsPanel = () => {
+    if (!navSearchOpen) return null;
+
+    if (!trimmedQuery) {
+      return (
+        <div className="p-3.5 space-y-2.5">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+            Quick Search
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {QUICK_SEARCH_TOPICS.map((topic) => (
+              <button
+                key={topic}
+                type="button"
+                onClick={() => {
+                  setHeroQuery?.(topic);
+                  focusActiveSearchInput();
+                }}
+                className="px-3 py-1 rounded-full bg-[#f4f9f8] hover:bg-[#ebf6f5] border border-[#dceae8] text-xs font-medium text-[#2f7572] transition-colors cursor-pointer"
+              >
+                {topic}
+              </button>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    if (searchResults.totalCount === 0) {
+      return (
+        <div className="px-4 py-6 text-center text-xs text-slate-500">
+          No matches found for &ldquo;{trimmedQuery}&rdquo;
+        </div>
+      );
+    }
+
+    return (
+      <div className="py-1.5 max-h-[60vh] overflow-y-auto thin-scrollbar">
+        {searchResults.products.length > 0 && (
+          <div>
+            <p className="px-3.5 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+              Templates & Notes
+            </p>
+            {searchResults.products.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => runNavAction(() => openProductPage?.(p))}
+                className={menuItemClass}
+              >
+                <span className="truncate">{p.title}</span>
+                <span className="text-[11px] font-semibold text-[#2f7572] shrink-0">
+                  {Number(p.price) === 0 ? 'Free' : `₹${p.price}`}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {(searchResults.categories.length > 0 ||
+          searchResults.customServices.length > 0) && (
+          <div className={searchResults.products.length > 0 ? 'mt-1 pt-1 border-t border-slate-100' : ''}>
+            <p className="px-3.5 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+              Categories & Services
+            </p>
+            {searchResults.categories.map((cat) => (
+              <button
+                key={`c-${cat.id}`}
+                type="button"
+                onClick={() => runNavAction(() => openCategoryPage?.(cat.id))}
+                className={menuItemClass}
+              >
+                <span className="truncate">{cat.name}</span>
+                <span className="text-[10px] text-slate-400 shrink-0">Store</span>
+              </button>
+            ))}
+            {searchResults.customServices.map((svc) => (
+              <button
+                key={`s-${svc.id}`}
+                type="button"
+                onClick={() =>
+                  runNavAction(() => openCustomTemplatePage?.(svc.id))
+                }
+                className={menuItemClass}
+              >
+                <span className="truncate">{svc.name}</span>
+                <span className="text-[10px] text-slate-400 shrink-0">Custom</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {searchResults.freelancers.length > 0 && (
+          <div className="mt-1 pt-1 border-t border-slate-100">
+            <p className="px-3.5 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+              Freelancers
+            </p>
+            {searchResults.freelancers.map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() =>
+                  runNavAction(() => openFreelancerDetailsPage?.(f))
+                }
+                className={menuItemClass}
+              >
+                <span className="truncate">{f.name}</span>
+                <span className="inline-flex items-center gap-1 text-[11px] text-[#2f7572] shrink-0">
+                  <Star className="w-3 h-3 fill-[#2f7572] text-[#2f7572]" />
+                  <span>{Number(f.rating ?? 5).toFixed(1)}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
     <>
       <header
-        className={`fixed top-0 left-0 right-0 z-50 ${
-          isTransparentNav
-            ? 'bg-transparent border-b border-transparent transition-colors duration-200'
-            : mobileMenuOpen
-              ? 'bg-white border-b border-[#e5eeee]'
-              : 'bg-white/95 backdrop-blur-md border-b border-[#e5eeee] transition-colors duration-200'
+        className={`fixed top-0 left-0 right-0 z-50 transition-colors duration-200 ${
+          mobileMenuOpen
+            ? 'bg-white border-b border-[#e5eeee]'
+            : isTransparentNav
+              ? 'bg-transparent border-b border-transparent'
+              : 'bg-white/95 backdrop-blur-md border-b border-[#e5eeee]'
         }`}
       >
-        <div className="relative max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between">
-          {/* Left: Mobile Sidebar Trigger + Desktop Wordmark */}
-          <div className="flex items-center">
+        <div
+          ref={searchAreaRef}
+          className="relative max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-2"
+        >
+          {/* Left: Mobile Sidebar Trigger + Sliding Mobile FYVORA Wordmark + Desktop Wordmark */}
+          <div className="flex items-center min-w-0 shrink-0">
             <button
               type="button"
               onClick={() => {
                 setAccountMenuOpen(false);
+                setNavSearchOpen(false);
                 setMobileMenuOpen((v) => !v);
               }}
               aria-label="Toggle sidebar menu"
               aria-expanded={mobileMenuOpen}
-              className="md:hidden -ml-1 p-1.5 text-[#2f7572] hover:opacity-75 transition-opacity inline-flex items-center justify-center focus:outline-none"
+              className="md:hidden -ml-1 p-1.5 text-[#2f7572] hover:opacity-75 transition-opacity inline-flex items-center justify-center focus:outline-none shrink-0"
             >
               <span className="relative w-5 h-[15px]" aria-hidden="true">
                 <span
@@ -83,10 +616,28 @@ export default function Navbar({
               </span>
             </button>
 
+            {/* Mobile: FYVORA glides in next to menu when scrolled past hero (hides smoothly when Search expands) */}
             <button
               type="button"
-              onClick={() => goHome()}
-              className="hidden md:flex items-center focus:outline-none group"
+              onClick={() => runNavAction(() => goHome())}
+              aria-hidden={!isPastHero || navSearchOpen}
+              tabIndex={isPastHero && !navSearchOpen ? 0 : -1}
+              className={`md:hidden flex items-center overflow-hidden whitespace-nowrap transition-all duration-300 ease-out focus:outline-none ${
+                isPastHero && !navSearchOpen
+                  ? 'max-w-[100px] opacity-100 translate-x-0 ml-1.5'
+                  : 'max-w-0 opacity-0 -translate-x-2 pointer-events-none ml-0'
+              }`}
+            >
+              <span className="text-[17px] font-bold uppercase tracking-wider text-[#2f7572]">
+                FYVORA
+              </span>
+            </button>
+
+            {/* Desktop Wordmark */}
+            <button
+              type="button"
+              onClick={() => runNavAction(() => goHome())}
+              className="hidden md:flex items-center focus:outline-none group cursor-pointer"
             >
               <span className="text-xl sm:text-2xl font-bold uppercase tracking-wider text-[#2f7572] group-hover:opacity-85 transition-opacity">
                 FYVORA
@@ -94,67 +645,209 @@ export default function Navbar({
             </button>
           </div>
 
-          {/* Mobile Center Wordmark */}
+          {/* Mobile Center Wordmark (visible at top of Hero; smoothly glides left & fades when scrolled) */}
           <button
             type="button"
-            onClick={() => goHome()}
-            className="md:hidden absolute left-1/2 -translate-x-1/2 flex items-center focus:outline-none group"
+            onClick={() => runNavAction(() => goHome())}
+            aria-hidden={isPastHero}
+            tabIndex={isPastHero ? -1 : 0}
+            className={`md:hidden absolute left-1/2 -translate-x-1/2 flex items-center whitespace-nowrap transition-all duration-300 ease-out focus:outline-none ${
+              isPastHero
+                ? 'opacity-0 -translate-x-[calc(50%+36px)] scale-95 pointer-events-none'
+                : 'opacity-100 -translate-x-1/2 scale-100'
+            }`}
           >
-            <span className="text-xl font-bold uppercase tracking-wider text-[#2f7572] group-hover:opacity-85 transition-opacity">
+            <span className="text-xl font-bold uppercase tracking-wider text-[#2f7572]">
               FYVORA
             </span>
           </button>
 
-          {/* Desktop Navigation */}
-          <nav className="hidden md:flex items-center gap-7 text-sm font-medium">
-            <button
-              onClick={() => goHome()}
-              className={`pb-0.5 transition-colors ${
-                activePage === 'home'
-                  ? 'text-[#2f7572] border-b-2 border-[#5cbdb9]'
-                  : 'text-slate-700 hover:text-[#2f7572]'
-              }`}
-            >
-              Home
-            </button>
-            <button
-              onClick={() => goHome('services-section')}
-              className={`pb-0.5 transition-colors ${
-                activePage === 'shop' ||
-                activePage === 'category' ||
-                activePage === 'custom-template'
-                  ? 'text-[#2f7572] border-b-2 border-[#5cbdb9]'
-                  : 'text-slate-700 hover:text-[#2f7572]'
-              }`}
-            >
-              Our Services
-            </button>
-            <button
-              onClick={() => goHome('freelancers-section')}
-              className="text-slate-700 hover:text-[#2f7572] transition-colors"
-            >
-              Know Our Freelancers
-            </button>
-            <button
-              onClick={() => openAboutPage()}
-              className={`pb-0.5 transition-colors ${
-                activePage === 'about'
-                  ? 'text-[#2f7572] border-b-2 border-[#5cbdb9]'
-                  : 'text-slate-700 hover:text-[#2f7572]'
-              }`}
-            >
-              About Fyvora
-            </button>
+          {/* Mobile Scroll-Activated Expanding Search Bar */}
+          <div
+            className={`md:hidden flex-1 min-w-0 flex justify-end transition-all duration-300 ease-out ${
+              isPastHero && !mobileMenuOpen
+                ? 'opacity-100 scale-100'
+                : 'opacity-0 scale-95 pointer-events-none'
+            }`}
+          >
+            {navSearchOpen ? (
+              <form
+                onSubmit={handleSearchSubmit}
+                className="w-full h-10 rounded-full bg-white border border-[#2f7572] ring-2 ring-[#2f7572]/10 pl-3 pr-1.5 flex items-center gap-2 transition-all duration-300 ease-out"
+              >
+                <Search className="w-4 h-4 text-[#2f7572] shrink-0" />
+                <input
+                  ref={mobileSearchInputRef}
+                  type="text"
+                  value={heroQuery}
+                  onChange={(e) => setHeroQuery?.(e.target.value)}
+                  placeholder="Search templates, notes..."
+                  aria-label="Search Fyvora"
+                  className="w-full min-w-0 bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (heroQuery) {
+                      setHeroQuery?.('');
+                      focusActiveSearchInput();
+                    } else {
+                      closeNavSearch();
+                    }
+                  }}
+                  aria-label={heroQuery ? 'Clear search' : 'Close search'}
+                  className="w-7 h-7 rounded-full text-slate-500 hover:bg-slate-100 inline-flex items-center justify-center shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </form>
+            ) : (
+              <button
+                type="button"
+                onClick={openNavSearch}
+                aria-label="Search Fyvora"
+                className="h-9 w-full max-w-[148px] rounded-full bg-[#f4f9f8] border border-[#dceae8] hover:border-[#5cbdb9] px-3 flex items-center gap-2 text-left text-xs font-medium text-slate-500 transition-all duration-300 ease-out cursor-pointer"
+              >
+                <Search className="w-3.5 h-3.5 text-[#2f7572] shrink-0" />
+                <span className="truncate">Search...</span>
+              </button>
+            )}
+          </div>
+
+          {/* Desktop Navigation: Classic Capsule Pill Tray (smoothly yields when desktop search expands) */}
+          <nav
+            aria-label="Primary Navigation"
+            onMouseLeave={scheduleCloseHoverNav}
+            className={`hidden md:flex items-center gap-1 p-1 rounded-full border transition-all duration-300 ease-out ${
+              navSearchOpen
+                ? 'opacity-0 scale-95 pointer-events-none absolute left-1/2 -translate-x-1/2'
+                : 'opacity-100 scale-100'
+            } ${
+              isTransparentNav
+                ? 'bg-white/75 backdrop-blur-md border-white/90 shadow-[0_8px_24px_-12px_rgba(15,23,42,0.22)]'
+                : 'bg-[#f4f9f8] border-[#dceae8] shadow-[0_2px_10px_-6px_rgba(47,117,114,0.18)]'
+            }`}
+          >
+            {navItems.map((item) => {
+              const isOpen = hoveredNav === item.key;
+              return (
+                <div
+                  key={item.key}
+                  className="relative"
+                  onMouseEnter={() => openHoverNav(item.key)}
+                  onMouseLeave={scheduleCloseHoverNav}
+                >
+                  <button
+                    type="button"
+                    onFocus={() => openHoverNav(item.key)}
+                    onClick={item.onClick}
+                    aria-expanded={isOpen}
+                    aria-haspopup="menu"
+                    className={`px-4 py-1.5 rounded-full text-[13px] font-semibold inline-flex items-center gap-1.5 transition-all duration-150 cursor-pointer whitespace-nowrap ${
+                      item.isActive
+                        ? 'bg-[#2f7572] text-white shadow-sm'
+                        : isOpen
+                          ? 'bg-[#e3f2f0] text-[#2f7572]'
+                          : 'text-slate-700 hover:bg-[#e8f4f3] hover:text-[#2f7572]'
+                    }`}
+                  >
+                    <span>{item.label}</span>
+                    <ChevronDown
+                      className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                        isOpen ? 'rotate-180' : ''
+                      } ${
+                        item.isActive
+                          ? 'text-white/85'
+                          : isOpen
+                            ? 'text-[#2f7572]'
+                            : 'text-slate-400'
+                      }`}
+                    />
+                  </button>
+
+                  {/* Anchored Simple Vertical Slide-Down Dropdown */}
+                  <div
+                    onMouseEnter={cancelCloseTimer}
+                    onMouseLeave={scheduleCloseHoverNav}
+                    className={`absolute left-0 top-full pt-2.5 z-50 transition-all duration-200 ease-out origin-top ${
+                      item.key === 'services' || item.key === 'freelancers'
+                        ? 'w-64'
+                        : 'w-56'
+                    } ${
+                      isOpen
+                        ? 'opacity-100 translate-y-0 pointer-events-auto'
+                        : 'opacity-0 -translate-y-1.5 pointer-events-none'
+                    }`}
+                    aria-hidden={!isOpen}
+                  >
+                    <div className="rounded-xl bg-white border border-[#dceae8] shadow-[0_14px_34px_-12px_rgba(15,23,42,0.18)] overflow-hidden">
+                      {renderDropdownContent(item.key)}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </nav>
 
-          {/* Top-Right Actions: Login Icon (logged out) or Account Menu (logged in) */}
-          <div className="flex items-center gap-2 sm:gap-2.5">
+          {/* Desktop Expanded Search Bar (centered smoothly when clicked) */}
+          {navSearchOpen && (
+            <form
+              onSubmit={handleSearchSubmit}
+              className="hidden md:flex flex-1 max-w-lg mx-auto h-10 rounded-full bg-white border border-[#2f7572] ring-2 ring-[#2f7572]/10 pl-4 pr-1.5 items-center gap-2.5 transition-all duration-300 ease-out"
+            >
+              <Search className="w-4 h-4 text-[#2f7572] shrink-0" />
+              <input
+                ref={desktopSearchInputRef}
+                type="text"
+                value={heroQuery}
+                onChange={(e) => setHeroQuery?.(e.target.value)}
+                placeholder="Search coding kits, resumes, PPTs..."
+                aria-label="Search Fyvora"
+                className="w-full min-w-0 bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  if (heroQuery) {
+                    setHeroQuery?.('');
+                    focusActiveSearchInput();
+                  } else {
+                    closeNavSearch();
+                  }
+                }}
+                aria-label={heroQuery ? 'Clear search' : 'Close search'}
+                className="w-7 h-7 rounded-full text-slate-500 hover:bg-slate-100 inline-flex items-center justify-center shrink-0 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </form>
+          )}
+
+          {/* Top-Right Actions: Desktop Compact Search Icon (past hero) + Account / Login */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={openNavSearch}
+              aria-label="Open search"
+              tabIndex={isPastHero && !navSearchOpen ? 0 : -1}
+              className={`hidden md:inline-flex items-center gap-1.5 h-9 rounded-full border border-[#dceae8] bg-[#f4f9f8] hover:border-[#5cbdb9] text-xs font-semibold text-[#2f7572] overflow-hidden whitespace-nowrap transition-all duration-300 ease-out cursor-pointer ${
+                isPastHero && !navSearchOpen
+                  ? 'max-w-[110px] px-3 opacity-100 scale-100'
+                  : 'max-w-0 px-0 opacity-0 scale-90 pointer-events-none border-transparent'
+              }`}
+            >
+              <Search className="w-3.5 h-3.5 shrink-0" />
+              <span>Search</span>
+            </button>
+
             {currentUser ? (
               <div className="relative" ref={accountMenuRef}>
                 <button
                   type="button"
                   onClick={() => {
                     setMobileMenuOpen(false);
+                    setHoveredNav(null);
+                    setNavSearchOpen(false);
                     setAccountMenuOpen((v) => !v);
                   }}
                   aria-label="Account"
@@ -176,7 +869,7 @@ export default function Navbar({
                 </button>
 
                 {accountMenuOpen && (
-                  <div className="absolute right-0 top-full mt-2 w-60 max-w-[calc(100vw-2rem)] rounded-xl bg-white shadow-[0_14px_38px_-10px_rgba(15,23,42,0.16)] py-2 z-50">
+                  <div className="absolute right-0 top-full mt-2 w-60 max-w-[calc(100vw-2rem)] rounded-xl bg-white border border-[#dceae8] shadow-[0_14px_38px_-10px_rgba(15,23,42,0.16)] py-2 z-50">
                     <div className="px-4 py-2.5 border-b border-slate-100">
                       <p className="text-sm font-semibold text-slate-900 break-words leading-snug">
                         {currentUser.name}
@@ -347,6 +1040,13 @@ export default function Navbar({
               </button>
             )}
           </div>
+
+          {/* Live Results Panel for Expanded Navbar Search (mobile + desktop) */}
+          {navSearchOpen && (
+            <div className="absolute left-3.5 right-3.5 md:left-1/2 md:right-auto md:-translate-x-1/2 md:w-full md:max-w-lg top-full mt-1.5 rounded-xl bg-white border border-[#dceae8] shadow-[0_18px_40px_-14px_rgba(15,23,42,0.22)] z-50 overflow-hidden">
+              {renderSearchResultsPanel()}
+            </div>
+          )}
         </div>
       </header>
 
@@ -360,48 +1060,221 @@ export default function Navbar({
           />
           <aside className="md:hidden fixed top-16 sm:top-20 left-0 bottom-0 w-72 max-w-[82vw] bg-white border-r border-[#e5eeee] px-4 py-5 flex flex-col justify-between overflow-y-auto shadow-[8px_8px_24px_-16px_rgba(47,117,114,0.16)] z-40">
             <div className="space-y-1.5">
-              <button
-                onClick={() => goHome()}
-                className={`block w-full text-left px-3 py-2.5 rounded-lg text-sm transition-colors ${
-                  activePage === 'home'
-                    ? 'bg-[#ebf6f5] text-[#2f7572] font-semibold'
-                    : 'font-medium text-slate-700 hover:bg-[#ebf6f5] hover:text-[#2f7572]'
-                }`}
-              >
-                Home
-              </button>
-              <button
-                onClick={() => goHome('services-section')}
-                className={`block w-full text-left px-3 py-2.5 rounded-lg text-sm transition-colors ${
-                  activePage === 'shop'
-                    ? 'bg-[#ebf6f5] text-[#2f7572] font-semibold'
-                    : 'font-medium text-slate-700 hover:bg-[#ebf6f5] hover:text-[#2f7572]'
-                }`}
-              >
-                Our Services
-              </button>
-              <button
-                onClick={() => goHome('freelancers-section')}
-                className="block w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-[#ebf6f5] hover:text-[#2f7572] transition-colors"
-              >
-                Know Our Freelancers
-              </button>
-              <button
-                onClick={() => openAboutPage()}
-                className={`block w-full text-left px-3 py-2.5 rounded-lg text-sm transition-colors ${
-                  activePage === 'about'
-                    ? 'bg-[#ebf6f5] text-[#2f7572] font-semibold'
-                    : 'font-medium text-slate-700 hover:bg-[#ebf6f5] hover:text-[#2f7572]'
-                }`}
-              >
-                About Fyvora
-              </button>
+              {/* Home Accordion */}
+              <div>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => runNavAction(() => goHome())}
+                    className={`flex-1 text-left px-3 py-2.5 rounded-lg text-sm transition-colors ${
+                      activePage === 'home'
+                        ? 'bg-[#ebf6f5] text-[#2f7572] font-semibold'
+                        : 'font-medium text-slate-700 hover:bg-[#ebf6f5] hover:text-[#2f7572]'
+                    }`}
+                  >
+                    Home
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setMobileSection((s) => (s === 'home' ? null : 'home'))
+                    }
+                    aria-label="Toggle Home sections"
+                    className="p-2 rounded-lg text-slate-400 hover:text-[#2f7572] hover:bg-[#f4fbfa]"
+                  >
+                    <ChevronDown
+                      className={`w-4 h-4 transition-transform ${
+                        mobileSection === 'home' ? 'rotate-180 text-[#2f7572]' : ''
+                      }`}
+                    />
+                  </button>
+                </div>
+                {mobileSection === 'home' && (
+                  <div className="pl-3 mt-1 space-y-1 border-l-2 border-[#dceae8] ml-3">
+                    {homeSections.map((sec) => (
+                      <button
+                        key={sec.id}
+                        type="button"
+                        onClick={() => runNavAction(sec.action)}
+                        className="block w-full text-left px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:bg-[#f4fbfa] hover:text-[#2f7572]"
+                      >
+                        {sec.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Our Services Accordion */}
+              <div>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => runNavAction(() => goHome('services-section'))}
+                    className={`flex-1 text-left px-3 py-2.5 rounded-lg text-sm transition-colors ${
+                      activePage === 'shop'
+                        ? 'bg-[#ebf6f5] text-[#2f7572] font-semibold'
+                        : 'font-medium text-slate-700 hover:bg-[#ebf6f5] hover:text-[#2f7572]'
+                    }`}
+                  >
+                    Our Services
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setMobileSection((s) =>
+                        s === 'services' ? null : 'services'
+                      )
+                    }
+                    aria-label="Toggle Services categories"
+                    className="p-2 rounded-lg text-slate-400 hover:text-[#2f7572] hover:bg-[#f4fbfa]"
+                  >
+                    <ChevronDown
+                      className={`w-4 h-4 transition-transform ${
+                        mobileSection === 'services'
+                          ? 'rotate-180 text-[#2f7572]'
+                          : ''
+                      }`}
+                    />
+                  </button>
+                </div>
+                {mobileSection === 'services' && (
+                  <div className="pl-3 mt-1 space-y-1 border-l-2 border-[#dceae8] ml-3">
+                    {CATEGORIES.map((cat) => (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() =>
+                          runNavAction(() => openCategoryPage?.(cat.id))
+                        }
+                        className="block w-full text-left px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:bg-[#f4fbfa] hover:text-[#2f7572]"
+                      >
+                        {cat.name}
+                      </button>
+                    ))}
+                    <div className="pt-1 border-t border-[#eef5f4] mt-1">
+                      {CUSTOM_TEMPLATE_CATEGORIES.map((cat) => (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          onClick={() =>
+                            runNavAction(() => openCustomTemplatePage?.(cat.id))
+                          }
+                          className="block w-full text-left px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:bg-[#f4fbfa] hover:text-[#2f7572]"
+                        >
+                          {cat.name}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Know Our Freelancers Accordion */}
+              <div>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      runNavAction(() =>
+                        goHome(
+                          hasLiveFreelancers
+                            ? 'freelancers-section'
+                            : 'custom-template-section'
+                        )
+                      )
+                    }
+                    className="flex-1 text-left px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-[#ebf6f5] hover:text-[#2f7572] transition-colors"
+                  >
+                    Know Our Freelancers
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setMobileSection((s) =>
+                        s === 'freelancers' ? null : 'freelancers'
+                      )
+                    }
+                    aria-label="Toggle Freelancer domains"
+                    className="p-2 rounded-lg text-slate-400 hover:text-[#2f7572] hover:bg-[#f4fbfa]"
+                  >
+                    <ChevronDown
+                      className={`w-4 h-4 transition-transform ${
+                        mobileSection === 'freelancers'
+                          ? 'rotate-180 text-[#2f7572]'
+                          : ''
+                      }`}
+                    />
+                  </button>
+                </div>
+                {mobileSection === 'freelancers' && (
+                  <div className="pl-3 mt-1 space-y-1 border-l-2 border-[#dceae8] ml-3">
+                    {CUSTOM_TEMPLATE_CATEGORIES.map((cat) => (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() =>
+                          runNavAction(() => openCustomTemplatePage?.(cat.id))
+                        }
+                        className="block w-full text-left px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:bg-[#f4fbfa] hover:text-[#2f7572]"
+                      >
+                        {cat.name}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* About Fyvora Accordion */}
+              <div>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => runNavAction(() => openAboutPage())}
+                    className={`flex-1 text-left px-3 py-2.5 rounded-lg text-sm transition-colors ${
+                      activePage === 'about'
+                        ? 'bg-[#ebf6f5] text-[#2f7572] font-semibold'
+                        : 'font-medium text-slate-700 hover:bg-[#ebf6f5] hover:text-[#2f7572]'
+                    }`}
+                  >
+                    About Fyvora
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setMobileSection((s) => (s === 'about' ? null : 'about'))
+                    }
+                    aria-label="Toggle About links"
+                    className="p-2 rounded-lg text-slate-400 hover:text-[#2f7572] hover:bg-[#f4fbfa]"
+                  >
+                    <ChevronDown
+                      className={`w-4 h-4 transition-transform ${
+                        mobileSection === 'about' ? 'rotate-180 text-[#2f7572]' : ''
+                      }`}
+                    />
+                  </button>
+                </div>
+                {mobileSection === 'about' && (
+                  <div className="pl-3 mt-1 space-y-1 border-l-2 border-[#dceae8] ml-3">
+                    {aboutItems.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => runNavAction(item.action)}
+                        className="block w-full text-left px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:bg-[#f4fbfa] hover:text-[#2f7572]"
+                      >
+                        {item.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
 
             {!currentUser && (
               <div className="pt-4">
                 <button
-                  onClick={() => openLoginPage('login')}
+                  onClick={() => runNavAction(() => openLoginPage('login'))}
                   className="w-full py-2.5 rounded-full bg-[#2f7572] hover:bg-[#245e5b] text-white text-sm font-semibold transition-colors"
                 >
                   Login

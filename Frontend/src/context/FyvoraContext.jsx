@@ -3061,6 +3061,16 @@ export function FyvoraProvider({ children }) {
             openFreelancersChatPage={openFreelancersChatPage}
             openAboutPage={openAboutPage}
             openDevPortalPage={openDevPortalPage}
+            openCategoryPage={openCategoryPage}
+            openCustomTemplatePage={openCustomTemplatePage}
+            openFreelancerDetailsPage={openFreelancerDetailsPage}
+            openProductPage={openProductPage}
+            products={products}
+            heroQuery={heroQuery}
+            setHeroQuery={setHeroQuery}
+            categoryCounts={categoryCounts}
+            customCategoryCounts={customCategoryCounts}
+            freelancers={freelancers}
             wishlistCount={wishlistProducts.length}
             purchasedCount={purchasedProducts.length}
             myProjectsCount={
