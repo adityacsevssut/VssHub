@@ -276,3 +276,479 @@
   animation-timing-function: linear;
   animation-fill-mode: forwards;
 }
+
+/* =========================================================
+   Why to Choose Fyvora — Layered Living Illustrations
+   All animations are GPU-composited (transform / opacity)
+   and respect prefers-reduced-motion.
+   ========================================================= */
+
+@keyframes fyvora-illus-breathe {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scaleY(1);
+  }
+  50% {
+    transform: translate3d(0, -3px, 0) scaleY(1.022);
+  }
+}
+
+@keyframes fyvora-illus-float {
+  0%,
+  100% {
+    transform: translate3d(0, 2px, 0) scale(0.98);
+  }
+  50% {
+    transform: translate3d(0, -18px, 0) scale(1.09);
+  }
+}
+
+@keyframes fyvora-illus-float-badge {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(-7deg) scale(0.97);
+  }
+  50% {
+    transform: translate3d(0, -5px, 0) rotate(7deg) scale(1.13);
+  }
+}
+
+@keyframes fyvora-illus-medal-sway {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(-6deg) scale(0.99);
+  }
+  50% {
+    transform: translate3d(0, -16px, 0) rotate(6deg) scale(1.07);
+  }
+}
+
+@keyframes fyvora-illus-twinkle {
+  0%,
+  100% {
+    opacity: 0.16;
+    transform: scale(0.45) rotate(-18deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.42) rotate(18deg);
+  }
+}
+
+@keyframes fyvora-illus-glow {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.84);
+  }
+  50% {
+    opacity: 0.78;
+    transform: scale(1.34);
+  }
+}
+
+@keyframes fyvora-illus-ripple {
+  0% {
+    opacity: 0.85;
+    transform: scale(0.86);
+  }
+  70% {
+    opacity: 0.18;
+    transform: scale(1.52);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.66);
+  }
+}
+
+@keyframes fyvora-illus-tick {
+  0%,
+  100% {
+    transform: rotate(-6deg) translate3d(0, 0, 0);
+  }
+  25% {
+    transform: rotate(5deg) translate3d(0, -10px, 0);
+  }
+  50% {
+    transform: rotate(6deg) translate3d(0, 0, 0);
+  }
+  75% {
+    transform: rotate(-5deg) translate3d(0, -10px, 0);
+  }
+}
+
+@keyframes fyvora-illus-steam {
+  0% {
+    opacity: 0;
+    transform: translate3d(-4px, 8px, 0) scaleY(0.75);
+  }
+  22% {
+    opacity: 0.92;
+  }
+  65% {
+    opacity: 0.72;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(10px, -64px, 0) scaleY(1.28);
+  }
+}
+
+@keyframes fyvora-illus-coin-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.45);
+  }
+  25% {
+    opacity: 1;
+    transform: translate3d(0, -14px, 0) scale(1.18);
+  }
+  70% {
+    opacity: 0.85;
+    transform: translate3d(0, -40px, 0) scale(0.95);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -60px, 0) scale(0.4);
+  }
+}
+
+@keyframes fyvora-illus-node-ring {
+  0% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  18% {
+    opacity: 0.95;
+    transform: scale(1.15);
+  }
+  58%,
+  100% {
+    opacity: 0;
+    transform: scale(2.05);
+  }
+}
+
+@keyframes fyvora-illus-node-core {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  30% {
+    opacity: 0.95;
+    transform: scale(1.3);
+  }
+  60% {
+    opacity: 0.1;
+    transform: scale(0.7);
+  }
+}
+
+@keyframes fyvora-illus-signal-flow {
+  0% {
+    stroke-dashoffset: 118;
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  78% {
+    opacity: 0.98;
+  }
+  100% {
+    stroke-dashoffset: -22;
+    opacity: 0;
+  }
+}
+
+@keyframes fyvora-illus-dot-drift {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: translate3d(0, 4px, 0) scale(0.75);
+  }
+  50% {
+    opacity: 1;
+    transform: translate3d(0, -18px, 0) scale(1.38);
+  }
+}
+
+.fyvora-illus-breathe {
+  animation: fyvora-illus-breathe 3.4s ease-in-out infinite;
+  will-change: transform;
+}
+
+.fyvora-illus-float {
+  animation: fyvora-illus-float 2.6s ease-in-out infinite;
+  will-change: transform;
+}
+
+.fyvora-illus-float-badge {
+  animation: fyvora-illus-float-badge 2.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+.fyvora-illus-medal-sway {
+  animation: fyvora-illus-medal-sway 2.6s ease-in-out infinite;
+  will-change: transform;
+}
+
+.fyvora-illus-twinkle {
+  animation: fyvora-illus-twinkle 1.9s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+
+.fyvora-illus-glow {
+  animation: fyvora-illus-glow 2.6s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.fyvora-illus-ripple {
+  animation: fyvora-illus-ripple 2.4s ease-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+
+.fyvora-illus-tick {
+  animation: fyvora-illus-tick 1.9s ease-in-out infinite;
+  will-change: transform;
+}
+
+.fyvora-illus-steam {
+  animation: fyvora-illus-steam 2.5s ease-out infinite;
+  will-change: transform, opacity;
+}
+
+.fyvora-illus-coin-rise {
+  animation: fyvora-illus-coin-rise 2.2s ease-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+
+.fyvora-illus-node-ring {
+  animation: fyvora-illus-node-ring 2.6s ease-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+
+.fyvora-illus-node-core {
+  animation: fyvora-illus-node-core 2.6s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+
+.fyvora-illus-signal-flow {
+  animation: fyvora-illus-signal-flow 2.5s linear infinite;
+  will-change: stroke-dashoffset, opacity;
+}
+
+.fyvora-illus-dot-drift {
+  animation: fyvora-illus-dot-drift 2.4s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+
+@keyframes fyvora-illus-slide-x {
+  0%,
+  100% {
+    transform: translate3d(-12px, 0, 0);
+  }
+  50% {
+    transform: translate3d(14px, 0, 0);
+  }
+}
+
+@keyframes fyvora-illus-plane-fly {
+  0%,
+  100% {
+    transform: translate3d(-14px, 10px, 0) rotate(-6deg) scale(0.96);
+  }
+  50% {
+    transform: translate3d(18px, -16px, 0) rotate(5deg) scale(1.08);
+  }
+}
+
+@keyframes fyvora-illus-pencil-bob {
+  0%,
+  100% {
+    transform: translate3d(-12px, 10px, 0) rotate(-3deg);
+  }
+  50% {
+    transform: translate3d(6px, -10px, 0) rotate(3deg);
+  }
+}
+
+@keyframes fyvora-illus-card-float {
+  0%,
+  100% {
+    transform: translate3d(0, 4px, 0) scale(0.985);
+  }
+  50% {
+    transform: translate3d(0, -14px, 0) scale(1.03);
+  }
+}
+
+.fyvora-illus-slide-x {
+  animation: fyvora-illus-slide-x 2.8s ease-in-out infinite;
+  will-change: transform;
+}
+
+.fyvora-illus-plane-fly {
+  animation: fyvora-illus-plane-fly 2.7s ease-in-out infinite;
+  will-change: transform;
+}
+
+.fyvora-illus-pencil-bob {
+  animation: fyvora-illus-pencil-bob 2.6s ease-in-out infinite;
+  will-change: transform;
+}
+
+.fyvora-illus-card-float {
+  animation: fyvora-illus-card-float 3s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* =========================================================
+   Single-Image Category Cards — Hero-Style Ken Burns Motion
+   ========================================================= */
+
+@keyframes fyvora-kenburns-1 {
+  0%,
+  100% {
+    transform: scale(1.02) translate3d(0%, 0%, 0);
+  }
+  50% {
+    transform: scale(1.14) translate3d(-2.6%, -1.8%, 0);
+  }
+}
+
+@keyframes fyvora-kenburns-2 {
+  0%,
+  100% {
+    transform: scale(1.13) translate3d(2.2%, -1.4%, 0);
+  }
+  50% {
+    transform: scale(1.02) translate3d(-1.6%, 1.2%, 0);
+  }
+}
+
+@keyframes fyvora-kenburns-3 {
+  0%,
+  100% {
+    transform: scale(1.02) translate3d(-1.8%, 1.4%, 0);
+  }
+  50% {
+    transform: scale(1.14) translate3d(2.4%, -1.6%, 0);
+  }
+}
+
+@keyframes fyvora-kenburns-4 {
+  0%,
+  100% {
+    transform: scale(1.14) translate3d(-2%, 1.4%, 0);
+  }
+  50% {
+    transform: scale(1.03) translate3d(1.8%, -1.2%, 0);
+  }
+}
+
+@keyframes fyvora-card-sheen {
+  0% {
+    transform: translate3d(-150%, 0, 0) skewX(-22deg);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.42;
+  }
+  42% {
+    transform: translate3d(250%, 0, 0) skewX(-22deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(250%, 0, 0) skewX(-22deg);
+    opacity: 0;
+  }
+}
+
+.fyvora-kenburns-1 {
+  animation: fyvora-kenburns-1 9s ease-in-out infinite;
+  will-change: transform;
+}
+
+.fyvora-kenburns-2 {
+  animation: fyvora-kenburns-2 10.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+.fyvora-kenburns-3 {
+  animation: fyvora-kenburns-3 9.6s ease-in-out infinite;
+  will-change: transform;
+}
+
+.fyvora-kenburns-4 {
+  animation: fyvora-kenburns-4 10.8s ease-in-out infinite;
+  will-change: transform;
+}
+
+.fyvora-card-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 48%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.36),
+    rgba(92, 189, 185, 0.14),
+    transparent
+  );
+  animation: fyvora-card-sheen 7.5s ease-in-out infinite;
+  animation-delay: var(--sheen-delay, 0s);
+  pointer-events: none;
+  z-index: 4;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fyvora-illus-breathe,
+  .fyvora-illus-float,
+  .fyvora-illus-float-badge,
+  .fyvora-illus-medal-sway,
+  .fyvora-illus-twinkle,
+  .fyvora-illus-glow,
+  .fyvora-illus-ripple,
+  .fyvora-illus-tick,
+  .fyvora-illus-steam,
+  .fyvora-illus-coin-rise,
+  .fyvora-illus-node-ring,
+  .fyvora-illus-node-core,
+  .fyvora-illus-signal-flow,
+  .fyvora-illus-dot-drift,
+  .fyvora-illus-slide-x,
+  .fyvora-illus-plane-fly,
+  .fyvora-illus-pencil-bob,
+  .fyvora-illus-card-float,
+  .fyvora-kenburns-1,
+  .fyvora-kenburns-2,
+  .fyvora-kenburns-3,
+  .fyvora-kenburns-4,
+  .fyvora-card-sheen::after {
+    animation: none !important;
+  }
+  .fyvora-illus-steam,
+  .fyvora-illus-ripple,
+  .fyvora-illus-coin-rise,
+  .fyvora-illus-node-ring,
+  .fyvora-illus-node-core,
+  .fyvora-illus-signal-flow {
+    opacity: 0 !important;
+  }
+}

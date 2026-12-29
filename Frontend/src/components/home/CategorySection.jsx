@@ -17,25 +17,27 @@ export default function CategorySection({ categoryCounts, onSelectCategory }) {
 
       {/* Responsive Grid: 2 columns on mobile (2x2), 4 columns on md+ (4x1) */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
-        {CATEGORIES.map((cat) => {
+        {CATEGORIES.map((cat, idx) => {
           const count = categoryCounts[cat.id] || 0;
           const templateCountLabel =
             count > 0
               ? `${count} ${count === 1 ? 'Template' : 'Templates'}`
               : 'Adding soon';
+          const kbClass = `fyvora-kenburns-${(idx % 4) + 1}`;
 
           return (
             <button
               key={cat.id}
               type="button"
               onClick={() => onSelectCategory(cat.id)}
-              className="group relative aspect-[6/5] sm:aspect-[5/4] w-full text-left rounded-2xl border border-[#dceae8] hover:border-[#5cbdb9] bg-slate-900 overflow-hidden shadow-[0_10px_26px_-16px_rgba(15,23,42,0.28)] hover:shadow-[0_18px_36px_-14px_rgba(47,117,114,0.38)] hover:-translate-y-0.5 transition-all duration-300 cursor-pointer select-none"
+              style={{ '--sheen-delay': `${idx * 1.4}s` }}
+              className="group fyvora-card-sheen relative aspect-[6/5] sm:aspect-[5/4] w-full text-left rounded-2xl border border-[#dceae8] hover:border-[#5cbdb9] bg-slate-900 overflow-hidden shadow-[0_10px_26px_-16px_rgba(15,23,42,0.28)] hover:shadow-[0_18px_36px_-14px_rgba(47,117,114,0.38)] hover:-translate-y-0.5 transition-all duration-300 cursor-pointer select-none"
             >
-              {/* Full-bleed category showcase image */}
+              {/* Single full-bleed category image with smooth hero-style Ken Burns motion */}
               <img
                 src={cat.image}
                 alt={cat.name}
-                className="absolute inset-0 w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.05]"
+                className={`absolute inset-0 w-full h-full object-cover object-center ${kbClass}`}
               />
 
               {/* Classic bottom gradient scrim so overlaid title and count remain sharp */}

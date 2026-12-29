@@ -20,12 +20,13 @@ export default function CustomTemplateSection({
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
-        {CUSTOM_TEMPLATE_CATEGORIES.map((cat) => {
+        {CUSTOM_TEMPLATE_CATEGORIES.map((cat, idx) => {
           const count = customCategoryCounts[cat.id] || 0;
           const freelancerCountLabel =
             count > 0
               ? `${count} ${count === 1 ? 'Freelancer' : 'Freelancers'}`
               : 'Available shortly';
+          const kbClass = `fyvora-kenburns-${((idx + 2) % 4) + 1}`;
 
           return (
             <button
@@ -33,14 +34,18 @@ export default function CustomTemplateSection({
               type="button"
               onClick={() => onSelectCustomCategory(cat.id)}
               onContextMenu={(e) => e.preventDefault()}
-              className="group relative aspect-[6/5] sm:aspect-[5/4] w-full text-left rounded-2xl border border-[#dceae8] hover:border-[#5cbdb9] bg-slate-900 overflow-hidden shadow-[0_10px_26px_-16px_rgba(15,23,42,0.28)] hover:shadow-[0_18px_36px_-14px_rgba(47,117,114,0.38)] hover:-translate-y-0.5 transition-all duration-300 cursor-pointer select-none protected-media"
+              style={{ '--sheen-delay': `${idx * 1.4 + 0.7}s` }}
+              className="group fyvora-card-sheen relative aspect-[6/5] sm:aspect-[5/4] w-full text-left rounded-2xl border border-[#dceae8] hover:border-[#5cbdb9] bg-slate-900 overflow-hidden shadow-[0_10px_26px_-16px_rgba(15,23,42,0.28)] hover:shadow-[0_18px_36px_-14px_rgba(47,117,114,0.38)] hover:-translate-y-0.5 transition-all duration-300 cursor-pointer select-none protected-media"
             >
-              {/* Full-bleed protected service showcase image */}
-              <div className="absolute inset-0 w-full h-full">
+              {/* Single full-bleed protected service image with smooth hero-style Ken Burns motion */}
+              <div
+                className={`absolute inset-0 w-full h-full ${kbClass}`}
+                style={{ animationDelay: `${idx * 0.6}s` }}
+              >
                 <ProtectedImage
                   src={cat.image}
                   alt={cat.name}
-                  className="w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.05]"
+                  className="w-full h-full object-cover object-center"
                 />
               </div>
 
