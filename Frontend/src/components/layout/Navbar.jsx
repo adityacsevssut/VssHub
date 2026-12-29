@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronDown,
   FolderKanban,
@@ -59,7 +59,20 @@ export default function Navbar({
   handleLogout,
   setBagOpen,
 }) {
+  const resolveNavKeyFromPage = (page) => {
+    if (page === 'about') return 'about';
+    if (page === 'shop' || page === 'category' || page === 'custom-template') {
+      return 'services';
+    }
+    return 'home';
+  };
+
   const [hoveredNav, setHoveredNav] = useState(null);
+  const [pinnedNav, setPinnedNav] = useState(null);
+  const [selectedNavKey, setSelectedNavKey] = useState(() =>
+    resolveNavKeyFromPage(activePage)
+  );
+  const [pillRect, setPillRect] = useState({ left: 0, width: 0, ready: false });
   const [mobileSection, setMobileSection] = useState(null);
   const [isPastHero, setIsPastHero] = useState(false);
   const [navSearchOpen, setNavSearchOpen] = useState(false);
@@ -68,6 +81,40 @@ export default function Navbar({
   const mobileSearchInputRef = useRef(null);
   const desktopSearchInputRef = useRef(null);
   const searchAreaRef = useRef(null);
+  const navRef = useRef(null);
+  const navBtnRefs = useRef({});
+
+  const openNavKey = pinnedNav || hoveredNav;
+
+  useEffect(() => {
+    setSelectedNavKey(resolveNavKeyFromPage(activePage));
+  }, [activePage]);
+
+  const measureActivePill = () => {
+    const navEl = navRef.current;
+    const btnEl = navBtnRefs.current[selectedNavKey];
+    if (!navEl || !btnEl || navSearchOpen) return;
+    const navBox = navEl.getBoundingClientRect();
+    const btnBox = btnEl.getBoundingClientRect();
+    if (btnBox.width <= 0) return;
+    setPillRect({
+      left: btnBox.left - navBox.left,
+      width: btnBox.width,
+      ready: true,
+    });
+  };
+
+  useLayoutEffect(() => {
+    measureActivePill();
+    // Re-measure after fonts settle so pill width matches text perfectly
+    const t = setTimeout(measureActivePill, 180);
+    window.addEventListener('resize', measureActivePill);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener('resize', measureActivePill);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedNavKey, navSearchOpen, isTransparentNav]);
 
   const focusActiveSearchInput = () => {
     if (typeof window !== 'undefined' && window.matchMedia?.('(min-width: 768px)').matches) {
@@ -95,12 +142,28 @@ export default function Navbar({
     cancelCloseTimer();
     closeTimerRef.current = setTimeout(() => {
       setHoveredNav(null);
-    }, 140);
+    }, 240);
+  };
+
+  const handleTopNavClick = (key) => {
+    cancelCloseTimer();
+    setAccountMenuOpen(false);
+    setNavSearchOpen(false);
+    setSelectedNavKey(key);
+    setPinnedNav((prev) => {
+      if (prev === key) {
+        setHoveredNav(null);
+        return null;
+      }
+      setHoveredNav(key);
+      return key;
+    });
   };
 
   const openNavSearch = () => {
     cancelCloseTimer();
     setHoveredNav(null);
+    setPinnedNav(null);
     setMobileMenuOpen(false);
     setAccountMenuOpen(false);
     setNavSearchOpen(true);
@@ -113,9 +176,11 @@ export default function Navbar({
     setNavSearchOpen(false);
   };
 
-  const runNavAction = (fn) => {
+  const runNavAction = (fn, navKey = null) => {
     cancelCloseTimer();
     setHoveredNav(null);
+    setPinnedNav(null);
+    if (navKey) setSelectedNavKey(navKey);
     setMobileMenuOpen(false);
     setAccountMenuOpen(false);
     setNavSearchOpen(false);
@@ -142,12 +207,13 @@ export default function Navbar({
     };
   }, []);
 
-  // Escape & outside-click dismiss for hover dropdowns and expanded navbar search
+  // Escape & outside-click dismiss for hover/pinned dropdowns and expanded navbar search
   useEffect(() => {
     const onKeyDown = (e) => {
       if (e.key === 'Escape') {
         cancelCloseTimer();
         setHoveredNav(null);
+        setPinnedNav(null);
         setNavSearchOpen(false);
       }
     };
@@ -159,6 +225,15 @@ export default function Navbar({
       ) {
         setNavSearchOpen(false);
       }
+      if (
+        (pinnedNav || hoveredNav) &&
+        navRef.current &&
+        !navRef.current.contains(e.target)
+      ) {
+        cancelCloseTimer();
+        setPinnedNav(null);
+        setHoveredNav(null);
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     document.addEventListener('pointerdown', onPointerDown);
@@ -167,7 +242,7 @@ export default function Navbar({
       document.removeEventListener('pointerdown', onPointerDown);
       cancelCloseTimer();
     };
-  }, [navSearchOpen]);
+  }, [navSearchOpen, pinnedNav, hoveredNav]);
 
   useEffect(() => {
     if (!mobileMenuOpen) setMobileSection(null);
@@ -216,7 +291,7 @@ export default function Navbar({
     },
     {
       id: 'custom',
-      label: 'Custom Templates',
+      label: 'Custom Projects',
       action: () => goHome('custom-template-section'),
     },
     ...(hasLiveFreelancers
@@ -256,36 +331,18 @@ export default function Navbar({
     {
       key: 'home',
       label: 'Home',
-      isActive: activePage === 'home',
-      onClick: () => runNavAction(() => goHome()),
     },
     {
       key: 'services',
       label: 'Our Services',
-      isActive:
-        activePage === 'shop' ||
-        activePage === 'category' ||
-        activePage === 'custom-template',
-      onClick: () => runNavAction(() => goHome('services-section')),
     },
     {
       key: 'freelancers',
       label: 'Know Our Freelancers',
-      isActive: false,
-      onClick: () =>
-        runNavAction(() =>
-          goHome(
-            hasLiveFreelancers
-              ? 'freelancers-section'
-              : 'custom-template-section'
-          )
-        ),
     },
     {
       key: 'about',
       label: 'About Fyvora',
-      isActive: activePage === 'about',
-      onClick: () => runNavAction(() => openAboutPage()),
     },
   ];
 
@@ -300,7 +357,7 @@ export default function Navbar({
             <button
               key={sec.id}
               type="button"
-              onClick={() => runNavAction(sec.action)}
+              onClick={() => runNavAction(sec.action, 'home')}
               className={menuItemClass}
             >
               <span>{sec.label}</span>
@@ -322,7 +379,9 @@ export default function Navbar({
               <button
                 key={cat.id}
                 type="button"
-                onClick={() => runNavAction(() => openCategoryPage?.(cat.id))}
+                onClick={() =>
+                  runNavAction(() => openCategoryPage?.(cat.id), 'services')
+                }
                 className={menuItemClass}
               >
                 <span className="truncate">{cat.name}</span>
@@ -347,7 +406,7 @@ export default function Navbar({
                 key={cat.id}
                 type="button"
                 onClick={() =>
-                  runNavAction(() => openCustomTemplatePage?.(cat.id))
+                  runNavAction(() => openCustomTemplatePage?.(cat.id), key)
                 }
                 className={menuItemClass}
               >
@@ -380,7 +439,7 @@ export default function Navbar({
                 key={cat.id}
                 type="button"
                 onClick={() =>
-                  runNavAction(() => openCustomTemplatePage?.(cat.id))
+                  runNavAction(() => openCustomTemplatePage?.(cat.id), key)
                 }
                 className={menuItemClass}
               >
@@ -405,7 +464,7 @@ export default function Navbar({
                   key={f.id}
                   type="button"
                   onClick={() =>
-                    runNavAction(() => openFreelancerDetailsPage?.(f))
+                    runNavAction(() => openFreelancerDetailsPage?.(f), 'freelancers')
                   }
                   className={menuItemClass}
                 >
@@ -418,7 +477,7 @@ export default function Navbar({
               <button
                 type="button"
                 onClick={() =>
-                  runNavAction(() => goHome('freelancers-section'))
+                  runNavAction(() => goHome('freelancers-section'), 'freelancers')
                 }
                 className="w-full px-3.5 py-2 mt-0.5 text-[12px] font-semibold text-[#2f7572] hover:bg-[#f4fbfa] transition-colors text-left border-t border-slate-100 cursor-pointer"
               >
@@ -437,7 +496,7 @@ export default function Navbar({
             <button
               key={item.id}
               type="button"
-              onClick={() => runNavAction(item.action)}
+              onClick={() => runNavAction(item.action, 'about')}
               className={menuItemClass}
             >
               <span>{item.label}</span>
@@ -519,7 +578,9 @@ export default function Navbar({
               <button
                 key={`c-${cat.id}`}
                 type="button"
-                onClick={() => runNavAction(() => openCategoryPage?.(cat.id))}
+                onClick={() =>
+                  runNavAction(() => openCategoryPage?.(cat.id), 'services')
+                }
                 className={menuItemClass}
               >
                 <span className="truncate">{cat.name}</span>
@@ -714,11 +775,12 @@ export default function Navbar({
             )}
           </div>
 
-          {/* Desktop Navigation: Classic Capsule Pill Tray (smoothly yields when desktop search expands) */}
+          {/* Desktop Navigation: Classic Capsule Pill Tray with Sliding Dark-Green Active Pill */}
           <nav
+            ref={navRef}
             aria-label="Primary Navigation"
             onMouseLeave={scheduleCloseHoverNav}
-            className={`hidden md:flex items-center gap-1 p-1 rounded-full border transition-all duration-300 ease-out ${
+            className={`relative hidden md:flex items-center gap-1 p-1 rounded-full border transition-all duration-300 ease-out ${
               navSearchOpen
                 ? 'opacity-0 scale-95 pointer-events-none absolute left-1/2 -translate-x-1/2'
                 : 'opacity-100 scale-100'
@@ -728,8 +790,23 @@ export default function Navbar({
                 : 'bg-[#f4f9f8] border-[#dceae8] shadow-[0_2px_10px_-6px_rgba(47,117,114,0.18)]'
             }`}
           >
+            {/* Single Smooth Sliding Dark-Green Active Capsule */}
+            <span
+              aria-hidden="true"
+              className={`absolute top-1 bottom-1 left-0 rounded-full bg-[#2f7572] shadow-sm pointer-events-none ${
+                pillRect.ready
+                  ? 'transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] opacity-100'
+                  : 'opacity-0'
+              }`}
+              style={{
+                transform: `translate3d(${pillRect.left}px, 0, 0)`,
+                width: `${pillRect.width}px`,
+              }}
+            />
+
             {navItems.map((item) => {
-              const isOpen = hoveredNav === item.key;
+              const isSelected = selectedNavKey === item.key;
+              const isOpen = openNavKey === item.key;
               return (
                 <div
                   key={item.key}
@@ -738,17 +815,19 @@ export default function Navbar({
                   onMouseLeave={scheduleCloseHoverNav}
                 >
                   <button
+                    ref={(el) => {
+                      if (el) navBtnRefs.current[item.key] = el;
+                    }}
                     type="button"
-                    onFocus={() => openHoverNav(item.key)}
-                    onClick={item.onClick}
+                    onClick={() => handleTopNavClick(item.key)}
                     aria-expanded={isOpen}
                     aria-haspopup="menu"
-                    className={`px-4 py-1.5 rounded-full text-[13px] font-semibold inline-flex items-center gap-1.5 transition-all duration-150 cursor-pointer whitespace-nowrap ${
-                      item.isActive
-                        ? 'bg-[#2f7572] text-white shadow-sm'
+                    className={`relative z-10 px-4 py-1.5 rounded-full text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors duration-200 cursor-pointer whitespace-nowrap ${
+                      isSelected
+                        ? 'text-white'
                         : isOpen
-                          ? 'bg-[#e3f2f0] text-[#2f7572]'
-                          : 'text-slate-700 hover:bg-[#e8f4f3] hover:text-[#2f7572]'
+                          ? 'bg-[#e3f2f0]/80 text-[#2f7572]'
+                          : 'text-slate-700 hover:bg-[#e8f4f3]/70 hover:text-[#2f7572]'
                     }`}
                   >
                     <span>{item.label}</span>
@@ -756,8 +835,8 @@ export default function Navbar({
                       className={`w-3.5 h-3.5 transition-transform duration-200 ${
                         isOpen ? 'rotate-180' : ''
                       } ${
-                        item.isActive
-                          ? 'text-white/85'
+                        isSelected
+                          ? 'text-white/90'
                           : isOpen
                             ? 'text-[#2f7572]'
                             : 'text-slate-400'
@@ -1095,7 +1174,7 @@ export default function Navbar({
                       <button
                         key={sec.id}
                         type="button"
-                        onClick={() => runNavAction(sec.action)}
+                        onClick={() => runNavAction(sec.action, 'home')}
                         className="block w-full text-left px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:bg-[#f4fbfa] hover:text-[#2f7572]"
                       >
                         {sec.label}

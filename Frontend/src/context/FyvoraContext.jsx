@@ -694,11 +694,12 @@ export function FyvoraProvider({ children }) {
 
   const submitStudentFeedback = async ({ rating, message }) => {
     if (!currentUser || currentUser.authSource !== 'backend') {
-      showToast('Please log in first to share your feedback');
+      showToast('Please log in first to rate or share feedback');
       openLoginPage('login');
       return false;
     }
-    if (myFeedback) {
+    const cleanMsg = String(message || '').trim();
+    if (myFeedback && (!cleanMsg || myFeedback.quote)) {
       showToast('You have already rated.');
       return false;
     }
@@ -706,16 +707,26 @@ export function FyvoraProvider({ children }) {
       const res = await apiRequest('/feedback', {
         method: 'POST',
         body: {
-          rating: Number(rating),
-          message: String(message || '').trim(),
+          rating: Number(myFeedback ? myFeedback.rating : rating),
+          message: cleanMsg,
         },
       });
       const entry = res?.data?.feedback;
       if (entry) {
         setMyFeedback(entry);
-        setReviews((prev) => [entry, ...prev]);
+        if (entry.quote && String(entry.quote).trim()) {
+          setReviews((prev) => [
+            entry,
+            ...prev.filter((item) => item?.id !== entry.id),
+          ]);
+        }
       }
-      showToast(res?.message || 'Thank you for sharing your feedback!');
+      showToast(
+        res?.message ||
+          (cleanMsg
+            ? 'Thank you for sharing your feedback!'
+            : 'Thank you for rating Fyvora!')
+      );
       return true;
     } catch (err) {
       if (err?.status === 409) {
@@ -1411,9 +1422,9 @@ export function FyvoraProvider({ children }) {
     e.preventDefault();
     if (promoInput.trim().toUpperCase() === 'FYVORA10') {
       setPromoApplied(true);
-      showToast('FYVORA10 applied — 10% student discount unlocked');
+      showToast('Promo code applied — 10% discount unlocked');
     } else {
-      showToast('Try code FYVORA10 for 10% off student items');
+      showToast('Invalid promo code');
     }
   };
 
@@ -2853,7 +2864,7 @@ export function FyvoraProvider({ children }) {
   const isPreviewRoute = pathname.startsWith('/preview');
 
   const showNavbar = isHomeRoute;
-  const showFooter = !isProductRoute && !isPreviewRoute && !isAuthCallbackRoute;
+  const showFooter = isHomeRoute;
   const showFloatingCart =
     !isLoginRoute &&
     !isAuthCallbackRoute &&

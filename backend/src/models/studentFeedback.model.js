@@ -36,9 +36,33 @@ const StudentFeedbackModel = {
          u.college
        FROM inserted i
        INNER JOIN users u ON u.id = i.user_id`,
-      [userId, rating, message]
+      [userId, rating, message ? String(message).trim() : null]
     );
     return formatFeedbackRow(rows[0]);
+  },
+
+  async addMessageOnly({ userId, message }) {
+    const { rows } = await query(
+      `WITH updated AS (
+         UPDATE student_feedbacks
+         SET message = $2
+         WHERE user_id = $1 AND message IS NULL
+         RETURNING id, user_id, rating, message, created_at
+       )
+       SELECT
+         u_row.id,
+         u_row.rating,
+         u_row.message,
+         u_row.created_at,
+         u.full_name AS author_name,
+         u.year_of_study,
+         u.branch,
+         u.college
+       FROM updated u_row
+       INNER JOIN users u ON u.id = u_row.user_id`,
+      [userId, String(message).trim()]
+    );
+    return rows[0] ? formatFeedbackRow(rows[0]) : null;
   },
 
   async findByUserId(userId) {
@@ -75,6 +99,8 @@ const StudentFeedbackModel = {
        FROM student_feedbacks sf
        INNER JOIN users u ON u.id = sf.user_id
        WHERE u.is_active = TRUE
+         AND sf.message IS NOT NULL
+         AND char_length(trim(sf.message)) >= 5
        ORDER BY sf.created_at DESC
        LIMIT $1`,
       [limit]

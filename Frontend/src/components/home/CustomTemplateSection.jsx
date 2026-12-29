@@ -16,7 +16,7 @@ export default function CustomTemplateSection({
       className="scroll-mt-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-6 sm:pt-2 sm:pb-8"
     >
       <div className="mb-4 sm:mb-5">
-        <SectionHeading>Get Custom Template</SectionHeading>
+        <SectionHeading>Get Your Custom Projects</SectionHeading>
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">

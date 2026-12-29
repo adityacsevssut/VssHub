@@ -127,7 +127,7 @@ export default function CustomTemplateCategoryPage() {
           </h1>
           <BackButton
             onClick={handleBackToCustomTemplates}
-            label="Back to Custom Templates"
+            label="Back to Custom Projects"
           />
         </div>
       </main>
@@ -153,7 +153,7 @@ export default function CustomTemplateCategoryPage() {
       freelancerChatBlockedMsg={freelancerChatBlockedMsg}
       showToast={showToast}
       goHome={handleBackToCustomTemplates}
-      backLabel="Back to Custom Templates"
+      backLabel="Back to Custom Projects"
       openFreelancerDetailsPage={openFreelancerDetailsPage}
       openMessageFreelancer={openMessageFreelancer}
     />

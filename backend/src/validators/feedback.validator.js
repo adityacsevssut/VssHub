@@ -8,9 +8,13 @@ export const createFeedbackSchema = {
       .min(1, 'Rating must be between 1 and 5')
       .max(5, 'Rating must be between 1 and 5'),
     message: z
-      .string({ required_error: 'Please write your feedback before submitting.' })
+      .string()
       .trim()
-      .min(5, 'Feedback must be at least 5 characters.')
-      .max(500, 'Feedback must be at most 500 characters.'),
+      .max(500, 'Feedback must be at most 500 characters.')
+      .optional()
+      .transform((val) => (val && val.length > 0 ? val : null))
+      .refine((val) => val === null || val.length >= 5, {
+        message: 'Feedback must be at least 5 characters.',
+      }),
   }),
 };

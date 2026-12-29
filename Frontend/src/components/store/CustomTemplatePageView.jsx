@@ -1,9 +1,8 @@
 'use client';
 
 import React from 'react';
-import { Check, SlidersHorizontal } from 'lucide-react';
+import { Check, SlidersHorizontal, Users } from 'lucide-react';
 import BackButton from '@/components/common/BackButton';
-import EmptyPageNotice from '@/components/common/EmptyPageNotice';
 import FreelancerCard from '@/components/common/FreelancerCard';
 
 const EMPTY_CUSTOM_TEXT = {
@@ -42,24 +41,42 @@ export default function CustomTemplatePageView({
   };
 
   return (
-    <main className="flex-1 pb-16">
-      {/* Header Banner (Flush to Top, matching Store Category pages) */}
-      <div className="bg-[#ebf6f5] border-b border-[#dceae8]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8">
-          <BackButton onClick={() => goHome()} label={backLabel} className="mb-4" />
+    <main className="flex-1 bg-[#f7faf9] pb-16">
+      {/* Classic Page Header */}
+      <div className="bg-white border-b border-[#e5eeee]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+          <BackButton
+            onClick={() => goHome()}
+            label={backLabel}
+            variant="box"
+            className="mb-4"
+          />
 
-          <div>
-            <h1 className="text-xl sm:text-3xl font-bold uppercase tracking-wider text-[#2f7572]">
-              {activeCustomCategoryObj.name}
-            </h1>
-            <p className="text-sm sm:text-base text-slate-600 mt-1.5 max-w-2xl">
-              {activeCustomCategoryObj.shortDesc}
-            </p>
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#5cbdb9]">
+                Custom Projects
+              </p>
+              <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 mt-0.5">
+                {activeCustomCategoryObj.name}
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-2xl">
+                {activeCustomCategoryObj.shortDesc}
+              </p>
+            </div>
+
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#ebf6f5] border border-[#cde4e1] text-xs font-semibold text-[#2f7572] shrink-0">
+              <Users className="w-3.5 h-3.5" />
+              <span>
+                {totalServiceFreelancers}{' '}
+                {totalServiceFreelancers === 1 ? 'Freelancer' : 'Freelancers'}
+              </span>
+            </div>
           </div>
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 py-5 sm:py-7">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
         {/* Single Unified Filter Control */}
         {totalServiceFreelancers > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2.5 mb-6 pb-4 border-b border-[#e5eeee]">
@@ -205,24 +222,30 @@ export default function CustomTemplatePageView({
 
         {/* Classic Freelancer Cards Grid */}
         {totalServiceFreelancers === 0 ? (
-          <EmptyPageNotice
-            image={activeCustomCategoryObj.image}
-            imageAlt={activeCustomCategoryObj.name}
-            text={
-              EMPTY_CUSTOM_TEXT[activeCustomCategoryObj.id] ||
-              `This ${activeCustomCategoryObj.name} service will be available very shortly.`
-            }
-          />
+          <div className="bg-white border border-[#dceae8] rounded-2xl px-6 py-16 sm:py-20 text-center space-y-4">
+            <div className="mx-auto w-12 h-12 rounded-full bg-[#f4f9f8] border border-[#dceae8] text-[#2f7572] flex items-center justify-center">
+              <Users className="w-5 h-5" strokeWidth={1.8} />
+            </div>
+            <div className="space-y-1.5 max-w-md mx-auto">
+              <h2 className="text-base sm:text-lg font-bold text-slate-900">
+                {EMPTY_CUSTOM_TEXT[activeCustomCategoryObj.id] ||
+                  `This ${activeCustomCategoryObj.name} service will be available very shortly.`}
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
+                Campus freelancers are setting up profiles in this domain. Check back soon to request a custom project.
+              </p>
+            </div>
+          </div>
         ) : displayedCustomFreelancers.length === 0 ? (
-          <div className="text-center py-16 border border-[#e5eeee] rounded-xl bg-[#fafdfd]">
-            <p className="text-base font-semibold text-slate-800">
+          <div className="bg-white border border-[#dceae8] rounded-2xl px-6 py-16 text-center space-y-3">
+            <p className="text-base font-bold text-slate-900">
               No freelancers match your selected filter yet.
             </p>
             {hasActiveCustomFilter && (
               <button
                 type="button"
                 onClick={resetCustomFilters}
-                className="mt-4 px-5 py-2 rounded-full bg-[#fbe3e8] text-[#2f7572] text-sm font-semibold"
+                className="px-6 py-2.5 rounded-lg bg-[#2f7572] hover:bg-[#245e5b] text-white text-sm font-semibold transition-colors cursor-pointer"
               >
                 Show All Freelancers
               </button>

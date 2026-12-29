@@ -1427,7 +1427,7 @@ export default function ManageAccountView({
 
               <div className="pt-5 border-t border-[#edf3f2] flex flex-wrap items-center justify-between gap-3">
                 <p className="text-xs text-slate-500">
-                  Your profile updates immediately on Know Our Freelancers and Custom Template pages.
+                  Your profile updates immediately on Know Our Freelancers and Custom Projects pages.
                 </p>
                 <button
                   type="submit"

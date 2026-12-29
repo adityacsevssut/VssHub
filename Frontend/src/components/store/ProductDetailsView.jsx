@@ -246,13 +246,7 @@ export default function ProductDetailsView({
 
               {!isFreeItem ? (
                 <p className="text-xs text-slate-600">
-                  Get it for{' '}
-                  <span className="font-semibold text-slate-900">
-                    ₹{couponPrice}
-                  </span>{' '}
-                  with code{' '}
-                  <span className="font-semibold text-[#2f7572]">FYVORA10</span>{' '}
-                  · Instant digital download
+                  Instant digital download
                 </p>
               ) : (
                 <p className="text-xs text-slate-600">

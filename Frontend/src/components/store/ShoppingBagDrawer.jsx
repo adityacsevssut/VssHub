@@ -170,7 +170,7 @@ export default function ShoppingBagDrawer({
                 type="text"
                 value={promoInput}
                 onChange={(e) => setPromoInput(e.target.value)}
-                placeholder="Promo code (try FYVORA10)"
+                placeholder="Enter promo code"
                 className="flex-1 px-3.5 py-2 rounded-full border border-[#dceae8] bg-white text-xs focus:outline-none focus:border-[#5cbdb9]"
               />
               <button
@@ -188,7 +188,7 @@ export default function ShoppingBagDrawer({
               </div>
               {promoApplied && (
                 <div className="flex justify-between text-[#2f7572] font-medium">
-                  <span>FYVORA10 Discount (10%)</span>
+                  <span>Promo Discount (10%)</span>
                   <span>-₹{discount}</span>
                 </div>
               )}

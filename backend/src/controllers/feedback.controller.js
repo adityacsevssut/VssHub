@@ -22,6 +22,21 @@ export const getMyFeedback = asyncHandler(async (req, res) => {
 export const createFeedback = asyncHandler(async (req, res) => {
   const existing = await StudentFeedbackModel.findByUserId(req.user.id);
   if (existing) {
+    // Allow adding feedback text ONCE if user previously submitted a rating-only vote,
+    // while keeping their original star rating permanently locked.
+    if (!existing.quote && req.body.message) {
+      const updated = await StudentFeedbackModel.addMessageOnly({
+        userId: req.user.id,
+        message: req.body.message,
+      });
+      if (updated) {
+        return sendSuccess(res, {
+          statusCode: 200,
+          message: 'Thank you for sharing your feedback!',
+          data: { feedback: updated },
+        });
+      }
+    }
     throw new AppError('You have already rated.', 409, 'ALREADY_RATED');
   }
 
@@ -29,12 +44,14 @@ export const createFeedback = asyncHandler(async (req, res) => {
     const entry = await StudentFeedbackModel.create({
       userId: req.user.id,
       rating: req.body.rating,
-      message: req.body.message,
+      message: req.body.message || null,
     });
 
     sendSuccess(res, {
       statusCode: 201,
-      message: 'Thank you for sharing your feedback!',
+      message: req.body.message
+        ? 'Thank you for sharing your feedback!'
+        : 'Thank you for rating Fyvora!',
       data: { feedback: entry },
     });
   } catch (err) {

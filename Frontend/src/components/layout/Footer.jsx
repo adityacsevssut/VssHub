@@ -22,12 +22,16 @@ export default function Footer({
   const [hoverRating, setHoverRating] = useState(0);
   const [feedbackMessage, setFeedbackMessage] = useState('');
   const [feedbackBusy, setFeedbackBusy] = useState(false);
+  const [rateOnlyBusy, setRateOnlyBusy] = useState(false);
 
   const linkClass =
     'text-left text-[13px] text-slate-600 hover:text-[#2f7572] hover:underline underline-offset-4 transition-colors cursor-pointer leading-snug';
   const colTitleClass = 'text-sm font-bold text-slate-900 mb-3.5';
 
-  const activeStar = hoverRating || feedbackRating;
+  const hasRated = Boolean(myFeedback);
+  const hasFeedbackText = Boolean(myFeedback?.quote && String(myFeedback.quote).trim());
+  const lockedRating = hasRated ? Number(myFeedback.rating || 5) : null;
+  const activeStar = hasRated ? lockedRating : hoverRating || feedbackRating;
 
   const handleFeedbackSubmit = async (e) => {
     e.preventDefault();
@@ -36,7 +40,7 @@ export default function Footer({
       openLoginPage?.('login');
       return;
     }
-    if (myFeedback) {
+    if (hasFeedbackText) {
       showToast?.('You have already rated.');
       return;
     }
@@ -50,16 +54,41 @@ export default function Footer({
     setFeedbackBusy(true);
     try {
       const ok = await onSubmitFeedback({
-        rating: feedbackRating,
+        rating: hasRated ? lockedRating : feedbackRating,
         message: trimmed,
       });
       if (ok) {
         setFeedbackMessage('');
-        setFeedbackRating(5);
         setHoverRating(0);
       }
     } finally {
       setFeedbackBusy(false);
+    }
+  };
+
+  const handleRateOnly = async () => {
+    if (!currentUser) {
+      showToast?.('Please log in first to rate Fyvora');
+      openLoginPage?.('login');
+      return;
+    }
+    if (hasRated) {
+      showToast?.('You have already rated.');
+      return;
+    }
+    if (!onSubmitFeedback) return;
+
+    setRateOnlyBusy(true);
+    try {
+      const ok = await onSubmitFeedback({
+        rating: feedbackRating,
+        message: '',
+      });
+      if (ok) {
+        setHoverRating(0);
+      }
+    } finally {
+      setRateOnlyBusy(false);
     }
   };
 
@@ -241,7 +270,7 @@ export default function Footer({
           </div>
         </div>
 
-        {/* Classic Student Feedback Form */}
+        {/* Classic Student Feedback Card with Small Separate "Rate Fyvora" Button */}
         <div className="mb-8 rounded-xl border border-[#dceae8] bg-[#fafdfd] p-5 sm:p-6">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-start">
             <div className="lg:col-span-4 space-y-1.5">
@@ -256,7 +285,7 @@ export default function Footer({
               </p>
             </div>
 
-            {myFeedback ? (
+            {hasFeedbackText ? (
               <div className="lg:col-span-8 rounded-lg border border-[#cde4e1] bg-white px-4 py-4 flex flex-wrap items-center justify-between gap-3">
                 <div className="space-y-1 min-w-0">
                   <p className="text-sm font-semibold text-[#2f7572]">
@@ -268,70 +297,104 @@ export default function Footer({
                 </div>
                 <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#cde4e1] bg-[#ebf6f5] text-xs font-semibold text-[#2f7572] tabular-nums shrink-0">
                   <Star className="w-3.5 h-3.5 fill-[#2f7572] text-[#2f7572]" />
-                  <span>{Number(myFeedback.rating || 5)}/5</span>
+                  <span>{lockedRating}</span>
                 </span>
               </div>
             ) : (
-            <form
-              onSubmit={handleFeedbackSubmit}
-              className="lg:col-span-8 space-y-3"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1" role="group" aria-label="Select rating">
-                  {[1, 2, 3, 4, 5].map((value) => (
-                    <button
-                      key={value}
-                      type="button"
-                      onMouseEnter={() => setHoverRating(value)}
-                      onMouseLeave={() => setHoverRating(0)}
-                      onClick={() => setFeedbackRating(value)}
-                      aria-label={`Rate ${value} out of 5`}
-                      className="p-0.5 rounded hover:bg-[#ebf6f5] transition-colors cursor-pointer"
+              <form
+                onSubmit={handleFeedbackSubmit}
+                className="lg:col-span-8 space-y-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-3.5 sm:gap-4">
+                    <div
+                      className="flex items-center gap-1"
+                      role="group"
+                      aria-label="Select rating"
                     >
-                      <Star
-                        className={`w-5 h-5 transition-colors ${
-                          value <= activeStar
-                            ? 'fill-[#2f7572] text-[#2f7572]'
-                            : 'text-slate-300'
-                        }`}
-                      />
-                    </button>
-                  ))}
-                  <span className="ml-2 text-xs font-semibold text-[#2f7572] tabular-nums">
-                    {activeStar}/5
+                      {[1, 2, 3, 4, 5].map((value) => (
+                        <button
+                          key={value}
+                          type="button"
+                          onMouseEnter={() => {
+                            if (!hasRated) setHoverRating(value);
+                          }}
+                          onMouseLeave={() => setHoverRating(0)}
+                          onClick={() => {
+                            if (hasRated) {
+                              showToast?.('You have already rated.');
+                              return;
+                            }
+                            setFeedbackRating(value);
+                          }}
+                          aria-label={`Rate ${value} out of 5`}
+                          aria-disabled={hasRated}
+                          className={`p-0.5 rounded transition-colors ${
+                            hasRated
+                              ? 'cursor-not-allowed'
+                              : 'hover:bg-[#ebf6f5] cursor-pointer'
+                          }`}
+                        >
+                          <Star
+                            className={`w-5 h-5 transition-colors ${
+                              value <= activeStar
+                                ? 'fill-[#2f7572] text-[#2f7572]'
+                                : 'text-slate-300'
+                            }`}
+                          />
+                        </button>
+                      ))}
+                    </div>
+
+                    {hasRated ? (
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#ebf6f5] border border-[#cde4e1] text-[11px] font-semibold text-[#2f7572]">
+                        You have rated
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={feedbackBusy || rateOnlyBusy}
+                        onClick={handleRateOnly}
+                        className="px-2.5 py-1 rounded-full border border-[#2f7572] bg-white hover:bg-[#ebf6f5] text-[#2f7572] text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                      >
+                        {rateOnlyBusy && (
+                          <Loader2 className="w-3 h-3 animate-spin" />
+                        )}
+                        <span>Rate Fyvora</span>
+                      </button>
+                    )}
+                  </div>
+
+                  <span className="text-[11px] text-slate-400 tabular-nums">
+                    {feedbackMessage.length}/500
                   </span>
                 </div>
 
-                <span className="text-[11px] text-slate-400 tabular-nums">
-                  {feedbackMessage.length}/500
-                </span>
-              </div>
+                <div className="flex flex-col sm:flex-row sm:items-end gap-3">
+                  <textarea
+                    rows={2}
+                    maxLength={500}
+                    value={feedbackMessage}
+                    onChange={(e) => setFeedbackMessage(e.target.value)}
+                    placeholder={
+                      currentUser
+                        ? 'Write a short review about Fyvora...'
+                        : 'Log in to share your feedback with fellow students...'
+                    }
+                    aria-label="Student feedback message"
+                    className="flex-1 w-full rounded-lg border border-[#d5e3e1] bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#2f7572] focus:ring-2 focus:ring-[#2f7572]/10 resize-none"
+                  />
 
-              <div className="flex flex-col sm:flex-row sm:items-end gap-3">
-                <textarea
-                  rows={2}
-                  maxLength={500}
-                  value={feedbackMessage}
-                  onChange={(e) => setFeedbackMessage(e.target.value)}
-                  placeholder={
-                    currentUser
-                      ? 'Write a short review about Fyvora...'
-                      : 'Log in to share your feedback with fellow students...'
-                  }
-                  aria-label="Student feedback message"
-                  className="flex-1 w-full rounded-lg border border-[#d5e3e1] bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#2f7572] focus:ring-2 focus:ring-[#2f7572]/10 resize-none"
-                />
-
-                <button
-                  type="submit"
-                  disabled={feedbackBusy}
-                  className="h-10 px-5 rounded-lg bg-[#2f7572] hover:bg-[#245e5b] active:scale-[0.99] text-white text-xs sm:text-sm font-medium inline-flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-60 shrink-0 whitespace-nowrap"
-                >
-                  {feedbackBusy && <Loader2 className="w-4 h-4 animate-spin" />}
-                  <span>Submit Feedback</span>
-                </button>
-              </div>
-            </form>
+                  <button
+                    type="submit"
+                    disabled={feedbackBusy || rateOnlyBusy}
+                    className="h-10 px-5 rounded-lg bg-[#2f7572] hover:bg-[#245e5b] active:scale-[0.99] text-white text-xs sm:text-sm font-medium inline-flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-60 shrink-0 whitespace-nowrap"
+                  >
+                    {feedbackBusy && <Loader2 className="w-4 h-4 animate-spin" />}
+                    <span>Submit Feedback</span>
+                  </button>
+                </div>
+              </form>
             )}
           </div>
         </div>

@@ -51,14 +51,14 @@ export default function FinalCheckoutCard({
     e.preventDefault();
     const cleaned = promoCode.trim().toUpperCase();
     if (!cleaned) {
-      onShowToast?.('Enter a promo code (try FYVORA10)');
+      onShowToast?.('Enter a promo code');
       return;
     }
     if (cleaned === 'FYVORA10') {
       setPromoApplied(true);
-      onShowToast?.('FYVORA10 applied — 10% student discount on subtotal');
+      onShowToast?.('Promo code applied — 10% discount on subtotal');
     } else {
-      onShowToast?.('Invalid code — try FYVORA10 for 10% off');
+      onShowToast?.('Invalid promo code');
     }
   };
 
@@ -100,7 +100,7 @@ export default function FinalCheckoutCard({
               </form>
               {promoApplied && (
                 <p className={styles.promoNote}>
-                  FYVORA10 applied (-₹{breakdown.promoDiscount})
+                  Promo code applied (-₹{breakdown.promoDiscount})
                 </p>
               )}
             </div>
