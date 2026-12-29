@@ -34,7 +34,7 @@ export default function WhyFyvoraIllustration({ step, alt }) {
         <img
           src="/images/features/layers/why-01-base.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={`${LAYER_CLS} fyvora-illus-breathe`}
           style={{ transformOrigin: '50% 96%' }}
@@ -72,7 +72,7 @@ export default function WhyFyvoraIllustration({ step, alt }) {
         <img
           src="/images/features/layers/why-01-shield.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={`${LAYER_CLS} fyvora-illus-float`}
           style={{ transformOrigin: '49.95% 42.78%' }}
@@ -82,7 +82,7 @@ export default function WhyFyvoraIllustration({ step, alt }) {
         <img
           src="/images/features/layers/why-01-star-a.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={`${LAYER_CLS} fyvora-illus-twinkle`}
           style={{ transformOrigin: '56.83% 30.34%', animationDelay: '0s' }}
@@ -90,7 +90,7 @@ export default function WhyFyvoraIllustration({ step, alt }) {
         <img
           src="/images/features/layers/why-01-star-b.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={`${LAYER_CLS} fyvora-illus-twinkle`}
           style={{ transformOrigin: '40.81% 49.72%', animationDelay: '0.85s' }}
@@ -98,7 +98,7 @@ export default function WhyFyvoraIllustration({ step, alt }) {
         <img
           src="/images/features/layers/why-01-dots-a.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={`${LAYER_CLS} fyvora-illus-dot-drift`}
           style={{ transformOrigin: '57.01% 32.11%', animationDelay: '0.35s' }}
@@ -106,7 +106,7 @@ export default function WhyFyvoraIllustration({ step, alt }) {
         <img
           src="/images/features/layers/why-01-dots-b.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={`${LAYER_CLS} fyvora-illus-dot-drift`}
           style={{ transformOrigin: '42.08% 50.70%', animationDelay: '1.25s' }}
@@ -148,7 +148,7 @@ export default function WhyFyvoraIllustration({ step, alt }) {
         <img
           src="/images/features/layers/why-02-base.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={LAYER_CLS}
         />
@@ -196,7 +196,7 @@ export default function WhyFyvoraIllustration({ step, alt }) {
         <img
           src="/images/features/layers/why-02-badge.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={`${LAYER_CLS} fyvora-illus-float-badge`}
           style={{ transformOrigin: '86.39% 28.40%' }}
@@ -206,7 +206,7 @@ export default function WhyFyvoraIllustration({ step, alt }) {
         <img
           src="/images/features/layers/why-02-star-left.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={`${LAYER_CLS} fyvora-illus-twinkle`}
           style={{ transformOrigin: '13.92% 20.88%', animationDelay: '0s' }}
@@ -214,7 +214,7 @@ export default function WhyFyvoraIllustration({ step, alt }) {
         <img
           src="/images/features/layers/why-02-star-top.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={`${LAYER_CLS} fyvora-illus-twinkle`}
           style={{ transformOrigin: '63.22% 13.18%', animationDelay: '0.65s' }}
@@ -222,7 +222,7 @@ export default function WhyFyvoraIllustration({ step, alt }) {
         <img
           src="/images/features/layers/why-02-star-right.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={`${LAYER_CLS} fyvora-illus-twinkle`}
           style={{ transformOrigin: '93.36% 45.24%', animationDelay: '1.25s' }}
@@ -230,7 +230,7 @@ export default function WhyFyvoraIllustration({ step, alt }) {
         <img
           src="/images/features/layers/why-02-dots-a.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={`${LAYER_CLS} fyvora-illus-dot-drift`}
           style={{ transformOrigin: '29.67% 33.41%', animationDelay: '0.3s' }}
@@ -238,7 +238,7 @@ export default function WhyFyvoraIllustration({ step, alt }) {
         <img
           src="/images/features/layers/why-02-dots-b.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={`${LAYER_CLS} fyvora-illus-dot-drift`}
           style={{ transformOrigin: '59.30% 42.62%', animationDelay: '1.4s' }}
@@ -258,7 +258,7 @@ export default function WhyFyvoraIllustration({ step, alt }) {
         <img
           src="/images/features/layers/why-03-base.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={LAYER_CLS}
         />
@@ -295,7 +295,7 @@ export default function WhyFyvoraIllustration({ step, alt }) {
         <img
           src="/images/features/layers/why-03-clock.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={`${LAYER_CLS} fyvora-illus-tick`}
           style={{ transformOrigin: '70.06% 61.80%' }}
@@ -305,7 +305,7 @@ export default function WhyFyvoraIllustration({ step, alt }) {
         <img
           src="/images/features/layers/why-03-mug.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={LAYER_CLS}
         />
@@ -415,7 +415,7 @@ export default function WhyFyvoraIllustration({ step, alt }) {
       <img
         src="/images/features/layers/why-04-books.webp"
         alt=""
-        loading="lazy"
+        decoding="async"
         draggable={false}
         className={LAYER_CLS}
       />
@@ -424,132 +424,129 @@ export default function WhyFyvoraIllustration({ step, alt }) {
       <img
         src="/images/features/layers/why-04-base.webp"
         alt=""
-        loading="lazy"
+        decoding="async"
         draggable={false}
         className={LAYER_CLS}
       />
 
-      {/* Vivid live traversal streams, node activations & medal sparkles */}
+      {/* Lightweight grouped traversal pulses & medal sparkles (60fps GPU-friendly) */}
       <svg
         aria-hidden="true"
         viewBox="0 0 640 548"
         className="absolute inset-0 w-full h-full pointer-events-none overflow-visible"
       >
-        {/* Bright signal streams racing top-down through tree branches */}
-        <path
-          d="M456 38 L393 91 L427 151 L399 211 L375 271 L424 321"
-          fill="none"
-          stroke="#5cbdb9"
-          strokeWidth="6.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          pathLength="100"
-          strokeDasharray="20 100"
-          className="fyvora-illus-signal-flow"
-          style={{ animationDelay: '0s' }}
-        />
-        <path
-          d="M456 38 L520 91 L554 151 L526 211 L477 281 L424 321"
-          fill="none"
-          stroke="#2f7572"
-          strokeWidth="6.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          pathLength="100"
-          strokeDasharray="20 100"
-          className="fyvora-illus-signal-flow"
-          style={{ animationDelay: '1.25s' }}
-        />
-        <path
-          d="M456 38 L393 91 L358 151"
-          fill="none"
-          stroke="#9bd7d4"
-          strokeWidth="5.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          pathLength="100"
-          strokeDasharray="28 100"
-          className="fyvora-illus-signal-flow"
-          style={{ animationDelay: '0.6s' }}
-        />
-        <path
-          d="M520 91 L485 151 L526 211 L582 211"
-          fill="none"
-          stroke="#f0b8c5"
-          strokeWidth="5.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          pathLength="100"
-          strokeDasharray="24 100"
-          className="fyvora-illus-signal-flow"
-          style={{ animationDelay: '1.75s' }}
-        />
+        {/* Static subtle highlight rails along main branches pulsed as one group */}
+        <g className="fyvora-illus-wave" style={{ animationDelay: '0s' }}>
+          <path
+            d="M456 38 L393 91 L427 151 L399 211 L375 271 L424 321"
+            fill="none"
+            stroke="#5cbdb9"
+            strokeWidth="4.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M456 38 L520 91 L554 151 L526 211 L477 281 L424 321"
+            fill="none"
+            stroke="#2f7572"
+            strokeWidth="4.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </g>
 
-        {/* Bold expanding pulse rings on DSA binary tree nodes */}
-        {treeNodes.map((n, i) => (
-          <g key={`t-${i}`}>
+        {/* Wave 1: Top tree nodes */}
+        <g className="fyvora-illus-wave" style={{ animationDelay: '0s' }}>
+          {treeNodes.slice(0, 3).map((n, i) => (
             <circle
+              key={`t1-${i}`}
               cx={n.x}
               cy={n.y}
-              r="14.5"
+              r="18"
+              fill="none"
+              stroke="#5cbdb9"
+              strokeWidth="4"
+            />
+          ))}
+        </g>
+
+        {/* Wave 2: Middle tree nodes */}
+        <g className="fyvora-illus-wave" style={{ animationDelay: '0.7s' }}>
+          {treeNodes.slice(3, 11).map((n, i) => (
+            <circle
+              key={`t2-${i}`}
+              cx={n.x}
+              cy={n.y}
+              r="18"
               fill="none"
               stroke={i % 2 === 0 ? '#5cbdb9' : '#2f7572'}
-              strokeWidth="4"
-              className="fyvora-illus-node-ring"
-              style={{ animationDelay: `${n.delay}s` }}
+              strokeWidth="3.6"
             />
+          ))}
+        </g>
+
+        {/* Wave 3: Lower tree nodes */}
+        <g className="fyvora-illus-wave" style={{ animationDelay: '1.4s' }}>
+          {treeNodes.slice(11).map((n, i) => (
             <circle
+              key={`t3-${i}`}
               cx={n.x}
               cy={n.y}
-              r="6"
-              fill="#ffffff"
-              className="fyvora-illus-node-core"
-              style={{ animationDelay: `${n.delay}s` }}
-            />
-          </g>
-        ))}
-
-        {/* Neural cube vertex pulse rings + flashing bright core dots */}
-        {cubeVertices.map((v, i) => (
-          <g key={`c-${i}`}>
-            <circle
-              cx={v.x}
-              cy={v.y}
-              r="10"
+              r="18"
               fill="none"
               stroke="#2f7572"
-              strokeWidth="3.8"
-              className="fyvora-illus-node-ring"
-              style={{ animationDelay: `${v.delay}s` }}
+              strokeWidth="4"
             />
+          ))}
+        </g>
+
+        {/* Cube activation wave A */}
+        <g className="fyvora-illus-wave" style={{ animationDelay: '0.35s' }}>
+          {cubeVertices.filter((_, i) => i % 2 === 0).map((v, i) => (
             <circle
+              key={`ca-${i}`}
               cx={v.x}
               cy={v.y}
-              r="5.5"
-              fill="#f4a8b8"
-              className="fyvora-illus-node-core"
-              style={{ animationDelay: `${v.delay}s` }}
+              r="13"
+              fill="rgba(244,168,184,0.32)"
+              stroke="#2f7572"
+              strokeWidth="3.2"
             />
-          </g>
-        ))}
+          ))}
+        </g>
 
-        {/* Celebratory twinkling sparkles around gold medal */}
-        {medalSparks.map((s, idx) => (
-          <path
-            key={`m-${idx}`}
-            d={`M${s.x} ${s.y - s.size} Q${s.x + 2} ${s.y - 2} ${s.x + s.size} ${s.y} Q${s.x + 2} ${s.y + 2} ${s.x} ${s.y + s.size} Q${s.x - 2} ${s.y + 2} ${s.x - s.size} ${s.y} Q${s.x - 2} ${s.y - 2} ${s.x} ${s.y - s.size}Z`}
-            fill={s.fill}
-            className="fyvora-illus-twinkle"
-            style={{ animationDelay: s.delay }}
-          />
-        ))}
+        {/* Cube activation wave B */}
+        <g className="fyvora-illus-wave" style={{ animationDelay: '1.25s' }}>
+          {cubeVertices.filter((_, i) => i % 2 === 1).map((v, i) => (
+            <circle
+              key={`cb-${i}`}
+              cx={v.x}
+              cy={v.y}
+              r="13"
+              fill="rgba(92,189,185,0.32)"
+              stroke="#5cbdb9"
+              strokeWidth="3.2"
+            />
+          ))}
+        </g>
+
+        {/* Celebratory sparkles around gold medal (single grouped pulse) */}
+        <g className="fyvora-illus-wave" style={{ animationDelay: '0.5s' }}>
+          {medalSparks.map((s, idx) => (
+            <path
+              key={`m-${idx}`}
+              d={`M${s.x} ${s.y - s.size} Q${s.x + 2} ${s.y - 2} ${s.x + s.size} ${s.y} Q${s.x + 2} ${s.y + 2} ${s.x} ${s.y + s.size} Q${s.x - 2} ${s.y + 2} ${s.x - s.size} ${s.y} Q${s.x - 2} ${s.y - 2} ${s.x} ${s.y - s.size}Z`}
+              fill={s.fill}
+            />
+          ))}
+        </g>
       </svg>
 
       {/* Pronounced hovering & swaying gold star medal */}
       <img
         src="/images/features/layers/why-04-medal.webp"
         alt=""
-        loading="lazy"
+        decoding="async"
         draggable={false}
         className={`${LAYER_CLS} fyvora-illus-medal-sway`}
         style={{ transformOrigin: '24.53% 79.41%' }}

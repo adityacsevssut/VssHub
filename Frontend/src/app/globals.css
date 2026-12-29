@@ -481,7 +481,6 @@
 
 .fyvora-illus-breathe {
   animation: fyvora-illus-breathe 3.4s ease-in-out infinite;
-  will-change: transform;
 }
 
 .fyvora-illus-float {
@@ -503,19 +502,16 @@
   animation: fyvora-illus-twinkle 1.9s ease-in-out infinite;
   transform-box: fill-box;
   transform-origin: center;
-  will-change: transform, opacity;
 }
 
 .fyvora-illus-glow {
   animation: fyvora-illus-glow 2.6s ease-in-out infinite;
-  will-change: transform, opacity;
 }
 
 .fyvora-illus-ripple {
   animation: fyvora-illus-ripple 2.4s ease-out infinite;
   transform-box: fill-box;
   transform-origin: center;
-  will-change: transform, opacity;
 }
 
 .fyvora-illus-tick {
@@ -525,40 +521,51 @@
 
 .fyvora-illus-steam {
   animation: fyvora-illus-steam 2.5s ease-out infinite;
-  will-change: transform, opacity;
 }
 
 .fyvora-illus-coin-rise {
   animation: fyvora-illus-coin-rise 2.2s ease-out infinite;
   transform-box: fill-box;
   transform-origin: center;
-  will-change: transform, opacity;
 }
 
 .fyvora-illus-node-ring {
   animation: fyvora-illus-node-ring 2.6s ease-out infinite;
   transform-box: fill-box;
   transform-origin: center;
-  will-change: transform, opacity;
 }
 
 .fyvora-illus-node-core {
   animation: fyvora-illus-node-core 2.6s ease-in-out infinite;
   transform-box: fill-box;
   transform-origin: center;
-  will-change: transform, opacity;
 }
 
 .fyvora-illus-signal-flow {
   animation: fyvora-illus-signal-flow 2.5s linear infinite;
-  will-change: stroke-dashoffset, opacity;
 }
 
 .fyvora-illus-dot-drift {
   animation: fyvora-illus-dot-drift 2.4s ease-in-out infinite;
   transform-box: fill-box;
   transform-origin: center;
-  will-change: transform, opacity;
+}
+
+@keyframes fyvora-illus-wave {
+  0%,
+  100% {
+    opacity: 0.12;
+  }
+  40% {
+    opacity: 0.95;
+  }
+  70% {
+    opacity: 0.25;
+  }
+}
+
+.fyvora-illus-wave {
+  animation: fyvora-illus-wave 2.4s ease-in-out infinite;
 }
 
 @keyframes fyvora-illus-slide-x {
@@ -758,6 +765,7 @@
   padding: 1.75px;
   background-color: #e3eeec;
   overflow: hidden;
+  contain: layout paint;
   box-shadow: 0 8px 28px -18px rgba(47, 117, 114, 0.24);
   transition: box-shadow 0.25s ease;
 }
@@ -771,7 +779,7 @@
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 220%;
+  width: 170%;
   aspect-ratio: 1 / 1;
   background: conic-gradient(
     from 0deg,
@@ -789,6 +797,31 @@
   pointer-events: none;
   z-index: 0;
   will-change: transform;
+}
+
+/* Pause off-screen illustration & orbit-border animations for silky scrolling */
+[data-inview="false"] .fyvora-illus-breathe,
+[data-inview="false"] .fyvora-illus-float,
+[data-inview="false"] .fyvora-illus-float-badge,
+[data-inview="false"] .fyvora-illus-medal-sway,
+[data-inview="false"] .fyvora-illus-twinkle,
+[data-inview="false"] .fyvora-illus-glow,
+[data-inview="false"] .fyvora-illus-ripple,
+[data-inview="false"] .fyvora-illus-tick,
+[data-inview="false"] .fyvora-illus-steam,
+[data-inview="false"] .fyvora-illus-coin-rise,
+[data-inview="false"] .fyvora-illus-node-ring,
+[data-inview="false"] .fyvora-illus-node-core,
+[data-inview="false"] .fyvora-illus-signal-flow,
+[data-inview="false"] .fyvora-illus-dot-drift,
+[data-inview="false"] .fyvora-illus-slide-x,
+[data-inview="false"] .fyvora-illus-plane-fly,
+[data-inview="false"] .fyvora-illus-pencil-bob,
+[data-inview="false"] .fyvora-illus-card-float,
+[data-inview="false"] .fyvora-illus-download-bounce,
+[data-inview="false"] .fyvora-illus-wave,
+[data-inview="false"] .fyvora-orbit-card::before {
+  animation-play-state: paused !important;
 }
 
 .fyvora-orbit-card-inner {
@@ -818,6 +851,7 @@
   .fyvora-illus-pencil-bob,
   .fyvora-illus-card-float,
   .fyvora-illus-download-bounce,
+  .fyvora-illus-wave,
   .fyvora-kenburns-1,
   .fyvora-kenburns-2,
   .fyvora-kenburns-3,

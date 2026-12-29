@@ -19,7 +19,7 @@ export default function AboutIllustration({ id, alt }) {
         <img
           src="/images/about/about-h1-store.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={`${LAYER_CLS} fyvora-illus-card-float`}
           style={{ animationDuration: '3.2s' }}
@@ -72,7 +72,7 @@ export default function AboutIllustration({ id, alt }) {
         <img
           src="/images/about/layers/h2-base.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={LAYER_CLS}
         />
@@ -95,7 +95,7 @@ export default function AboutIllustration({ id, alt }) {
         <img
           src="/images/about/layers/h2-gem.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={`${LAYER_CLS} fyvora-illus-float`}
           style={{ transformOrigin: '48.82% 48.23%', animationDuration: '2.8s' }}
@@ -105,7 +105,7 @@ export default function AboutIllustration({ id, alt }) {
         <img
           src="/images/about/layers/h2-pen.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={`${LAYER_CLS} fyvora-illus-card-float`}
           style={{ transformOrigin: '13.38% 18.94%', animationDelay: '0s' }}
@@ -113,7 +113,7 @@ export default function AboutIllustration({ id, alt }) {
         <img
           src="/images/about/layers/h2-laptop.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={`${LAYER_CLS} fyvora-illus-card-float`}
           style={{ transformOrigin: '84.49% 16.71%', animationDelay: '0.6s' }}
@@ -121,7 +121,7 @@ export default function AboutIllustration({ id, alt }) {
         <img
           src="/images/about/layers/h2-clap.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={`${LAYER_CLS} fyvora-illus-card-float`}
           style={{ transformOrigin: '13.04% 82.49%', animationDelay: '1.2s' }}
@@ -129,7 +129,7 @@ export default function AboutIllustration({ id, alt }) {
         <img
           src="/images/about/layers/h2-cube.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={`${LAYER_CLS} fyvora-illus-card-float`}
           style={{ transformOrigin: '84.48% 81.35%', animationDelay: '1.8s' }}
@@ -154,7 +154,7 @@ export default function AboutIllustration({ id, alt }) {
         <img
           src="/images/about/layers/h3-base.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={LAYER_CLS}
         />
@@ -195,7 +195,7 @@ export default function AboutIllustration({ id, alt }) {
         <img
           src="/images/about/layers/h3-plane.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={`${LAYER_CLS} fyvora-illus-plane-fly`}
           style={{ transformOrigin: '31.31% 48.92%' }}
@@ -222,7 +222,7 @@ export default function AboutIllustration({ id, alt }) {
             key={c.key}
             src={`/images/about/layers/s1-${c.key}.webp`}
             alt=""
-            loading="lazy"
+            decoding="async"
             draggable={false}
             className={`${LAYER_CLS} fyvora-illus-card-float`}
             style={{ transformOrigin: c.origin, animationDelay: c.delay }}
@@ -261,7 +261,7 @@ export default function AboutIllustration({ id, alt }) {
         <img
           src="/images/about/layers/s2-card.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={LAYER_CLS}
         />
@@ -297,7 +297,7 @@ export default function AboutIllustration({ id, alt }) {
         <img
           src="/images/about/layers/s2-r1.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={`${LAYER_CLS} fyvora-illus-slide-x`}
           style={{ animationDelay: '0s' }}
@@ -305,7 +305,7 @@ export default function AboutIllustration({ id, alt }) {
         <img
           src="/images/about/layers/s2-r2.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={`${LAYER_CLS} fyvora-illus-slide-x`}
           style={{ animationDelay: '0.9s', animationDirection: 'reverse' }}
@@ -313,7 +313,7 @@ export default function AboutIllustration({ id, alt }) {
         <img
           src="/images/about/layers/s2-r3.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={`${LAYER_CLS} fyvora-illus-slide-x`}
           style={{ animationDelay: '1.6s' }}
@@ -334,7 +334,7 @@ export default function AboutIllustration({ id, alt }) {
           <img
             src="/images/about/about-s3-profile.webp"
             alt=""
-            loading="lazy"
+            decoding="async"
             draggable={false}
             className={LAYER_CLS}
           />
@@ -392,7 +392,7 @@ export default function AboutIllustration({ id, alt }) {
         <img
           src="/images/about/layers/f1-base.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={LAYER_CLS}
         />
@@ -401,7 +401,7 @@ export default function AboutIllustration({ id, alt }) {
         <img
           src="/images/about/layers/f1-card.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={`${LAYER_CLS} fyvora-illus-card-float`}
           style={{ transformOrigin: '84.57% 55.73%', animationDelay: '0.6s' }}
@@ -439,7 +439,7 @@ export default function AboutIllustration({ id, alt }) {
         <img
           src="/images/about/layers/f1-plane.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={`${LAYER_CLS} fyvora-illus-plane-fly`}
           style={{ transformOrigin: '51.99% 10.57%' }}
@@ -464,14 +464,14 @@ export default function AboutIllustration({ id, alt }) {
         <img
           src="/images/about/layers/h4-progress.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={LAYER_CLS}
         />
         <img
           src="/images/about/layers/h4-folder.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={`${LAYER_CLS} fyvora-illus-breathe`}
           style={{ transformOrigin: '30.49% 92%' }}
@@ -546,7 +546,7 @@ export default function AboutIllustration({ id, alt }) {
         <img
           src="/images/about/layers/h4-shield.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={`${LAYER_CLS} fyvora-illus-float`}
           style={{ transformOrigin: '80.27% 67.09%' }}
@@ -556,7 +556,7 @@ export default function AboutIllustration({ id, alt }) {
         <img
           src="/images/about/layers/h4-sparks-a.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={`${LAYER_CLS} fyvora-illus-twinkle`}
           style={{ transformOrigin: '90.75% 47.63%', animationDelay: '0s' }}
@@ -564,7 +564,7 @@ export default function AboutIllustration({ id, alt }) {
         <img
           src="/images/about/layers/h4-sparks-b.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={`${LAYER_CLS} fyvora-illus-twinkle`}
           style={{ transformOrigin: '68.05% 83.05%', animationDelay: '0.95s' }}
@@ -584,7 +584,7 @@ export default function AboutIllustration({ id, alt }) {
         <img
           src="/images/about/layers/s4-bag.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={`${LAYER_CLS} fyvora-illus-card-float`}
           style={{ transformOrigin: '28.83% 52.38%', animationDelay: '0s' }}
@@ -594,7 +594,7 @@ export default function AboutIllustration({ id, alt }) {
         <img
           src="/images/about/layers/s4-summary.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={`${LAYER_CLS} fyvora-illus-card-float`}
           style={{ transformOrigin: '78.61% 53.04%', animationDelay: '1.3s' }}
@@ -622,7 +622,7 @@ export default function AboutIllustration({ id, alt }) {
         <img
           src="/images/about/layers/s4-stars.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={`${LAYER_CLS} fyvora-illus-twinkle`}
           style={{ transformOrigin: '42.04% 40.07%', animationDelay: '0.2s' }}
@@ -630,7 +630,7 @@ export default function AboutIllustration({ id, alt }) {
         <img
           src="/images/about/layers/s4-dots.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={`${LAYER_CLS} fyvora-illus-dot-drift`}
           style={{ transformOrigin: '44.66% 32.33%', animationDelay: '1s' }}
@@ -655,7 +655,7 @@ export default function AboutIllustration({ id, alt }) {
         <img
           src="/images/about/layers/f3-timeline.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={LAYER_CLS}
         />
@@ -695,7 +695,7 @@ export default function AboutIllustration({ id, alt }) {
         <img
           src="/images/about/layers/f3-plane.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={`${LAYER_CLS} fyvora-illus-card-float`}
           style={{ transformOrigin: '21.92% 29.01%', animationDelay: '0s' }}
@@ -703,7 +703,7 @@ export default function AboutIllustration({ id, alt }) {
         <img
           src="/images/about/layers/f3-link.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={`${LAYER_CLS} fyvora-illus-card-float`}
           style={{ transformOrigin: '77.81% 49.93%', animationDelay: '0.85s' }}
@@ -711,7 +711,7 @@ export default function AboutIllustration({ id, alt }) {
         <img
           src="/images/about/layers/f3-bubbles.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={`${LAYER_CLS} fyvora-illus-card-float`}
           style={{ transformOrigin: '31.01% 78.64%', animationDelay: '1.6s' }}
@@ -719,7 +719,7 @@ export default function AboutIllustration({ id, alt }) {
         <img
           src="/images/about/layers/f3-sparks.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={`${LAYER_CLS} fyvora-illus-twinkle`}
           style={{ transformOrigin: '28% 76%', animationDelay: '0.4s' }}
@@ -739,7 +739,7 @@ export default function AboutIllustration({ id, alt }) {
         <img
           src="/images/about/layers/f4-folder.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={LAYER_CLS}
         />
@@ -748,7 +748,7 @@ export default function AboutIllustration({ id, alt }) {
         <img
           src="/images/about/layers/f4-receipt.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={`${LAYER_CLS} fyvora-illus-card-float`}
           style={{ transformOrigin: '22.88% 44.75%', animationDelay: '0.3s' }}
@@ -796,7 +796,7 @@ export default function AboutIllustration({ id, alt }) {
         <img
           src="/images/about/layers/f4-download.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={`${LAYER_CLS} fyvora-illus-download-bounce`}
           style={{ transformOrigin: '75.62% 20.38%' }}
@@ -806,7 +806,7 @@ export default function AboutIllustration({ id, alt }) {
         <img
           src="/images/about/layers/f4-stars.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={`${LAYER_CLS} fyvora-illus-twinkle`}
           style={{ transformOrigin: '53.68% 40.5%', animationDelay: '0s' }}
@@ -814,7 +814,7 @@ export default function AboutIllustration({ id, alt }) {
         <img
           src="/images/about/layers/f4-dot.webp"
           alt=""
-          loading="lazy"
+          decoding="async"
           draggable={false}
           className={`${LAYER_CLS} fyvora-illus-dot-drift`}
           style={{ transformOrigin: '45.14% 13.94%', animationDelay: '0.9s' }}
@@ -848,7 +848,7 @@ export default function AboutIllustration({ id, alt }) {
       <img
         src="/images/about/layers/f2-board.webp"
         alt=""
-        loading="lazy"
+        decoding="async"
         draggable={false}
         className={LAYER_CLS}
       />
@@ -887,7 +887,7 @@ export default function AboutIllustration({ id, alt }) {
       <img
         src="/images/about/layers/f2-pencil.webp"
         alt=""
-        loading="lazy"
+        decoding="async"
         draggable={false}
         className={`${LAYER_CLS} fyvora-illus-pencil-bob`}
         style={{ transformOrigin: '74.04% 22.04%' }}

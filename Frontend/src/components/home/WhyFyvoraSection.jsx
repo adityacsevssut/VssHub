@@ -1,5 +1,6 @@
 import React from 'react';
 import { ArrowRight } from 'lucide-react';
+import InViewStage from '@/components/common/InViewStage';
 import SectionHeading from '@/components/common/SectionHeading';
 import WhyFyvoraIllustration from '@/components/home/WhyFyvoraIllustration';
 import { WHY_CHOOSE_FYVORA } from '@/data/features';
@@ -19,7 +20,7 @@ export default function WhyFyvoraSection() {
           {WHY_CHOOSE_FYVORA.map((item, idx) => {
             const imageOnLeft = idx % 2 === 1;
             return (
-              <div
+              <InViewStage
                 key={item.step}
                 className="grid grid-cols-1 md:grid-cols-12 gap-6 sm:gap-10 lg:gap-14 items-center"
               >
@@ -87,7 +88,7 @@ export default function WhyFyvoraSection() {
                 >
                   <WhyFyvoraIllustration step={item.step} alt={item.imageAlt} />
                 </div>
-              </div>
+              </InViewStage>
             );
           })}
         </div>

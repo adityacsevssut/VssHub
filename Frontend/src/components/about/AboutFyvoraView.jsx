@@ -3,6 +3,7 @@
 import React from 'react';
 import { ArrowRight, Star, Users } from 'lucide-react';
 import BackButton from '@/components/common/BackButton';
+import InViewStage from '@/components/common/InViewStage';
 import SectionHeading from '@/components/common/SectionHeading';
 import AboutIllustration from '@/components/about/AboutIllustration';
 
@@ -253,7 +254,7 @@ function AlternatingFeatureRows({ items }) {
         }
 
         return (
-          <div
+          <InViewStage
             key={item.num}
             className="grid grid-cols-1 md:grid-cols-12 gap-6 sm:gap-10 lg:gap-14 items-center"
           >
@@ -299,7 +300,7 @@ function AlternatingFeatureRows({ items }) {
             >
               <AboutIllustration id={item.id} alt={item.imageAlt} />
             </div>
-          </div>
+          </InViewStage>
         );
       })}
     </div>
