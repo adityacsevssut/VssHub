@@ -14,7 +14,7 @@ export default function WhyFyvoraIllustration({ step, alt }) {
       <div
         role="img"
         aria-label={alt}
-        className="relative w-full max-w-[340px] sm:max-w-[400px] lg:max-w-[440px] aspect-[920/683] select-none overflow-visible"
+        className="relative w-full max-w-[340px] sm:max-w-[400px] lg:max-w-[440px] aspect-[920/683] select-none overflow-x-clip"
       >
         {/* Strong pulsing teal glow behind floating shield */}
         <span
@@ -127,7 +127,7 @@ export default function WhyFyvoraIllustration({ step, alt }) {
       <div
         role="img"
         aria-label={alt}
-        className="relative w-full max-w-[340px] sm:max-w-[400px] lg:max-w-[440px] aspect-[629/526] select-none overflow-visible"
+        className="relative w-full max-w-[340px] sm:max-w-[400px] lg:max-w-[440px] aspect-[629/526] select-none overflow-x-clip"
       >
         {/* Strong pulsing aura behind verified checkmark badge */}
         <span
@@ -252,7 +252,7 @@ export default function WhyFyvoraIllustration({ step, alt }) {
       <div
         role="img"
         aria-label={alt}
-        className="relative w-full max-w-[340px] sm:max-w-[400px] lg:max-w-[440px] aspect-[712/634] select-none overflow-visible"
+        className="relative w-full max-w-[340px] sm:max-w-[400px] lg:max-w-[440px] aspect-[712/634] select-none overflow-x-clip"
       >
         {/* Laptop & ready-to-edit floating slide cards */}
         <img
@@ -409,7 +409,7 @@ export default function WhyFyvoraIllustration({ step, alt }) {
     <div
       role="img"
       aria-label={alt}
-      className="relative w-full max-w-[340px] sm:max-w-[400px] lg:max-w-[440px] aspect-[640/548] select-none overflow-visible"
+      className="relative w-full max-w-[340px] sm:max-w-[400px] lg:max-w-[440px] aspect-[640/548] select-none overflow-x-clip"
     >
       {/* Stacked reference books */}
       <img

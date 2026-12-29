@@ -14,7 +14,7 @@ export default function AboutIllustration({ id, alt }) {
       <div
         role="img"
         aria-label={alt}
-        className="relative w-full max-w-[300px] sm:max-w-[360px] lg:max-w-[400px] aspect-[826/579] select-none overflow-visible"
+        className="relative w-full max-w-[300px] sm:max-w-[360px] lg:max-w-[400px] aspect-[826/579] select-none overflow-x-clip"
       >
         <img
           src="/images/about/about-h1-store.webp"
@@ -66,7 +66,7 @@ export default function AboutIllustration({ id, alt }) {
       <div
         role="img"
         aria-label={alt}
-        className="relative w-full max-w-[300px] sm:max-w-[360px] lg:max-w-[400px] aspect-[851/643] select-none overflow-visible"
+        className="relative w-full max-w-[300px] sm:max-w-[360px] lg:max-w-[400px] aspect-[851/643] select-none overflow-x-clip"
       >
         {/* Connector lines & orbits */}
         <img
@@ -149,7 +149,7 @@ export default function AboutIllustration({ id, alt }) {
       <div
         role="img"
         aria-label={alt}
-        className="relative w-full max-w-[300px] sm:max-w-[360px] lg:max-w-[400px] aspect-[858/460] select-none overflow-visible"
+        className="relative w-full max-w-[300px] sm:max-w-[360px] lg:max-w-[400px] aspect-[858/460] select-none overflow-x-clip"
       >
         <img
           src="/images/about/layers/h3-base.webp"
@@ -215,7 +215,7 @@ export default function AboutIllustration({ id, alt }) {
       <div
         role="img"
         aria-label={alt}
-        className="relative w-full max-w-[300px] sm:max-w-[360px] lg:max-w-[400px] aspect-[764/652] select-none overflow-visible"
+        className="relative w-full max-w-[300px] sm:max-w-[360px] lg:max-w-[400px] aspect-[764/652] select-none overflow-x-clip"
       >
         {cards.map((c) => (
           <img
@@ -255,7 +255,7 @@ export default function AboutIllustration({ id, alt }) {
       <div
         role="img"
         aria-label={alt}
-        className="relative w-full max-w-[300px] sm:max-w-[360px] lg:max-w-[400px] aspect-[869/458] select-none overflow-visible"
+        className="relative w-full max-w-[300px] sm:max-w-[360px] lg:max-w-[400px] aspect-[869/458] select-none overflow-x-clip"
       >
         {/* Preview card with pulsing radar rings around eye badge */}
         <img
@@ -327,7 +327,7 @@ export default function AboutIllustration({ id, alt }) {
       <div
         role="img"
         aria-label={alt}
-        className="relative w-full max-w-[300px] sm:max-w-[360px] lg:max-w-[400px] aspect-[644/496] select-none overflow-visible"
+        className="relative w-full max-w-[300px] sm:max-w-[360px] lg:max-w-[400px] aspect-[644/496] select-none overflow-x-clip"
       >
         {/* Gently hovering & rocking student ID card */}
         <div className="absolute inset-0 fyvora-illus-medal-sway">
@@ -386,7 +386,7 @@ export default function AboutIllustration({ id, alt }) {
       <div
         role="img"
         aria-label={alt}
-        className="relative w-full max-w-[300px] sm:max-w-[360px] lg:max-w-[400px] aspect-[917/600] select-none overflow-visible"
+        className="relative w-full max-w-[300px] sm:max-w-[360px] lg:max-w-[400px] aspect-[917/600] select-none overflow-x-clip"
       >
         {/* Laptop & dotted arc */}
         <img
@@ -467,7 +467,7 @@ export default function AboutIllustration({ id, alt }) {
     <div
       role="img"
       aria-label={alt}
-      className="relative w-full max-w-[300px] sm:max-w-[360px] lg:max-w-[400px] aspect-[766/500] select-none overflow-visible"
+      className="relative w-full max-w-[300px] sm:max-w-[360px] lg:max-w-[400px] aspect-[766/500] select-none overflow-x-clip"
     >
       {/* Clipboard & stacked teal coins */}
       <img

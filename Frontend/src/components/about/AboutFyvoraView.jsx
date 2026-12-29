@@ -286,9 +286,9 @@ function AlternatingFeatureRows({ items }) {
               </div>
             </div>
 
-            {/* Animated Layered Illustration Column */}
+                {/* Animated Layered Illustration Column */}
             <div
-              className={`md:col-span-6 flex items-center justify-center ${
+              className={`md:col-span-6 flex items-center justify-center min-w-0 overflow-x-clip ${
                 imageOnLeft ? 'md:order-1' : 'md:order-2'
               } order-1`}
             >
@@ -320,7 +320,7 @@ export default function AboutFyvoraView({
     : Number(stats?.activeUsers ?? 0).toLocaleString('en-IN');
 
   return (
-    <main className="flex-1 bg-white pb-14">
+    <main className="flex-1 bg-white pb-14 overflow-x-clip">
       {/* Classic Page Header (matches category listing pages) */}
       <div className="bg-white border-b border-[#e5eeee]">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">

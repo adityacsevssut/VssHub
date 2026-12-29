@@ -8,7 +8,7 @@ export default function WhyFyvoraSection() {
   return (
     <section
       id="about-fyvora-section"
-      className="scroll-mt-20 bg-white py-10 sm:py-14"
+      className="scroll-mt-20 bg-white py-10 sm:py-14 overflow-x-clip"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="mb-8 sm:mb-10">
@@ -76,7 +76,7 @@ export default function WhyFyvoraSection() {
 
                 {/* Transparent Cutout Illustration Column (Right for 01 & 03, Left for 02 & 04 on desktop) */}
                 <div
-                  className={`md:col-span-6 flex items-center justify-center ${
+                  className={`md:col-span-6 flex items-center justify-center min-w-0 overflow-x-clip ${
                     imageOnLeft ? 'md:order-1' : 'md:order-2'
                   } order-1`}
                 >
