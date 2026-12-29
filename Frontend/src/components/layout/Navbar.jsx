@@ -677,47 +677,65 @@ export default function Navbar({
               </span>
             </button>
 
-            {/* Mobile: FYVORA glides in next to menu when scrolled past hero (hides smoothly when Search expands) */}
+            {/* Mobile: FYVORA + Icon glides right-to-left next to menu when scrolled past hero (hides smoothly when Search expands) */}
             <button
               type="button"
               onClick={() => runNavAction(() => goHome())}
               aria-hidden={!isPastHero || navSearchOpen}
               tabIndex={isPastHero && !navSearchOpen ? 0 : -1}
-              className={`md:hidden flex items-center overflow-hidden whitespace-nowrap transition-all duration-300 ease-out focus:outline-none ${
+              className={`md:hidden flex items-center gap-1 overflow-hidden whitespace-nowrap transition-all duration-300 ease-out focus:outline-none ${
                 isPastHero && !navSearchOpen
-                  ? 'max-w-[100px] opacity-100 translate-x-0 ml-1.5'
-                  : 'max-w-0 opacity-0 -translate-x-2 pointer-events-none ml-0'
+                  ? 'max-w-[144px] opacity-100 translate-x-0 ml-1.5'
+                  : 'max-w-0 opacity-0 translate-x-12 pointer-events-none ml-0'
               }`}
             >
-              <span className="text-[17px] font-bold uppercase tracking-wider text-[#2f7572]">
+              <img
+                src="/images/brand/fyvora-logo-transparent.png"
+                alt=""
+                draggable={false}
+                className="h-5 w-auto object-contain shrink-0 select-none"
+              />
+              <span className="text-[16px] font-bold uppercase tracking-wider text-[#2f7572]">
                 FYVORA
               </span>
             </button>
 
-            {/* Desktop Wordmark */}
+            {/* Desktop Wordmark + Icon */}
             <button
               type="button"
               onClick={() => runNavAction(() => goHome())}
-              className="hidden md:flex items-center focus:outline-none group cursor-pointer"
+              className="hidden md:flex items-center gap-1.5 focus:outline-none group cursor-pointer"
             >
+              <img
+                src="/images/brand/fyvora-logo-transparent.png"
+                alt=""
+                draggable={false}
+                className="h-7 sm:h-8 w-auto object-contain shrink-0 select-none group-hover:opacity-90 transition-opacity"
+              />
               <span className="text-xl sm:text-2xl font-bold uppercase tracking-wider text-[#2f7572] group-hover:opacity-85 transition-opacity">
                 FYVORA
               </span>
             </button>
           </div>
 
-          {/* Mobile Center Wordmark (visible at top of Hero; smoothly glides left & fades when scrolled) */}
+          {/* Mobile Center Wordmark + Icon (visible at top of Hero; smoothly glides right-to-left & fades when scrolled) */}
           <button
             type="button"
             onClick={() => runNavAction(() => goHome())}
             aria-hidden={isPastHero}
             tabIndex={isPastHero ? -1 : 0}
-            className={`md:hidden absolute left-1/2 -translate-x-1/2 flex items-center whitespace-nowrap transition-all duration-300 ease-out focus:outline-none ${
+            className={`md:hidden absolute left-1/2 -translate-x-1/2 flex items-center gap-1.5 whitespace-nowrap transition-all duration-300 ease-out focus:outline-none ${
               isPastHero
-                ? 'opacity-0 -translate-x-[calc(50%+36px)] scale-95 pointer-events-none'
+                ? 'opacity-0 -translate-x-[calc(50%+64px)] scale-90 pointer-events-none'
                 : 'opacity-100 -translate-x-1/2 scale-100'
             }`}
           >
+            <img
+              src="/images/brand/fyvora-logo-transparent.png"
+              alt=""
+              draggable={false}
+              className="h-6 w-auto object-contain shrink-0 select-none"
+            />
             <span className="text-xl font-bold uppercase tracking-wider text-[#2f7572]">
               FYVORA
             </span>
@@ -727,16 +745,16 @@ export default function Navbar({
           <div
             className={`md:hidden flex-1 min-w-0 flex justify-end transition-all duration-300 ease-out ${
               isPastHero && !mobileMenuOpen
-                ? 'opacity-100 scale-100'
-                : 'opacity-0 scale-95 pointer-events-none'
+                ? 'opacity-100 translate-x-0 scale-100'
+                : 'opacity-0 translate-x-4 scale-95 pointer-events-none'
             }`}
           >
             {navSearchOpen ? (
               <form
                 onSubmit={handleSearchSubmit}
-                className="w-full h-10 rounded-full bg-white border border-[#2f7572] ring-2 ring-[#2f7572]/10 pl-3 pr-1.5 flex items-center gap-2 transition-all duration-300 ease-out"
+                className="w-full h-8 rounded-full bg-white border border-[#2f7572] ring-2 ring-[#2f7572]/10 pl-2.5 pr-1 flex items-center gap-1.5 transition-all duration-300 ease-out"
               >
-                <Search className="w-4 h-4 text-[#2f7572] shrink-0" />
+                <Search className="w-3.5 h-3.5 text-[#2f7572] shrink-0" />
                 <input
                   ref={mobileSearchInputRef}
                   type="text"
@@ -744,7 +762,7 @@ export default function Navbar({
                   onChange={(e) => setHeroQuery?.(e.target.value)}
                   placeholder="Search templates, notes..."
                   aria-label="Search Fyvora"
-                  className="w-full min-w-0 bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                  className="w-full min-w-0 bg-transparent text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none"
                 />
                 <button
                   type="button"
@@ -757,9 +775,9 @@ export default function Navbar({
                     }
                   }}
                   aria-label={heroQuery ? 'Clear search' : 'Close search'}
-                  className="w-7 h-7 rounded-full text-slate-500 hover:bg-slate-100 inline-flex items-center justify-center shrink-0"
+                  className="w-6 h-6 rounded-full text-slate-500 hover:bg-slate-100 inline-flex items-center justify-center shrink-0"
                 >
-                  <X className="w-4 h-4" />
+                  <X className="w-3.5 h-3.5" />
                 </button>
               </form>
             ) : (
@@ -767,7 +785,7 @@ export default function Navbar({
                 type="button"
                 onClick={openNavSearch}
                 aria-label="Search Fyvora"
-                className="h-9 w-full max-w-[148px] rounded-full bg-[#f4f9f8] border border-[#dceae8] hover:border-[#5cbdb9] px-3 flex items-center gap-2 text-left text-xs font-medium text-slate-500 transition-all duration-300 ease-out cursor-pointer"
+                className="h-8 w-full max-w-[144px] rounded-full bg-[#f4f9f8] border border-[#dceae8] hover:border-[#5cbdb9] px-2.5 flex items-center gap-1.5 text-left text-xs font-medium text-slate-500 transition-all duration-300 ease-out cursor-pointer"
               >
                 <Search className="w-3.5 h-3.5 text-[#2f7572] shrink-0" />
                 <span className="truncate">Search...</span>
@@ -909,13 +927,13 @@ export default function Navbar({
               onClick={openNavSearch}
               aria-label="Open search"
               tabIndex={isPastHero && !navSearchOpen ? 0 : -1}
-              className={`hidden md:inline-flex items-center gap-1.5 h-9 rounded-full border border-[#dceae8] bg-[#f4f9f8] hover:border-[#5cbdb9] text-xs font-semibold text-[#2f7572] overflow-hidden whitespace-nowrap transition-all duration-300 ease-out cursor-pointer ${
+              className={`hidden md:inline-flex items-center gap-2 h-10 rounded-full border border-[#dceae8] bg-[#f4f9f8] hover:border-[#5cbdb9] text-[13px] font-semibold text-[#2f7572] overflow-hidden whitespace-nowrap transition-all duration-300 ease-out cursor-pointer ${
                 isPastHero && !navSearchOpen
-                  ? 'max-w-[110px] px-3 opacity-100 scale-100'
+                  ? 'max-w-[160px] px-5 opacity-100 scale-100'
                   : 'max-w-0 px-0 opacity-0 scale-90 pointer-events-none border-transparent'
               }`}
             >
-              <Search className="w-3.5 h-3.5 shrink-0" />
+              <Search className="w-4 h-4 shrink-0" />
               <span>Search</span>
             </button>
 

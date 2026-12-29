@@ -60,8 +60,8 @@ const PLATFORM_HIGHLIGHTS = [
       { label: 'Private File Storage', text: 'Project and template ZIPs are served via short-lived signed download links.' },
       { label: 'Safe Account Guard', text: 'Accounts cannot be deleted while an active project is in progress.' },
     ],
-    image: null,
-    imageAlt: '',
+    image: '/images/about/about-h4-checkout.webp',
+    imageAlt: 'Horizontal milestone progress bar above a closed zippered folder and checkmark security shield',
   },
 ];
 
@@ -119,8 +119,8 @@ const STORE_FLOW = [
       { label: 'Persistent Paid Bag', text: 'Paid items saved to your cart stay synced in your account across devices.' },
       { label: 'Order Summary Ready', text: 'Review selections cleanly before completing Razorpay checkout.' },
     ],
-    image: null,
-    imageAlt: '',
+    image: '/images/about/about-s4-bag.webp',
+    imageAlt: 'Teal shopping tote bag with blank template cards, payment card, and checkout summary card',
   },
 ];
 
@@ -164,8 +164,8 @@ const FREELANCER_FLOW = [
       { label: 'Seamless Coordination', text: 'Discuss revisions, assets, and phase updates without friction.' },
       { label: 'Clean Chat Lifecycle', text: 'Close completed threads cleanly once your final ZIP is downloaded.' },
     ],
-    image: null,
-    imageAlt: '',
+    image: '/images/about/about-f3-chat.webp',
+    imageAlt: 'Vertical project timeline unlocking paper-plane chat and profile-link cards with message bubbles',
   },
   {
     id: 'f4',
@@ -178,8 +178,8 @@ const FREELANCER_FLOW = [
       { label: 'Saved in My Project', text: 'Completed freelancer deliveries appear automatically in your My Project page.' },
       { label: 'Avg Rating Update', text: 'Submit a one-time rating to update the creator’s live average score.' },
     ],
-    image: null,
-    imageAlt: '',
+    image: '/images/about/about-f4-zip.webp',
+    imageAlt: 'Verified payment receipt with security shield beside a download button hovering over an open zippered folder',
   },
 ];
 
@@ -263,26 +263,31 @@ function AlternatingFeatureRows({ items }) {
                 imageOnLeft ? 'md:order-2' : 'md:order-1'
               } order-2`}
             >
-              <div className="rounded-2xl border border-[#e3eeec] bg-white px-6 py-6 sm:px-8 sm:py-7 shadow-[0_8px_28px_-18px_rgba(47,117,114,0.22)] hover:border-[#b9dcd8] transition-colors duration-200">
-                <div className="inline-flex items-center gap-2.5">
-                  <span
-                    className="w-6 h-[2px] rounded-full bg-[#2f7572] shrink-0"
-                    aria-hidden="true"
-                  />
-                  <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#2f7572]">
-                    {item.eyebrow}
-                  </span>
+              <div
+                className="fyvora-orbit-card"
+                style={{ '--orbit-delay': `${idx * -1.1}s` }}
+              >
+                <div className="fyvora-orbit-card-inner px-6 py-6 sm:px-8 sm:py-7">
+                  <div className="inline-flex items-center gap-2.5">
+                    <span
+                      className="w-6 h-[2px] rounded-full bg-[#2f7572] shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#2f7572]">
+                      {item.eyebrow}
+                    </span>
+                  </div>
+
+                  <h3 className="text-base sm:text-xl font-bold text-slate-900 leading-snug tracking-tight mt-2.5">
+                    {item.title}
+                  </h3>
+
+                  <p className="text-[13px] sm:text-sm text-slate-600 leading-relaxed mt-2">
+                    {item.note}
+                  </p>
+
+                  <ClassicBulletPoints points={item.points} />
                 </div>
-
-                <h3 className="text-base sm:text-xl font-bold text-slate-900 leading-snug tracking-tight mt-2.5">
-                  {item.title}
-                </h3>
-
-                <p className="text-[13px] sm:text-sm text-slate-600 leading-relaxed mt-2">
-                  {item.note}
-                </p>
-
-                <ClassicBulletPoints points={item.points} />
               </div>
             </div>
 

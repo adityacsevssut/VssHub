@@ -448,6 +448,381 @@ export default function AboutIllustration({ id, alt }) {
     );
   }
 
+  if (id === 'h4') {
+    const nodes = [
+      { x: 122.6, y: 110.8, delay: '0s' },
+      { x: 346.1, y: 111.1, delay: '0.65s' },
+      { x: 569.2, y: 111.4, delay: '1.3s' },
+    ];
+    return (
+      <div
+        role="img"
+        aria-label={alt}
+        className="relative w-full max-w-[300px] sm:max-w-[360px] lg:max-w-[400px] aspect-[716/582] select-none overflow-x-clip"
+      >
+        {/* Top phase progress card + closed zippered folder */}
+        <img
+          src="/images/about/layers/h4-progress.webp"
+          alt=""
+          loading="lazy"
+          draggable={false}
+          className={LAYER_CLS}
+        />
+        <img
+          src="/images/about/layers/h4-folder.webp"
+          alt=""
+          loading="lazy"
+          draggable={false}
+          className={`${LAYER_CLS} fyvora-illus-breathe`}
+          style={{ transformOrigin: '30.49% 92%' }}
+        />
+
+        {/* Pulsing halo behind floating shield */}
+        <span
+          aria-hidden="true"
+          className="fyvora-illus-glow absolute rounded-full pointer-events-none"
+          style={{
+            left: '66%',
+            top: '50%',
+            width: '28%',
+            height: '34%',
+            background:
+              'radial-gradient(circle, rgba(92,189,185,0.52) 0%, rgba(92,189,185,0) 72%)',
+          }}
+        />
+
+        {/* Sequential milestone rings + shield verification ripples */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 716 582"
+          className="absolute inset-0 w-full h-full pointer-events-none overflow-visible"
+        >
+          <path
+            d="M122.6 110.8 L569.2 111.4"
+            fill="none"
+            stroke="#5cbdb9"
+            strokeWidth="6"
+            strokeLinecap="round"
+            pathLength="100"
+            strokeDasharray="22 100"
+            className="fyvora-illus-signal-flow"
+          />
+          {nodes.map((n, idx) => (
+            <circle
+              key={idx}
+              cx={n.x}
+              cy={n.y}
+              r="30"
+              fill="none"
+              stroke="#5cbdb9"
+              strokeWidth="4.2"
+              className="fyvora-illus-node-ring"
+              style={{ animationDelay: n.delay }}
+            />
+          ))}
+          <circle
+            cx="574.8"
+            cy="390.5"
+            r="84"
+            fill="none"
+            stroke="#5cbdb9"
+            strokeWidth="4.8"
+            className="fyvora-illus-ripple"
+            style={{ animationDelay: '0s' }}
+          />
+          <circle
+            cx="574.8"
+            cy="390.5"
+            r="84"
+            fill="none"
+            stroke="#2f7572"
+            strokeWidth="3.8"
+            className="fyvora-illus-ripple"
+            style={{ animationDelay: '1.2s' }}
+          />
+        </svg>
+
+        {/* Floating security shield badge */}
+        <img
+          src="/images/about/layers/h4-shield.webp"
+          alt=""
+          loading="lazy"
+          draggable={false}
+          className={`${LAYER_CLS} fyvora-illus-float`}
+          style={{ transformOrigin: '80.27% 67.09%' }}
+        />
+
+        {/* Twinkling sparkles & blush dots */}
+        <img
+          src="/images/about/layers/h4-sparks-a.webp"
+          alt=""
+          loading="lazy"
+          draggable={false}
+          className={`${LAYER_CLS} fyvora-illus-twinkle`}
+          style={{ transformOrigin: '90.75% 47.63%', animationDelay: '0s' }}
+        />
+        <img
+          src="/images/about/layers/h4-sparks-b.webp"
+          alt=""
+          loading="lazy"
+          draggable={false}
+          className={`${LAYER_CLS} fyvora-illus-twinkle`}
+          style={{ transformOrigin: '68.05% 83.05%', animationDelay: '0.95s' }}
+        />
+      </div>
+    );
+  }
+
+  if (id === 's4') {
+    return (
+      <div
+        role="img"
+        aria-label={alt}
+        className="relative w-full max-w-[300px] sm:max-w-[360px] lg:max-w-[400px] aspect-[914/626] select-none overflow-x-clip"
+      >
+        {/* Shopping tote bag & payment card */}
+        <img
+          src="/images/about/layers/s4-bag.webp"
+          alt=""
+          loading="lazy"
+          draggable={false}
+          className={`${LAYER_CLS} fyvora-illus-card-float`}
+          style={{ transformOrigin: '28.83% 52.38%', animationDelay: '0s' }}
+        />
+
+        {/* Checkout summary card bobbing in opposite phase */}
+        <img
+          src="/images/about/layers/s4-summary.webp"
+          alt=""
+          loading="lazy"
+          draggable={false}
+          className={`${LAYER_CLS} fyvora-illus-card-float`}
+          style={{ transformOrigin: '78.61% 53.04%', animationDelay: '1.3s' }}
+        />
+
+        {/* Subtle pulse ring around confirmation checkmark button */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 914 626"
+          className="absolute inset-0 w-full h-full pointer-events-none overflow-visible"
+        >
+          <circle
+            cx="718.9"
+            cy="495.8"
+            r="38"
+            fill="none"
+            stroke="#5cbdb9"
+            strokeWidth="4.5"
+            className="fyvora-illus-ripple"
+            style={{ animationDelay: '0.4s' }}
+          />
+        </svg>
+
+        {/* Stars & blush dots */}
+        <img
+          src="/images/about/layers/s4-stars.webp"
+          alt=""
+          loading="lazy"
+          draggable={false}
+          className={`${LAYER_CLS} fyvora-illus-twinkle`}
+          style={{ transformOrigin: '42.04% 40.07%', animationDelay: '0.2s' }}
+        />
+        <img
+          src="/images/about/layers/s4-dots.webp"
+          alt=""
+          loading="lazy"
+          draggable={false}
+          className={`${LAYER_CLS} fyvora-illus-dot-drift`}
+          style={{ transformOrigin: '44.66% 32.33%', animationDelay: '1s' }}
+        />
+      </div>
+    );
+  }
+
+  if (id === 'f3') {
+    const dots = [
+      { x: 427.5, y: 176.8, delay: '0s' },
+      { x: 427.5, y: 360.5, delay: '0.7s' },
+      { x: 427.5, y: 544.1, delay: '1.4s' },
+    ];
+    return (
+      <div
+        role="img"
+        aria-label={alt}
+        className="relative w-full max-w-[300px] sm:max-w-[360px] lg:max-w-[400px] aspect-[856/722] select-none overflow-x-clip"
+      >
+        {/* Center vertical dashed timeline */}
+        <img
+          src="/images/about/layers/f3-timeline.webp"
+          alt=""
+          loading="lazy"
+          draggable={false}
+          className={LAYER_CLS}
+        />
+
+        {/* Animated signal flowing down timeline + milestone dot pulses */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 856 722"
+          className="absolute inset-0 w-full h-full pointer-events-none overflow-visible"
+        >
+          <path
+            d="M427.5 64 L427.5 660"
+            fill="none"
+            stroke="#5cbdb9"
+            strokeWidth="6.5"
+            strokeLinecap="round"
+            pathLength="100"
+            strokeDasharray="18 100"
+            className="fyvora-illus-signal-flow"
+          />
+          {dots.map((d, idx) => (
+            <circle
+              key={idx}
+              cx={d.x}
+              cy={d.y}
+              r="20"
+              fill="none"
+              stroke="#5cbdb9"
+              strokeWidth="4"
+              className="fyvora-illus-node-ring"
+              style={{ animationDelay: d.delay }}
+            />
+          ))}
+        </svg>
+
+        {/* Three detached cards floating smoothly in staggered waves */}
+        <img
+          src="/images/about/layers/f3-plane.webp"
+          alt=""
+          loading="lazy"
+          draggable={false}
+          className={`${LAYER_CLS} fyvora-illus-card-float`}
+          style={{ transformOrigin: '21.92% 29.01%', animationDelay: '0s' }}
+        />
+        <img
+          src="/images/about/layers/f3-link.webp"
+          alt=""
+          loading="lazy"
+          draggable={false}
+          className={`${LAYER_CLS} fyvora-illus-card-float`}
+          style={{ transformOrigin: '77.81% 49.93%', animationDelay: '0.85s' }}
+        />
+        <img
+          src="/images/about/layers/f3-bubbles.webp"
+          alt=""
+          loading="lazy"
+          draggable={false}
+          className={`${LAYER_CLS} fyvora-illus-card-float`}
+          style={{ transformOrigin: '31.01% 78.64%', animationDelay: '1.6s' }}
+        />
+        <img
+          src="/images/about/layers/f3-sparks.webp"
+          alt=""
+          loading="lazy"
+          draggable={false}
+          className={`${LAYER_CLS} fyvora-illus-twinkle`}
+          style={{ transformOrigin: '28% 76%', animationDelay: '0.4s' }}
+        />
+      </div>
+    );
+  }
+
+  if (id === 'f4') {
+    return (
+      <div
+        role="img"
+        aria-label={alt}
+        className="relative w-full max-w-[300px] sm:max-w-[360px] lg:max-w-[400px] aspect-[914/584] select-none overflow-x-clip"
+      >
+        {/* Open-top zippered archive folder */}
+        <img
+          src="/images/about/layers/f4-folder.webp"
+          alt=""
+          loading="lazy"
+          draggable={false}
+          className={LAYER_CLS}
+        />
+
+        {/* Verified payment receipt + shield gently floating */}
+        <img
+          src="/images/about/layers/f4-receipt.webp"
+          alt=""
+          loading="lazy"
+          draggable={false}
+          className={`${LAYER_CLS} fyvora-illus-card-float`}
+          style={{ transformOrigin: '22.88% 44.75%', animationDelay: '0.3s' }}
+        />
+
+        {/* Verification shield + download badge expanding ripple rings */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 914 584"
+          className="absolute inset-0 w-full h-full pointer-events-none overflow-visible"
+        >
+          <circle
+            cx="336"
+            cy="335.4"
+            r="60"
+            fill="none"
+            stroke="#5cbdb9"
+            strokeWidth="4.5"
+            className="fyvora-illus-ripple"
+            style={{ animationDelay: '0.5s' }}
+          />
+          <circle
+            cx="691.2"
+            cy="119"
+            r="96"
+            fill="none"
+            stroke="#5cbdb9"
+            strokeWidth="5"
+            className="fyvora-illus-ripple"
+            style={{ animationDelay: '0s' }}
+          />
+          <circle
+            cx="691.2"
+            cy="119"
+            r="96"
+            fill="none"
+            stroke="#2f7572"
+            strokeWidth="4"
+            className="fyvora-illus-ripple"
+            style={{ animationDelay: '1.15s' }}
+          />
+        </svg>
+
+        {/* Bold circular download badge bouncing down into the open folder */}
+        <img
+          src="/images/about/layers/f4-download.webp"
+          alt=""
+          loading="lazy"
+          draggable={false}
+          className={`${LAYER_CLS} fyvora-illus-download-bounce`}
+          style={{ transformOrigin: '75.62% 20.38%' }}
+        />
+
+        {/* Stars & blush dot */}
+        <img
+          src="/images/about/layers/f4-stars.webp"
+          alt=""
+          loading="lazy"
+          draggable={false}
+          className={`${LAYER_CLS} fyvora-illus-twinkle`}
+          style={{ transformOrigin: '53.68% 40.5%', animationDelay: '0s' }}
+        />
+        <img
+          src="/images/about/layers/f4-dot.webp"
+          alt=""
+          loading="lazy"
+          draggable={false}
+          className={`${LAYER_CLS} fyvora-illus-dot-drift`}
+          style={{ transformOrigin: '45.14% 13.94%', animationDelay: '0.9s' }}
+        />
+      </div>
+    );
+  }
+
   // id === 'f2' — Set Cost & Phases
   const phaseChecks = [
     { x: 176, y: 240, delay: '0s' },

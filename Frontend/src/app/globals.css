@@ -621,6 +621,24 @@
   will-change: transform;
 }
 
+@keyframes fyvora-illus-download-bounce {
+  0%,
+  100% {
+    transform: translate3d(0, -10px, 0) scale(1);
+  }
+  55% {
+    transform: translate3d(0, 14px, 0) scale(1.06);
+  }
+  72% {
+    transform: translate3d(0, 8px, 0) scale(0.97);
+  }
+}
+
+.fyvora-illus-download-bounce {
+  animation: fyvora-illus-download-bounce 2.2s ease-in-out infinite;
+  will-change: transform;
+}
+
 /* =========================================================
    Single-Image Category Cards — Hero-Style Ken Burns Motion
    ========================================================= */
@@ -721,6 +739,65 @@
   z-index: 4;
 }
 
+/* =========================================================
+   Classic Editorial Cards — Rotating Green Orbit Border Beam
+   ========================================================= */
+
+@keyframes fyvora-border-orbit {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+.fyvora-orbit-card {
+  position: relative;
+  border-radius: 1rem;
+  padding: 1.75px;
+  background-color: #e3eeec;
+  overflow: hidden;
+  box-shadow: 0 8px 28px -18px rgba(47, 117, 114, 0.24);
+  transition: box-shadow 0.25s ease;
+}
+
+.fyvora-orbit-card:hover {
+  box-shadow: 0 12px 32px -16px rgba(47, 117, 114, 0.34);
+}
+
+.fyvora-orbit-card::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 220%;
+  aspect-ratio: 1 / 1;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 245deg,
+    rgba(92, 189, 185, 0.32) 278deg,
+    #5cbdb9 314deg,
+    #2f7572 344deg,
+    #5cbdb9 354deg,
+    transparent 360deg
+  );
+  transform: translate(-50%, -50%) rotate(0deg);
+  animation: fyvora-border-orbit 4.4s linear infinite;
+  animation-delay: var(--orbit-delay, 0s);
+  pointer-events: none;
+  z-index: 0;
+  will-change: transform;
+}
+
+.fyvora-orbit-card-inner {
+  position: relative;
+  z-index: 1;
+  border-radius: calc(1rem - 1.75px);
+  background-color: #ffffff;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .fyvora-illus-breathe,
   .fyvora-illus-float,
@@ -740,11 +817,13 @@
   .fyvora-illus-plane-fly,
   .fyvora-illus-pencil-bob,
   .fyvora-illus-card-float,
+  .fyvora-illus-download-bounce,
   .fyvora-kenburns-1,
   .fyvora-kenburns-2,
   .fyvora-kenburns-3,
   .fyvora-kenburns-4,
-  .fyvora-card-sheen::after {
+  .fyvora-card-sheen::after,
+  .fyvora-orbit-card::before {
     animation: none !important;
   }
   .fyvora-illus-steam,
