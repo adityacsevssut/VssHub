@@ -10,6 +10,7 @@ import {
 import AuthService from '../services/auth.service.js';
 import {
   createSignedProductZipDownloadUrl,
+  deletePrivateStudentIdObject,
   deleteUserStorageObjects,
 } from '../services/storage.service.js';
 import { deleteSupabaseAuthUser } from '../services/supabaseAuth.service.js';
@@ -207,6 +208,7 @@ export const deleteMyAccount = asyncHandler(async (req, res) => {
       extraPaths: deletedResult.storagePaths,
     }),
     deleteSupabaseAuthUser(deletedResult.user.supabase_user_id),
+    deletePrivateStudentIdObject(deletedResult.studentIdStoragePath),
   ]);
 
   logger.info(

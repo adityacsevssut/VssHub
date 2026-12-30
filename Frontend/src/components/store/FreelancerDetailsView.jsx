@@ -52,7 +52,15 @@ export default function FreelancerDetailsView({
   const ratingCount = Number(freelancer.ratingCount ?? 0);
   const filledStars = Math.max(1, Math.min(5, Math.round(ratingVal)));
 
-  // Build classic text-only service cards strictly from what the freelancer entered
+  // Build classic text-only service groups strictly from roleEntries (with individual prices per service)
+  const roleEntries = Array.isArray(freelancer.roleEntries)
+    ? freelancer.roleEntries.filter((e) => e && e.domain)
+    : [];
+  const servicePricesMap =
+    freelancer.servicePrices && typeof freelancer.servicePrices === 'object'
+      ? freelancer.servicePrices
+      : {};
+
   const rawCoreSkills = Array.isArray(freelancer.customCoreSkills)
     ? freelancer.customCoreSkills.map((s) => String(s || '').trim()).filter(Boolean)
     : [];
@@ -60,7 +68,7 @@ export default function FreelancerDetailsView({
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
-  const serviceItems = Array.from(
+  const fallbackNames = Array.from(
     new Set(
       rawCoreSkills.length > 0
         ? rawCoreSkills
@@ -71,6 +79,42 @@ export default function FreelancerDetailsView({
             : []
     )
   );
+  const serviceGroups =
+    roleEntries.length > 0
+      ? roleEntries.map((entry) => ({
+          domain: entry.domain,
+          role: entry.role || freelancer.role,
+          bio: entry.bio || '',
+          services:
+            Array.isArray(entry.services) && entry.services.length > 0
+              ? entry.services.map((s) => ({
+                  name: String(s.name).trim(),
+                  price: Number(s.price) || Number(entry.startingPrice) || Number(lowestCostDigits) || 99,
+                }))
+              : fallbackNames.map((name) => ({
+                  name,
+                  price: Number(servicePricesMap[name]) || Number(lowestCostDigits) || 99,
+                })),
+        }))
+      : fallbackNames.length > 0
+        ? [
+            {
+              domain: detailDomain,
+              role: freelancer.role,
+              bio: '',
+              services: fallbackNames.map((name) => ({
+                name,
+                price: Number(servicePricesMap[name]) || Number(lowestCostDigits) || 99,
+              })),
+            },
+          ]
+        : [];
+  const allDomainBadges =
+    roleEntries.length > 0
+      ? Array.from(new Set(roleEntries.map((e) => e.domain).filter(Boolean)))
+      : detailDomain
+        ? [detailDomain]
+        : [];
 
   const skills = Array.isArray(freelancer.skills)
     ? freelancer.skills.filter(Boolean)
@@ -145,15 +189,18 @@ export default function FreelancerDetailsView({
               </div>
 
               <div className="min-w-0 space-y-1.5">
-                <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1.5">
                   <h1 className="text-2xl sm:text-[26px] font-bold text-slate-900 leading-tight">
                     {freelancer.name}
                   </h1>
-                  {detailDomain && (
-                    <span className="text-xs font-medium text-[#2f7572] bg-[#ebf6f5] border border-[#d4e7e4] px-2.5 py-0.5 rounded-full">
-                      {detailDomain}
+                  {allDomainBadges.map((dom) => (
+                    <span
+                      key={dom}
+                      className="text-xs font-medium text-[#2f7572] bg-[#ebf6f5] border border-[#d4e7e4] px-2.5 py-0.5 rounded-full"
+                    >
+                      {dom}
                     </span>
-                  )}
+                  ))}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs sm:text-[13px] text-slate-600">
@@ -232,96 +279,122 @@ export default function FreelancerDetailsView({
               </section>
             )}
 
-            {/* See My Services — Classic Designed Text-Only Cards (No Images) */}
-            {serviceItems.length > 0 && (
-              <section className="pt-2 space-y-4">
+            {/* See My Services — Classic Designed Text-Only Cards with Individual Prices */}
+            {serviceGroups.length > 0 && (
+              <section className="pt-2 space-y-6">
                 <h2 className="text-lg font-bold text-slate-900">
                   See my services
                 </h2>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {serviceItems.map((serviceTitle) => (
-                    <article
-                      key={serviceTitle}
-                      className="relative rounded-xl border border-[#dceae8] hover:border-[#8ec9c3] bg-white p-5 flex flex-col justify-between gap-5 shadow-[0_6px_20px_-16px_rgba(15,23,42,0.18)] hover:shadow-[0_12px_28px_-16px_rgba(47,117,114,0.28)] transition-all overflow-hidden"
-                    >
-                      <span
-                        aria-hidden="true"
-                        className="absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-[#245e5b] via-[#5cbdb9] to-[#cbe8e5]"
-                      />
-
-                      <div className="space-y-2 pt-0.5">
-                        {detailDomain && (
-                          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#2f7572]">
-                            {detailDomain}
-                          </p>
-                        )}
-                        <h3 className="text-[15px] font-bold text-slate-900 leading-snug">
-                          {serviceTitle}
-                        </h3>
-                        {freelancer.role && (
-                          <p className="text-xs text-slate-500 leading-relaxed">
-                            {freelancer.role}
-                            {collegeName ? ` · ${collegeName}` : ''}
-                          </p>
-                        )}
-
-                        <div className="pt-1 flex items-center gap-1 text-xs">
-                          {[1, 2, 3, 4, 5].map((n) => (
-                            <Star
-                              key={n}
-                              className={`w-3.5 h-3.5 ${
-                                n <= filledStars
-                                  ? 'fill-[#2f7572] text-[#2f7572]'
-                                  : 'text-slate-200'
-                              }`}
-                            />
-                          ))}
-                          <span className="ml-1 font-bold text-slate-900 tabular-nums">
-                            {ratingLabel}
+                <div className="space-y-6">
+                  {serviceGroups.map((group) => (
+                    <div key={`${group.domain}-${group.role}`} className="space-y-3">
+                      {serviceGroups.length > 1 && (
+                        <div className="pb-2 border-b border-[#e5eeee] flex flex-wrap items-baseline justify-between gap-2">
+                          <div>
+                            <h3 className="text-sm font-bold text-[#2f7572] uppercase tracking-[0.08em]">
+                              {group.domain}
+                            </h3>
+                            {group.role && (
+                              <p className="text-xs text-slate-500 mt-0.5">
+                                {group.role}
+                                {group.bio ? ` · ${group.bio}` : ''}
+                              </p>
+                            )}
+                          </div>
+                          <span className="text-xs font-semibold text-slate-600 tabular-nums">
+                            {group.services.length}{' '}
+                            {group.services.length === 1 ? 'Service' : 'Services'}
                           </span>
-                          {ratingCount > 0 && (
-                            <span className="text-slate-400 tabular-nums">
-                              ({ratingCount})
-                            </span>
-                          )}
                         </div>
-                      </div>
+                      )}
 
-                      <div className="pt-3.5 border-t border-[#edf3f2] flex items-center justify-between gap-3">
-                        <div className="leading-tight">
-                          <p className="text-[11px] font-medium text-slate-500">
-                            From
-                          </p>
-                          <p className="text-sm font-bold text-slate-900 tabular-nums mt-0.5">
-                            {detailLowestCost}{' '}
-                            <span className="text-xs font-normal text-slate-500">
-                              / project
-                            </span>
-                          </p>
-                        </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        {group.services.map((svc) => (
+                          <article
+                            key={`${group.domain}-${svc.name}`}
+                            className="relative rounded-xl border border-[#dceae8] hover:border-[#8ec9c3] bg-white p-5 flex flex-col justify-between gap-5 shadow-[0_6px_20px_-16px_rgba(15,23,42,0.18)] hover:shadow-[0_12px_28px_-16px_rgba(47,117,114,0.28)] transition-all overflow-hidden"
+                          >
+                            <span
+                              aria-hidden="true"
+                              className="absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-[#245e5b] via-[#5cbdb9] to-[#cbe8e5]"
+                            />
 
-                        {isFreelancerAccount ? (
-                          <button
-                            type="button"
-                            aria-disabled="true"
-                            onClick={handleActionClick}
-                            className="h-8 px-3 rounded-md border border-slate-200 bg-slate-50 text-slate-400 text-xs font-medium inline-flex items-center gap-1 cursor-not-allowed shrink-0"
-                          >
-                            <Lock className="w-3 h-3 shrink-0" />
-                            <span>Blocked</span>
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={handleActionClick}
-                            className="h-8 px-3.5 rounded-md border border-[#c7dbd8] hover:border-[#245e5b] bg-white hover:bg-[#f2f9f8] text-slate-800 hover:text-[#245e5b] text-xs font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap"
-                          >
-                            Req for Project
-                          </button>
-                        )}
+                            <div className="space-y-2 pt-0.5">
+                              {group.domain && (
+                                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#2f7572]">
+                                  {group.domain}
+                                </p>
+                              )}
+                              <h3 className="text-[15px] font-bold text-slate-900 leading-snug">
+                                {svc.name}
+                              </h3>
+                              {(group.role || collegeName) && (
+                                <p className="text-xs text-slate-500 leading-relaxed">
+                                  {group.role}
+                                  {collegeName ? ` · ${collegeName}` : ''}
+                                </p>
+                              )}
+
+                              <div className="pt-1 flex items-center gap-1 text-xs">
+                                {[1, 2, 3, 4, 5].map((n) => (
+                                  <Star
+                                    key={n}
+                                    className={`w-3.5 h-3.5 ${
+                                      n <= filledStars
+                                        ? 'fill-[#2f7572] text-[#2f7572]'
+                                        : 'text-slate-200'
+                                    }`}
+                                  />
+                                ))}
+                                <span className="ml-1 font-bold text-slate-900 tabular-nums">
+                                  {ratingLabel}
+                                </span>
+                                {ratingCount > 0 && (
+                                  <span className="text-slate-400 tabular-nums">
+                                    ({ratingCount})
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="pt-3.5 border-t border-[#edf3f2] flex items-center justify-between gap-3">
+                              <div className="leading-tight">
+                                <p className="text-[11px] font-medium text-slate-500">
+                                  Service Price
+                                </p>
+                                <p className="text-sm font-bold text-slate-900 tabular-nums mt-0.5">
+                                  ₹{svc.price}{' '}
+                                  <span className="text-xs font-normal text-slate-500">
+                                    / project
+                                  </span>
+                                </p>
+                              </div>
+
+                              {isFreelancerAccount ? (
+                                <button
+                                  type="button"
+                                  aria-disabled="true"
+                                  onClick={handleActionClick}
+                                  className="h-8 px-3 rounded-md border border-slate-200 bg-slate-50 text-slate-400 text-xs font-medium inline-flex items-center gap-1 cursor-not-allowed shrink-0"
+                                >
+                                  <Lock className="w-3 h-3 shrink-0" />
+                                  <span>Blocked</span>
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={handleActionClick}
+                                  className="h-8 px-3.5 rounded-md border border-[#c7dbd8] hover:border-[#245e5b] bg-white hover:bg-[#f2f9f8] text-slate-800 hover:text-[#245e5b] text-xs font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                                >
+                                  Req for Project
+                                </button>
+                              )}
+                            </div>
+                          </article>
+                        ))}
                       </div>
-                    </article>
+                    </div>
                   ))}
                 </div>
               </section>

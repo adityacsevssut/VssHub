@@ -267,6 +267,7 @@ export default function CustomTemplatePageView({
                     isFreelancerAccount={isFreelancerAccount}
                     highlightedSkills={customTemplateFilters}
                     variant="extended"
+                    activeCategoryId={activeCustomCategoryObj.id}
                     onMessage={(target) => openMessageFreelancer?.(target)}
                     onBlockedClick={() => {
                       showToast?.(freelancerChatBlockedMsg);

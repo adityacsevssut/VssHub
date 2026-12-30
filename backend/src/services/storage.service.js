@@ -497,3 +497,117 @@ export async function deletePrivateStorageObject(storagePath) {
     clearTimeout(timeout);
   }
 }
+
+const MAX_STUDENT_ID_BYTES = 450 * 1024;
+
+/**
+ * Uploads a compressed Student ID card image into the private `student-ids` bucket.
+ * Never returns a public URL — only a storage path and short-lived signed view URL.
+ */
+export async function uploadPrivateStudentId({ userId, dataUrl }) {
+  if (!isStorageConfigured()) {
+    logger.warn('Supabase Storage is missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY');
+    throw new AppError(
+      'Student ID upload is temporarily under maintenance. Please try again shortly.',
+      503,
+      'STORAGE_NOT_CONFIGURED'
+    );
+  }
+
+  const { buffer, mimeType, ext } = parseImageDataUrl(dataUrl, MAX_STUDENT_ID_BYTES);
+  const bucket = env.SUPABASE_STUDENT_ID_BUCKET;
+  const uniqueName = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}.${ext}`;
+  const storagePath = `student-ids/${userId}/${uniqueName}`;
+  const uploadUrl = `${env.SUPABASE_URL}/storage/v1/object/${encodeURIComponent(bucket)}/${storagePath}`;
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12000);
+  try {
+    const res = await fetch(uploadUrl, {
+      method: 'POST',
+      headers: buildStorageHeaders({
+        'Content-Type': mimeType,
+        'x-upsert': 'true',
+        'cache-control': '3600',
+      }),
+      body: buffer,
+      signal: controller.signal,
+    });
+
+    if (!res.ok) {
+      const bodyText = await res.text().catch(() => '');
+      logger.error(
+        { status: res.status, bucket, body: bodyText.slice(0, 300) },
+        'Supabase Storage private Student ID upload failed'
+      );
+      throw new AppError(
+        'Could not upload Student ID card right now. Please try again shortly.',
+        502,
+        'STORAGE_UPLOAD_FAILED'
+      );
+    }
+  } finally {
+    clearTimeout(timeout);
+  }
+
+  const signedPreviewUrl = await createSignedStudentIdViewUrl({
+    storagePath,
+    expiresIn: 900,
+  });
+
+  return {
+    storagePath,
+    signedPreviewUrl,
+    sizeBytes: buffer.length,
+    mimeType,
+  };
+}
+
+/**
+ * Generates a short-lived signed view URL for the owning student's private ID card.
+ */
+export async function createSignedStudentIdViewUrl({ storagePath, expiresIn = 900 }) {
+  if (!storagePath || !isStorageConfigured()) return '';
+  const bucket = env.SUPABASE_STUDENT_ID_BUCKET;
+  const endpoint = `${env.SUPABASE_URL}/storage/v1/object/sign/${encodeURIComponent(bucket)}/${storagePath}`;
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
+  try {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: buildStorageHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ expiresIn }),
+      signal: controller.signal,
+    });
+    if (!res.ok) return '';
+    const payload = await res.json().catch(() => null);
+    const signedPath = payload?.signedURL || payload?.url || '';
+    return signedPath ? resolveSupabaseStorageUrl(signedPath) : '';
+  } catch (err) {
+    logger.warn({ err: err?.message }, 'Failed to sign Student ID preview URL');
+    return '';
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+export async function deletePrivateStudentIdObject(storagePath) {
+  if (!storagePath || !isStorageConfigured()) return;
+  const bucket = env.SUPABASE_STUDENT_ID_BUCKET;
+  const deleteUrl = `${env.SUPABASE_URL}/storage/v1/object/${encodeURIComponent(bucket)}/${storagePath}`;
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
+  try {
+    await fetch(deleteUrl, {
+      method: 'DELETE',
+      headers: buildStorageHeaders(),
+      signal: controller.signal,
+    });
+  } catch (err) {
+    logger.warn({ err: err?.message, storagePath }, 'Failed to clean up private Student ID object');
+  } finally {
+    clearTimeout(timeout);
+  }
+}

@@ -104,53 +104,144 @@ export const getFreelancerByIdSchema = {
   }),
 };
 
+const roleServiceItemSchema = z.object({
+  name: z.string().trim().min(2, 'Service name is required').max(100),
+  price: z.coerce
+    .number()
+    .int('Service price must be a whole number')
+    .min(49, 'Minimum service price is ₹49')
+    .max(100000, 'Service price is too high'),
+});
+
+const roleEntrySchema = z.object({
+  domain: z.enum(ALLOWED_FREELANCER_DOMAINS, {
+    errorMap: () => ({ message: 'Please select a valid service domain' }),
+  }),
+  role: z.string().trim().min(2, 'Role title is required').max(100),
+  bio: z.string().trim().max(1000).optional().default(''),
+  thumbnailUrl: z
+    .string()
+    .trim()
+    .max(600)
+    .optional()
+    .transform((v) => v || '')
+    .refine(
+      (v) => !v || v.startsWith('/') || /^https:\/\//i.test(v),
+      'Banner URL must be a valid HTTPS or relative URL'
+    ),
+  services: z
+    .array(roleServiceItemSchema)
+    .min(1, 'Select at least one service and enter its price')
+    .max(12),
+});
+
 export const upsertFreelancerSchema = {
-  body: z.object({
-    role: z.string().trim().min(2, 'Role title is required').max(100),
-    domain: z.enum(ALLOWED_FREELANCER_DOMAINS, {
-      errorMap: () => ({ message: 'Please select a valid service domain' }),
+  body: z
+    .object({
+      roleCount: z.coerce.number().int().min(1).max(4).optional(),
+      roleEntries: z.array(roleEntrySchema).min(1).max(4).optional(),
+      // Legacy single-role fallbacks (used if roleEntries is omitted)
+      role: z.string().trim().min(2, 'Role title is required').max(100).optional(),
+      domain: z
+        .enum(ALLOWED_FREELANCER_DOMAINS, {
+          errorMap: () => ({ message: 'Please select a valid service domain' }),
+        })
+        .optional(),
+      specialistIn: z.string().trim().max(300).optional().default(''),
+      customCategories: z.array(z.string().trim().min(1).max(60)).max(6).optional().default([]),
+      customCoreSkills: z.array(z.string().trim().min(1).max(100)).max(12).optional().default([]),
+      portfolioUrl: safeUrlSchema,
+      telegramUrl: telegramUrlSchema,
+      linkedinUrl: linkedinUrlSchema,
+      avatarUrl: z
+        .string()
+        .trim()
+        .max(600)
+        .optional()
+        .transform((v) => v || '')
+        .refine(
+          (v) => !v || v.startsWith('/') || /^https:\/\//i.test(v),
+          'Avatar URL must be a valid HTTPS or relative URL'
+        ),
+      thumbnailUrl: z
+        .string()
+        .trim()
+        .max(600)
+        .optional()
+        .transform((v) => v || '')
+        .refine(
+          (v) => !v || v.startsWith('/') || /^https:\/\//i.test(v),
+          'Thumbnail URL must be a valid HTTPS or relative URL'
+        ),
+      responseTime: z.enum(['~10m', '~15m', '~20m', '~30m']).optional().default('~15m'),
+      startingPrice: z.coerce
+        .number()
+        .int('Starting price must be a whole number')
+        .min(49, 'Minimum starting price is ₹49')
+        .max(100000, 'Starting price is too high')
+        .optional(),
+      bio: z.string().trim().min(10, 'Write a short bio (at least 10 characters)').max(1000),
+      skills: z
+        .array(z.string().trim().min(1).max(60))
+        .min(3, 'Add at least 3 compulsory skills')
+        .max(5),
+      achievements: z
+        .array(z.string().trim().min(1).max(160))
+        .min(3, 'Add at least 3 compulsory achievements')
+        .max(5),
+    })
+    .superRefine((data, ctx) => {
+      if (Array.isArray(data.roleEntries) && data.roleEntries.length > 0) {
+        if (data.roleCount && data.roleEntries.length !== data.roleCount) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['roleEntries'],
+            message: `Please fill all ${data.roleCount} role sections.`,
+          });
+        }
+        const seenDomains = new Set();
+        data.roleEntries.forEach((entry, idx) => {
+          if (seenDomains.has(entry.domain)) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              path: ['roleEntries', idx, 'domain'],
+              message: `Duplicate domain "${entry.domain}" selected. Choose a different domain for each role.`,
+            });
+          }
+          seenDomains.add(entry.domain);
+
+          const seenServices = new Set();
+          entry.services.forEach((svc, sIdx) => {
+            const key = svc.name.toLowerCase();
+            if (seenServices.has(key)) {
+              ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                path: ['roleEntries', idx, 'services', sIdx, 'name'],
+                message: `Duplicate service "${svc.name}".`,
+              });
+            }
+            seenServices.add(key);
+          });
+        });
+      } else {
+        if (!data.role || !data.domain) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['roleEntries'],
+            message: 'Please configure at least 1 freelancer role with services and prices.',
+          });
+        }
+      }
     }),
-    specialistIn: z.string().trim().max(300).optional().default(''),
-    customCategories: z.array(z.string().trim().min(1).max(60)).max(6).optional().default([]),
-    customCoreSkills: z.array(z.string().trim().min(1).max(100)).max(12).optional().default([]),
-    portfolioUrl: safeUrlSchema,
-    telegramUrl: telegramUrlSchema,
-    linkedinUrl: linkedinUrlSchema,
-    avatarUrl: z
-      .string()
+};
+
+export const studentIdUploadSchema = {
+  body: z.object({
+    dataUrl: z
+      .string({ required_error: 'Student ID card image is required' })
       .trim()
-      .max(600)
-      .optional()
-      .transform((v) => v || '')
-      .refine(
-        (v) => !v || v.startsWith('/') || /^https:\/\//i.test(v),
-        'Avatar URL must be a valid HTTPS or relative URL'
-      ),
-    thumbnailUrl: z
-      .string()
-      .trim()
-      .max(600)
-      .optional()
-      .transform((v) => v || '')
-      .refine(
-        (v) => !v || v.startsWith('/') || /^https:\/\//i.test(v),
-        'Thumbnail URL must be a valid HTTPS or relative URL'
-      ),
-    responseTime: z.enum(['~10m', '~15m', '~20m', '~30m']).optional().default('~15m'),
-    startingPrice: z.coerce
-      .number()
-      .int('Starting price must be a whole number')
-      .min(49, 'Minimum starting price is ₹49')
-      .max(100000, 'Starting price is too high'),
-    bio: z.string().trim().min(10, 'Write a short bio (at least 10 characters)').max(1000),
-    skills: z
-      .array(z.string().trim().min(1).max(60))
-      .min(3, 'Add at least 3 compulsory skills')
-      .max(5),
-    achievements: z
-      .array(z.string().trim().min(1).max(160))
-      .min(3, 'Add at least 3 compulsory achievements')
-      .max(5),
+      .min(30, 'Invalid Student ID image data')
+      .max(640000, 'Compressed Student ID image is too large'),
   }),
 };
 
@@ -171,6 +262,7 @@ export const thumbnailUploadSchema = {
       .trim()
       .min(30, 'Invalid thumbnail data')
       .max(520000, 'Compressed thumbnail payload is too large'),
+    roleScoped: z.boolean().optional().default(false),
   }),
 };
 

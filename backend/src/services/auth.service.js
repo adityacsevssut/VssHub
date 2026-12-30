@@ -48,6 +48,13 @@ export function serializeUser(row) {
     name: row.full_name,
     fullName: row.full_name,
     role: row.role,
+    isStudent:
+      row.is_student === true
+        ? true
+        : row.is_student === false
+          ? false
+          : null,
+    hasStudentId: Boolean(row.has_student_id),
     isDeveloper: isDeveloperEmail(row.email),
     stream: row.stream || '',
     college: row.college || '',
@@ -198,7 +205,9 @@ const AuthService = {
       }
 
       const { rows } = await client.query(
-        `SELECT id, email, full_name, role, stream, college, branch, year_of_study,
+        `SELECT id, email, full_name, role, is_student,
+                (student_id_storage_path IS NOT NULL) AS has_student_id,
+                stream, college, branch, year_of_study,
                 auth_provider, avatar_url, student_completed,
                 (password_hash IS NOT NULL) AS has_password,
                 is_email_verified, is_active, token_version,
@@ -471,6 +480,58 @@ const AuthService = {
   },
 
   async updateCurrentUserProfile(userId, payload) {
+    const existing = await UserModel.findById(userId);
+    if (!existing || !existing.is_active) {
+      throw new AppError('Account not found.', 404, 'USER_NOT_FOUND');
+    }
+
+    const nextIsStudent =
+      payload.isStudent !== undefined ? Boolean(payload.isStudent) : existing.is_student;
+
+    if (nextIsStudent === false) {
+      if (existing.role === 'freelancer') {
+        throw new AppError(
+          'Active freelancer accounts must remain student accounts.',
+          409,
+          'FREELANCER_MUST_BE_STUDENT'
+        );
+      }
+      const nextName = String(payload.name ?? existing.full_name ?? '').trim();
+      if (nextName.length < 2) {
+        throw new AppError('Please enter your full name.', 400, 'NAME_REQUIRED');
+      }
+      const updated = await UserModel.updateProfile(userId, {
+        fullName: nextName,
+        isStudent: false,
+        studentCompleted: true,
+      });
+      return serializeUser(updated);
+    }
+
+    if (nextIsStudent === true) {
+      const nextStream = String(payload.stream ?? existing.stream ?? '').trim();
+      const nextCollege = String(payload.college ?? existing.college ?? '').trim();
+      const nextBranch = String(payload.branch ?? existing.branch ?? '').trim();
+      const nextYear = String(payload.year ?? existing.year_of_study ?? '').trim();
+      if (!nextStream || !nextCollege || !nextBranch || !nextYear) {
+        throw new AppError(
+          'Please complete Stream, College Name, Branch, and Academic Year.',
+          400,
+          'STUDENT_DETAILS_REQUIRED'
+        );
+      }
+      const updated = await UserModel.updateProfile(userId, {
+        fullName: payload.name,
+        isStudent: true,
+        stream: nextStream,
+        college: nextCollege,
+        branch: nextBranch,
+        yearOfStudy: nextYear,
+        studentCompleted: true,
+      });
+      return serializeUser(updated);
+    }
+
     const updated = await UserModel.updateProfile(userId, {
       fullName: payload.name,
       stream: payload.stream,
@@ -479,9 +540,6 @@ const AuthService = {
       yearOfStudy: payload.year,
       studentCompleted: payload.studentCompleted,
     });
-    if (!updated) {
-      throw new AppError('Account not found.', 404, 'USER_NOT_FOUND');
-    }
     return serializeUser(updated);
   },
 };

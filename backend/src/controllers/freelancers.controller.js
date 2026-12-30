@@ -1,9 +1,12 @@
 import { FreelancerModel, UserModel } from '../models/index.js';
 import { serializeFreelancer } from '../models/freelancer.model.js';
 import {
+  createSignedStudentIdViewUrl,
   deleteFreelancerAvatarObject,
+  deletePrivateStudentIdObject,
   uploadFreelancerAvatar,
   uploadFreelancerThumbnail,
+  uploadPrivateStudentId,
 } from '../services/storage.service.js';
 import AppError from '../utils/AppError.js';
 import { sendSuccess } from '../utils/apiResponse.js';
@@ -94,24 +97,111 @@ export const submitFreelancerRating = asyncHandler(async (req, res) => {
 });
 
 export const getMyFreelancerProfile = asyncHandler(async (req, res) => {
-  const row = await FreelancerModel.findByUserId(req.user.id);
+  const [row, userMeta] = await Promise.all([
+    FreelancerModel.findByUserId(req.user.id),
+    UserModel.findStudentIdPathById(req.user.id),
+  ]);
+  const studentIdPreviewUrl = userMeta?.student_id_storage_path
+    ? await createSignedStudentIdViewUrl({
+        storagePath: userMeta.student_id_storage_path,
+        expiresIn: 900,
+      })
+    : '';
   sendSuccess(res, {
     message: row ? 'Freelancer profile loaded' : 'No freelancer profile yet',
     data: {
       profile: row
         ? serializeFreelancer(row, { includePrivate: true, viewerUserId: req.user.id })
         : null,
+      studentId: {
+        hasStudentId: Boolean(userMeta?.student_id_storage_path),
+        previewUrl: studentIdPreviewUrl,
+        uploadedAt: userMeta?.student_id_uploaded_at || null,
+      },
+      isStudent:
+        userMeta?.is_student === true
+          ? true
+          : userMeta?.is_student === false
+            ? false
+            : null,
     },
   });
 });
 
+export const uploadMyStudentId = asyncHandler(async (req, res) => {
+  const userMeta = await UserModel.findStudentIdPathById(req.user.id);
+  if (!userMeta || !userMeta.student_completed || userMeta.is_student !== true) {
+    throw new AppError(
+      'Only verified Student Accounts can upload a Student ID card to register as a freelancer.',
+      403,
+      'ONLY_STUDENTS_CAN_FREELANCE'
+    );
+  }
+
+  const uploaded = await uploadPrivateStudentId({
+    userId: req.user.id,
+    dataUrl: req.body.dataUrl,
+  });
+
+  await UserModel.updateStudentIdPath(req.user.id, uploaded.storagePath);
+  if (userMeta.student_id_storage_path) {
+    deletePrivateStudentIdObject(userMeta.student_id_storage_path);
+  }
+
+  sendSuccess(res, {
+    message: 'Student ID card uploaded securely',
+    data: {
+      hasStudentId: true,
+      previewUrl: uploaded.signedPreviewUrl,
+      sizeBytes: uploaded.sizeBytes,
+      mimeType: uploaded.mimeType,
+    },
+  });
+});
+
+export const removeMyStudentId = asyncHandler(async (req, res) => {
+  const existingProfile = await FreelancerModel.findByUserId(req.user.id);
+  if (existingProfile) {
+    throw new AppError(
+      'Active freelancers must keep a Student ID card on file. Upload a replacement image instead.',
+      409,
+      'STUDENT_ID_REQUIRED_FOR_ACTIVE'
+    );
+  }
+
+  const userMeta = await UserModel.findStudentIdPathById(req.user.id);
+  if (userMeta?.student_id_storage_path) {
+    await deletePrivateStudentIdObject(userMeta.student_id_storage_path);
+  }
+  await UserModel.updateStudentIdPath(req.user.id, null);
+
+  sendSuccess(res, {
+    message: 'Student ID card removed',
+    data: { hasStudentId: false, previewUrl: '' },
+  });
+});
+
 export const upsertMyFreelancerProfile = asyncHandler(async (req, res) => {
-  const user = await UserModel.findById(req.user.id);
-  if (!user || !user.student_completed) {
+  const userMeta = await UserModel.findStudentIdPathById(req.user.id);
+  if (!userMeta || !userMeta.student_completed) {
     throw new AppError(
       'Please save Basic Student Information before registering as a freelancer.',
       400,
       'STUDENT_INFO_REQUIRED'
+    );
+  }
+  if (userMeta.is_student !== true) {
+    throw new AppError(
+      'Only Student Accounts can register as a freelancer.',
+      403,
+      'ONLY_STUDENTS_CAN_FREELANCE'
+    );
+  }
+  if (!userMeta.student_id_storage_path) {
+    throw new AppError(
+      'Please upload your Student ID card as Step 1 before registering as a freelancer.',
+      400,
+      'STUDENT_ID_REQUIRED'
     );
   }
 
@@ -120,7 +210,7 @@ export const upsertMyFreelancerProfile = asyncHandler(async (req, res) => {
     message: 'Freelancer profile saved',
     data: {
       profile: serializeFreelancer(saved, { includePrivate: true, viewerUserId: req.user.id }),
-      role: user.role === 'admin' ? 'admin' : 'freelancer',
+      role: userMeta.role === 'admin' ? 'admin' : 'freelancer',
     },
   });
 });
@@ -171,12 +261,14 @@ export const removeMyAvatar = asyncHandler(async (req, res) => {
 
 export const uploadMyThumbnail = asyncHandler(async (req, res) => {
   const existing = await FreelancerModel.findByUserId(req.user.id);
+  const roleScoped = Boolean(req.body?.roleScoped);
   const uploaded = await uploadFreelancerThumbnail({
     userId: req.user.id,
     dataUrl: req.body.dataUrl,
   });
 
-  if (existing) {
+  // Only overwrite/delete the primary thumbnail slot for legacy single-banner uploads
+  if (existing && !roleScoped) {
     await FreelancerModel.updateThumbnail(req.user.id, {
       thumbnailUrl: uploaded.thumbnailUrl,
       storagePath: uploaded.storagePath,
@@ -187,7 +279,7 @@ export const uploadMyThumbnail = asyncHandler(async (req, res) => {
   }
 
   sendSuccess(res, {
-    message: 'Service thumbnail uploaded',
+    message: 'Role banner uploaded',
     data: {
       thumbnailUrl: uploaded.thumbnailUrl,
       sizeBytes: uploaded.sizeBytes,

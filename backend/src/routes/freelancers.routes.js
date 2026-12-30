@@ -6,10 +6,12 @@ import {
   listFreelancers,
   listPublicReviews,
   removeMyAvatar,
+  removeMyStudentId,
   removeMyThumbnail,
   submitFreelancerRating,
   updateMyResponseTime,
   uploadMyAvatar,
+  uploadMyStudentId,
   uploadMyThumbnail,
   upsertMyFreelancerProfile,
 } from '../controllers/freelancers.controller.js';
@@ -21,6 +23,7 @@ import {
   getFreelancerByIdSchema,
   listFreelancersQuerySchema,
   responseTimeSchema,
+  studentIdUploadSchema,
   submitRatingSchema,
   thumbnailUploadSchema,
   upsertFreelancerSchema,
@@ -64,6 +67,14 @@ router.post(
   uploadMyThumbnail
 );
 router.delete('/me/thumbnail', authenticate, writeLimiter, removeMyThumbnail);
+router.post(
+  '/me/student-id',
+  authenticate,
+  writeLimiter,
+  validate(studentIdUploadSchema),
+  uploadMyStudentId
+);
+router.delete('/me/student-id', authenticate, writeLimiter, removeMyStudentId);
 
 // Authenticated student rating endpoints
 router.get('/ratings/mine', authenticate, getMyRatings);

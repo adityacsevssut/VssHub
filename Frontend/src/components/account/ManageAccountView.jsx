@@ -8,10 +8,13 @@ import {
   CheckCircle2,
   ChevronDown,
   ExternalLink,
+  GraduationCap,
+  IdCard,
   Loader2,
   Lock,
   LogOut,
   Search,
+  ShieldCheck,
   Trash2,
   Upload,
   User,
@@ -34,18 +37,16 @@ import {
   resolveFreelancerThumbnail,
 } from '@/utils/freelancer';
 
+function createBlankRoleEntry() {
+  return { domain: '', role: '', bio: '', thumbnailUrl: '', services: [] };
+}
+
 export default function ManageAccountView({
   currentUser,
   studentForm,
   setStudentForm,
   freelancerForm,
   setFreelancerForm,
-  domainSelectOpen,
-  setDomainSelectOpen,
-  specialistSelectOpen,
-  setSpecialistSelectOpen,
-  domainSelectRef,
-  specialistSelectRef,
   handleSaveStudentInfo,
   studentSaving = false,
   handleRegisterFreelancer,
@@ -54,6 +55,8 @@ export default function ManageAccountView({
   onRemoveFreelancerAvatar,
   onUploadFreelancerThumbnail,
   onRemoveFreelancerThumbnail,
+  onUploadStudentId,
+  onRemoveStudentId,
   handleLogout,
   openSetPasswordModal,
   activeProjectsCount = 0,
@@ -64,11 +67,15 @@ export default function ManageAccountView({
   backLabel = 'Back to Home',
 }) {
   const photoInputRef = useRef(null);
-  const thumbInputRef = useRef(null);
+  const studentIdInputRef = useRef(null);
+  const roleBannerInputRefs = useRef({});
   const [photoUploading, setPhotoUploading] = useState(false);
-  const [thumbUploading, setThumbUploading] = useState(false);
+  const [roleBannerUploadingIdx, setRoleBannerUploadingIdx] = useState(null);
+  const [roleBannerMetaMap, setRoleBannerMetaMap] = useState({});
+  const [previewRoleIdx, setPreviewRoleIdx] = useState(0);
+  const [studentIdUploading, setStudentIdUploading] = useState(false);
   const [photoMeta, setPhotoMeta] = useState(null);
-  const [thumbMeta, setThumbMeta] = useState(null);
+  const [studentIdMeta, setStudentIdMeta] = useState(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
 
@@ -84,6 +91,11 @@ export default function ManageAccountView({
   const activeBranchOptions = getBranchOptionsForStream(studentForm.stream);
   const activeYearOptions = getYearOptionsForStream(studentForm.stream);
   const isCustomStream = studentForm.stream === 'Other';
+  const isActiveFreelancer = currentUser.role === 'freelancer';
+  const isSavedStudent =
+    Boolean(currentUser.studentCompleted) && currentUser.isStudent === true;
+  const isSavedNonStudent =
+    Boolean(currentUser.studentCompleted) && currentUser.isStudent === false;
 
   useEffect(() => {
     const handleOutside = (event) => {
@@ -99,7 +111,9 @@ export default function ManageAccountView({
   }, []);
 
   useEffect(() => {
-    if (collegeManualMode || !collegeDropdownOpen) return undefined;
+    if (studentForm.isStudent !== true || collegeManualMode || !collegeDropdownOpen) {
+      return undefined;
+    }
     const query = String(studentForm.college || '').trim();
     if (query.length < 2) {
       setCollegeSuggestions([]);
@@ -137,7 +151,7 @@ export default function ManageAccountView({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [studentForm.college, collegeManualMode, collegeDropdownOpen]);
+  }, [studentForm.college, studentForm.isStudent, collegeManualMode, collegeDropdownOpen]);
 
   const handleStreamChange = (nextStream) => {
     if (nextStream === 'Other') {
@@ -162,34 +176,161 @@ export default function ManageAccountView({
     }));
   };
 
+  // Multi-role helpers (1..4 distinct domains with individual prices per service)
+  const roleCount = Math.min(4, Math.max(1, Number(freelancerForm.roleCount) || 1));
+  const rawRoleEntries = Array.isArray(freelancerForm.roleEntries)
+    ? freelancerForm.roleEntries
+    : [createBlankRoleEntry()];
+  const visibleRoleEntries = Array.from({ length: roleCount }, (_, idx) =>
+    rawRoleEntries[idx] ? rawRoleEntries[idx] : createBlankRoleEntry()
+  );
+
+  const handleRoleCountChange = (nextCount) => {
+    const safeCount = Math.min(4, Math.max(1, Number(nextCount) || 1));
+    setFreelancerForm((prev) => {
+      const current = Array.isArray(prev.roleEntries)
+        ? [...prev.roleEntries]
+        : [createBlankRoleEntry()];
+      while (current.length < safeCount) {
+        current.push(createBlankRoleEntry());
+      }
+      return {
+        ...prev,
+        roleCount: safeCount,
+        roleEntries: current.slice(0, Math.max(current.length, safeCount)),
+      };
+    });
+  };
+
+  const updateRoleEntry = (idx, updater) => {
+    setFreelancerForm((prev) => {
+      const next = Array.isArray(prev.roleEntries)
+        ? [...prev.roleEntries]
+        : [createBlankRoleEntry()];
+      while (next.length <= idx) next.push(createBlankRoleEntry());
+      next[idx] =
+        typeof updater === 'function' ? updater(next[idx]) : { ...next[idx], ...updater };
+      return { ...prev, roleEntries: next };
+    });
+  };
+
+  const toggleRoleService = (idx, serviceName) => {
+    updateRoleEntry(idx, (entry) => {
+      const list = Array.isArray(entry.services) ? entry.services : [];
+      const exists = list.some((s) => s.name === serviceName);
+      const nextServices = exists
+        ? list.filter((s) => s.name !== serviceName)
+        : [...list, { name: serviceName, price: '' }];
+      return { ...entry, services: nextServices };
+    });
+  };
+
+  const updateRoleServicePrice = (idx, serviceName, priceValue) => {
+    updateRoleEntry(idx, (entry) => {
+      const list = Array.isArray(entry.services) ? entry.services : [];
+      return {
+        ...entry,
+        services: list.map((s) =>
+          s.name === serviceName ? { ...s, price: priceValue } : s
+        ),
+      };
+    });
+  };
+
   const fieldLabelClass = 'block text-[13px] font-semibold text-slate-700 mb-1.5';
   const inputBoxClass =
     'w-full px-3.5 py-2.5 rounded-lg border border-[#cfe2df] bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#2f7572] focus:ring-2 focus:ring-[#2f7572]/10 transition-all';
   const selectBoxClass =
     'w-full appearance-none px-3.5 py-2.5 pr-9 rounded-lg border border-[#cfe2df] bg-white text-sm text-slate-900 focus:outline-none focus:border-[#2f7572] focus:ring-2 focus:ring-[#2f7572]/10 transition-all cursor-pointer';
 
-  const activeDomainOption = getFreelancerDomainOption(freelancerForm.domain);
+  const primaryRoleEntry = visibleRoleEntries[0] || createBlankRoleEntry();
+  const primaryDomainOpt = getFreelancerDomainOption(primaryRoleEntry.domain);
+  const allEnteredPrices = visibleRoleEntries.flatMap((entry) =>
+    (entry.services || [])
+      .map((s) => Number(String(s.price ?? '').replace(/\D/g, '')))
+      .filter((n) => Number.isFinite(n) && n >= 49)
+  );
+  const computedGlobalStartingPrice =
+    allEnteredPrices.length > 0 ? Math.min(...allEnteredPrices) : 99;
+
   const hasCustomPhoto =
     Boolean(freelancerForm.avatar) &&
     !String(freelancerForm.avatar).startsWith('/images/freelancers/');
   const previewPortraitUrl = resolveFreelancerPortrait({
     id: currentUser?.freelancerProfile?.id,
-    domain: freelancerForm.domain || currentUser?.freelancerProfile?.domain,
+    domain: primaryRoleEntry.domain || freelancerForm.domain || currentUser?.freelancerProfile?.domain,
     avatar: freelancerForm.avatar,
   });
   const hasCustomThumbnail =
     Boolean(freelancerForm.thumbnail) &&
     !String(freelancerForm.thumbnail).startsWith('/images/categories/');
   const previewThumbnailUrl = resolveFreelancerThumbnail({
-    domain: freelancerForm.domain || currentUser?.freelancerProfile?.domain,
+    domain: primaryRoleEntry.domain || freelancerForm.domain || currentUser?.freelancerProfile?.domain,
     thumbnail: freelancerForm.thumbnail,
   });
 
-  const handleThumbUploadChange = async (e) => {
+  const handleStudentIdUploadChange = async (e) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    setThumbUploading(true);
+    setStudentIdUploading(true);
+    try {
+      const compressed = await compressProfileImageFile(file, {
+        maxWidth: 1280,
+        maxHeight: 900,
+        targetBytes: 260 * 1024,
+        maxHardBytes: 380 * 1024,
+      });
+      const kb = Math.max(1, Math.round(compressed.sizeBytes / 1024));
+      setStudentIdMeta({ sizeKB: kb, format: compressed.format });
+
+      if (onUploadStudentId) {
+        const previewUrl = await onUploadStudentId(compressed.dataUrl);
+        if (previewUrl) {
+          showToast?.(`Student ID uploaded securely (${kb} KB ${compressed.format})`);
+          return;
+        }
+      }
+
+      setFreelancerForm((p) => ({
+        ...p,
+        hasStudentId: true,
+        studentIdPreviewUrl: compressed.dataUrl,
+      }));
+      showToast?.(`Student ID prepared (${kb} KB ${compressed.format})`);
+    } catch (err) {
+      showToast?.(err?.message || 'Could not upload Student ID card');
+    } finally {
+      setStudentIdUploading(false);
+    }
+  };
+
+  const handleRemoveStudentIdClick = async () => {
+    setStudentIdUploading(true);
+    try {
+      if (onRemoveStudentId) {
+        await onRemoveStudentId();
+      } else {
+        setFreelancerForm((p) => ({
+          ...p,
+          hasStudentId: false,
+          studentIdPreviewUrl: '',
+        }));
+      }
+      setStudentIdMeta(null);
+      showToast?.('Student ID card removed');
+    } catch (err) {
+      showToast?.(err?.message || 'Could not remove Student ID card');
+    } finally {
+      setStudentIdUploading(false);
+    }
+  };
+
+  const handleRoleBannerUploadChange = async (idx, e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setRoleBannerUploadingIdx(idx);
     try {
       const compressed = await compressProfileImageFile(file, {
         maxWidth: 1280,
@@ -198,40 +339,45 @@ export default function ManageAccountView({
         maxHardBytes: 340 * 1024,
       });
       const kb = Math.max(1, Math.round(compressed.sizeBytes / 1024));
-      setThumbMeta({ sizeKB: kb, format: compressed.format });
+      setRoleBannerMetaMap((prev) => ({
+        ...prev,
+        [idx]: { sizeKB: kb, format: compressed.format },
+      }));
 
       if (onUploadFreelancerThumbnail) {
-        const uploadedUrl = await onUploadFreelancerThumbnail(compressed.dataUrl);
+        const uploadedUrl = await onUploadFreelancerThumbnail(compressed.dataUrl, {
+          roleScoped: true,
+        });
         if (uploadedUrl) {
-          setFreelancerForm((p) => ({ ...p, thumbnail: uploadedUrl }));
-          showToast?.(`Service thumbnail uploaded (${kb} KB ${compressed.format})`);
+          updateRoleEntry(idx, { thumbnailUrl: uploadedUrl });
+          if (idx === 0) {
+            setFreelancerForm((p) => ({ ...p, thumbnail: uploadedUrl }));
+          }
+          showToast?.(`Role ${idx + 1} banner uploaded (${kb} KB ${compressed.format})`);
           return;
         }
       }
 
-      setFreelancerForm((p) => ({ ...p, thumbnail: compressed.dataUrl }));
-      showToast?.(`Thumbnail compressed to ${kb} KB ${compressed.format}`);
+      updateRoleEntry(idx, { thumbnailUrl: compressed.dataUrl });
+      showToast?.(`Role ${idx + 1} banner prepared (${kb} KB ${compressed.format})`);
     } catch (err) {
-      showToast?.(err?.message || 'Could not upload service thumbnail');
+      showToast?.(err?.message || 'Could not upload role banner');
     } finally {
-      setThumbUploading(false);
+      setRoleBannerUploadingIdx(null);
     }
   };
 
-  const handleRemoveThumb = async () => {
-    setThumbUploading(true);
-    try {
-      if (onRemoveFreelancerThumbnail) {
-        await onRemoveFreelancerThumbnail();
-      }
+  const handleRemoveRoleBanner = (idx) => {
+    updateRoleEntry(idx, { thumbnailUrl: '' });
+    if (idx === 0) {
       setFreelancerForm((p) => ({ ...p, thumbnail: '' }));
-      setThumbMeta(null);
-      showToast?.('Reverted to default category thumbnail');
-    } catch (err) {
-      showToast?.(err?.message || 'Could not remove service thumbnail');
-    } finally {
-      setThumbUploading(false);
     }
+    setRoleBannerMetaMap((prev) => {
+      const next = { ...prev };
+      delete next[idx];
+      return next;
+    });
+    showToast?.(`Role ${idx + 1} reverted to default domain banner`);
   };
 
   const handlePhotoUploadChange = async (e) => {
@@ -290,25 +436,14 @@ export default function ManageAccountView({
       setPhotoUploading(false);
     }
   };
-  const selectedSpecialists = activeDomainOption
-    ? freelancerForm.customCoreSkills.filter((skill) =>
-        activeDomainOption.specialists.includes(skill)
-      )
-    : [];
 
-  const toggleSpecialistOption = (skillLabel) => {
-    setFreelancerForm((p) => {
-      const exists = p.customCoreSkills.includes(skillLabel);
-      const nextSpecialists = exists
-        ? p.customCoreSkills.filter((item) => item !== skillLabel)
-        : [...p.customCoreSkills, skillLabel];
-      return {
-        ...p,
-        customCoreSkills: nextSpecialists,
-        specialistIn: nextSpecialists.join(', '),
-      };
-    });
-  };
+  const accountTypeLabel = isActiveFreelancer
+    ? 'Freelancer'
+    : isSavedNonStudent
+      ? 'Non-Student'
+      : isSavedStudent
+        ? 'Student'
+        : 'Pending Setup';
 
   return (
     <main className="flex-1 py-8 sm:py-12 px-4 bg-[#f7faf9]">
@@ -320,8 +455,7 @@ export default function ManageAccountView({
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-[#cfe2df] bg-white text-xs font-semibold text-[#2f7572]">
               <span className="w-2 h-2 rounded-full bg-[#5cbdb9]" />
-              Account Type :{' '}
-              {currentUser.role === 'freelancer' ? 'Freelancer' : 'Student'}
+              Account Type : {accountTypeLabel}
             </span>
 
             <button
@@ -351,29 +485,34 @@ export default function ManageAccountView({
             </div>
           </div>
           <div className="text-xs font-medium">
-            {currentUser.studentCompleted ? (
+            {isSavedStudent ? (
               <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#ebf6f5] border border-[#cfe2df] text-[#2f7572] font-semibold">
                 <CheckCircle2 className="w-3.5 h-3.5 text-[#2f7572]" />
-                Student Details Saved · Store & Chat Active
+                Your Student Account is Ready
+              </span>
+            ) : isSavedNonStudent ? (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#f4f9f8] border border-[#dceae8] text-slate-700 font-semibold">
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#2f7572]" />
+                Non-Student Account · Store Active
               </span>
             ) : (
               <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#fdf2f4] border border-[#f3d4dc] text-[#8d2940] font-semibold">
                 <AlertCircle className="w-3.5 h-3.5" />
-                Save Student Details Below to Unlock Store
+                Complete Step 1 Below to Unlock Store
               </span>
             )}
           </div>
         </div>
 
-        {/* SECTION 1: BASIC STUDENT INFORMATION */}
+        {/* SECTION 1: BASIC ACCOUNT / STUDENT VERIFICATION */}
         <section className="bg-white border border-[#dceae8] rounded-xl p-6 sm:p-8 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
           <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[#edf3f2]">
             <div>
               <h2 className="text-lg sm:text-xl font-bold text-slate-900">
-                Basic Student Information
+                Basic Account Information
               </h2>
               <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                Needed once before purchasing from Fyvora Store or registering as a freelancer.
+                First confirm whether you are a student. Only student accounts can register as a freelancer.
               </p>
             </div>
             {currentUser.studentCompleted && (
@@ -384,274 +523,406 @@ export default function ManageAccountView({
             )}
           </div>
 
-          <form onSubmit={handleSaveStudentInfo} className="mt-6 space-y-5">
-            {/* Row 1: Full Name + Stream */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-              <div>
-                <label className={fieldLabelClass}>
-                  Full Name <span className="text-[#2f7572]">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={studentForm.name}
-                  onChange={(e) =>
-                    setStudentForm((p) => ({ ...p, name: e.target.value }))
+          <form onSubmit={handleSaveStudentInfo} className="mt-6 space-y-6">
+            {/* Step 1: Are you a Student? */}
+            <div className="space-y-3">
+              <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#2f7572]">
+                Step 1 · Are you a Student?
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setStudentForm((p) => ({ ...p, isStudent: true }))
                   }
-                  placeholder="Your full name"
-                  className={inputBoxClass}
-                />
-              </div>
-
-              <div>
-                <label className={fieldLabelClass}>
-                  Stream <span className="text-[#2f7572]">*</span>
-                </label>
-                <div className="relative">
-                  <select
-                    value={studentForm.stream || 'B.Tech'}
-                    onChange={(e) => handleStreamChange(e.target.value)}
-                    className={selectBoxClass}
+                  aria-pressed={studentForm.isStudent === true}
+                  className={`p-4 rounded-xl border text-left transition-all cursor-pointer flex items-start gap-3 ${
+                    studentForm.isStudent === true
+                      ? 'border-[#2f7572] bg-[#ebf6f5]/75 ring-2 ring-[#2f7572]/15'
+                      : 'border-[#dceae8] bg-white hover:border-[#5cbdb9]'
+                  }`}
+                >
+                  <span
+                    className={`mt-0.5 w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border ${
+                      studentForm.isStudent === true
+                        ? 'bg-[#2f7572] border-[#2f7572] text-white'
+                        : 'bg-[#f4f9f8] border-[#dceae8] text-[#2f7572]'
+                    }`}
                   >
-                    {STREAM_OPTIONS.map((opt) => (
-                      <option key={opt} value={opt}>
-                        {opt}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="w-4 h-4 text-slate-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
-                </div>
-                {isCustomStream && (
-                  <input
-                    type="text"
-                    required
-                    value={studentForm.customStream || ''}
-                    onChange={(e) =>
-                      setStudentForm((p) => ({
-                        ...p,
-                        customStream: e.target.value,
-                      }))
+                    <GraduationCap className="w-4 h-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-slate-900">
+                      Yes, I&apos;m a Student
+                    </p>
+                    <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
+                      Fill college details. Unlocks Store & Freelancer registration.
+                    </p>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={isActiveFreelancer}
+                  onClick={() => {
+                    if (isActiveFreelancer) {
+                      showToast?.('Active freelancer accounts must remain student accounts.');
+                      return;
                     }
-                    placeholder="Enter your stream (e.g. BCA, MCA, B.Sc, MBA)"
-                    className={`${inputBoxClass} mt-2.5`}
-                  />
-                )}
+                    setStudentForm((p) => ({ ...p, isStudent: false }));
+                  }}
+                  aria-pressed={studentForm.isStudent === false}
+                  className={`p-4 rounded-xl border text-left transition-all flex items-start gap-3 ${
+                    isActiveFreelancer
+                      ? 'border-slate-200 bg-slate-50 opacity-60 cursor-not-allowed'
+                      : studentForm.isStudent === false
+                        ? 'border-[#2f7572] bg-[#ebf6f5]/75 ring-2 ring-[#2f7572]/15 cursor-pointer'
+                        : 'border-[#dceae8] bg-white hover:border-[#5cbdb9] cursor-pointer'
+                  }`}
+                >
+                  <span
+                    className={`mt-0.5 w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border ${
+                      studentForm.isStudent === false
+                        ? 'bg-[#2f7572] border-[#2f7572] text-white'
+                        : 'bg-[#f4f9f8] border-[#dceae8] text-slate-600'
+                    }`}
+                  >
+                    <User className="w-4 h-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-slate-900">
+                      No, I&apos;m not a Student
+                    </p>
+                    <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
+                      {isActiveFreelancer
+                        ? 'Locked while you have an active freelancer profile.'
+                        : 'Enter name only. Store access enabled; cannot register as freelancer.'}
+                    </p>
+                  </div>
+                </button>
               </div>
             </div>
 
-            {/* Row 2: College Name with Autocomplete + Manual / Other fallback */}
-            <div ref={collegeBoxRef} className="relative">
-              <div className="flex items-center justify-between gap-2 mb-1.5">
-                <label className="block text-[13px] font-semibold text-slate-700">
-                  College / University Name <span className="text-[#2f7572]">*</span>
-                </label>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const nextManual = !collegeManualMode;
-                    setCollegeManualMode(nextManual);
-                    setCollegeDropdownOpen(!nextManual);
-                  }}
-                  className="text-xs font-medium text-[#2f7572] hover:underline cursor-pointer"
-                >
-                  {collegeManualMode ? 'Search list instead' : 'Other (type manually)'}
-                </button>
+            {studentForm.isStudent === null && (
+              <div className="p-4 rounded-lg border border-dashed border-[#cde4e1] bg-[#fafdfd] text-xs sm:text-sm text-slate-600">
+                Select <strong>Yes, I&apos;m a Student</strong> or <strong>No, I&apos;m not a Student</strong> above to fill your details.
               </div>
+            )}
 
-              <div className="relative">
-                {!collegeManualMode && (
-                  <Search className="w-4 h-4 text-slate-400 pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2" />
-                )}
-                <input
-                  type="text"
-                  required
-                  value={studentForm.college}
-                  onFocus={() => {
-                    if (!collegeManualMode) setCollegeDropdownOpen(true);
-                  }}
-                  onChange={(e) => {
-                    setStudentForm((p) => ({ ...p, college: e.target.value }));
-                    if (!collegeManualMode) setCollegeDropdownOpen(true);
-                  }}
-                  placeholder={
-                    collegeManualMode
-                      ? 'Type your college or university name'
-                      : 'Start typing to search your college or university...'
-                  }
-                  className={`${inputBoxClass} ${
-                    !collegeManualMode ? 'pl-10 pr-10' : ''
-                  }`}
-                />
-                {!collegeManualMode && collegeSearching && (
-                  <Loader2 className="w-4 h-4 animate-spin text-[#2f7572] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                )}
-              </div>
-
-              {collegeLimitReached && !collegeManualMode && (
-                <p className="mt-1.5 text-xs text-slate-500">
-                  College lookup limit reached — you can keep typing your college name manually.
+            {/* Non-student path: Name only */}
+            {studentForm.isStudent === false && (
+              <div className="space-y-4 pt-2 border-t border-[#edf3f2]">
+                <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#2f7572]">
+                  Step 2 · Your Basic Details
                 </p>
-              )}
+                <div className="max-w-md">
+                  <label className={fieldLabelClass}>
+                    Full Name <span className="text-[#2f7572]">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={studentForm.name}
+                    onChange={(e) =>
+                      setStudentForm((p) => ({ ...p, name: e.target.value }))
+                    }
+                    placeholder="Your full name"
+                    className={inputBoxClass}
+                  />
+                </div>
+                <div className="p-3.5 rounded-lg border border-[#e5eeee] bg-[#f7faf9] flex items-start gap-2.5 text-xs text-slate-600">
+                  <Lock className="w-4 h-4 text-[#2f7572] shrink-0 mt-0.5" />
+                  <span>
+                    Non-student accounts can browse, download free resources, and purchase from Fyvora Store. Only student accounts can register as freelancers.
+                  </span>
+                </div>
+              </div>
+            )}
 
-              {!collegeManualMode &&
-                collegeDropdownOpen &&
-                String(studentForm.college || '').trim().length >= 2 && (
-                  <div className="absolute left-0 right-0 top-full mt-1.5 z-30 rounded-lg border border-[#d5e3e1] bg-white shadow-[0_14px_32px_-12px_rgba(15,23,42,0.18)] max-h-60 overflow-y-auto thin-scrollbar">
-                    {collegeSearching ? (
-                      <div className="px-4 py-3 text-xs text-slate-500 flex items-center gap-2">
-                        <Loader2 className="w-3.5 h-3.5 animate-spin text-[#2f7572]" />
-                        <span>Searching colleges...</span>
-                      </div>
-                    ) : collegeSuggestions.length > 0 ? (
-                      <div className="py-1">
-                        {collegeSuggestions.map((item) => (
-                          <button
-                            key={item.id}
-                            type="button"
-                            onClick={() => {
-                              setStudentForm((p) => ({
-                                ...p,
-                                college: item.name,
-                              }));
-                              setCollegeDropdownOpen(false);
-                            }}
-                            className="w-full text-left px-4 py-2.5 hover:bg-[#f4fbfa] transition-colors border-b border-[#f0f6f5] last:border-b-0 cursor-pointer"
-                          >
-                            <p className="text-sm font-medium text-slate-900">
-                              {item.name}
-                            </p>
-                            {item.location && (
-                              <p className="text-xs text-slate-500 mt-0.5">
-                                {item.location}
-                              </p>
-                            )}
-                          </button>
+            {/* Student path: Full college details */}
+            {studentForm.isStudent === true && (
+              <div className="space-y-5 pt-2 border-t border-[#edf3f2]">
+                <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#2f7572]">
+                  Step 2 · Student Details
+                </p>
+
+                {/* Row 1: Full Name + Stream */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                  <div>
+                    <label className={fieldLabelClass}>
+                      Full Name <span className="text-[#2f7572]">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={studentForm.name}
+                      onChange={(e) =>
+                        setStudentForm((p) => ({ ...p, name: e.target.value }))
+                      }
+                      placeholder="Your full name"
+                      className={inputBoxClass}
+                    />
+                  </div>
+
+                  <div>
+                    <label className={fieldLabelClass}>
+                      Stream <span className="text-[#2f7572]">*</span>
+                    </label>
+                    <div className="relative">
+                      <select
+                        value={studentForm.stream || 'B.Tech'}
+                        onChange={(e) => handleStreamChange(e.target.value)}
+                        className={selectBoxClass}
+                      >
+                        {STREAM_OPTIONS.map((opt) => (
+                          <option key={opt} value={opt}>
+                            {opt}
+                          </option>
                         ))}
-                      </div>
-                    ) : collegeSearchDone ? (
-                      <p className="px-4 py-2.5 text-xs text-slate-500">
-                        No matching college found. You can select Other below to keep what you typed.
-                      </p>
-                    ) : null}
+                      </select>
+                      <ChevronDown className="w-4 h-4 text-slate-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+                    </div>
+                    {isCustomStream && (
+                      <input
+                        type="text"
+                        required
+                        value={studentForm.customStream || ''}
+                        onChange={(e) =>
+                          setStudentForm((p) => ({
+                            ...p,
+                            customStream: e.target.value,
+                          }))
+                        }
+                        placeholder="Enter your stream (e.g. BCA, MCA, B.Sc, MBA)"
+                        className={`${inputBoxClass} mt-2.5`}
+                      />
+                    )}
+                  </div>
+                </div>
 
+                {/* Row 2: College Name with Autocomplete + Manual / Other fallback */}
+                <div ref={collegeBoxRef} className="relative">
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <label className="block text-[13px] font-semibold text-slate-700">
+                      College / University Name <span className="text-[#2f7572]">*</span>
+                    </label>
                     <button
                       type="button"
                       onClick={() => {
-                        setCollegeManualMode(true);
-                        setCollegeDropdownOpen(false);
+                        const nextManual = !collegeManualMode;
+                        setCollegeManualMode(nextManual);
+                        setCollegeDropdownOpen(!nextManual);
                       }}
-                      className="w-full text-left px-4 py-2.5 bg-[#fafdfd] hover:bg-[#ebf6f5] border-t border-[#e5eeee] text-xs font-semibold text-[#2f7572] transition-colors cursor-pointer"
+                      className="text-xs font-medium text-[#2f7572] hover:underline cursor-pointer"
                     >
-                      Other — My college isn&apos;t listed (enter manually)
+                      {collegeManualMode ? 'Search list instead' : 'Other (type manually)'}
                     </button>
                   </div>
-                )}
-            </div>
 
-            {/* Row 3: Branch + Academic Year (dynamic per Stream, each with Other) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-              <div>
-                <label className={fieldLabelClass}>
-                  Branch <span className="text-[#2f7572]">*</span>
-                </label>
-                {!isCustomStream && (
                   <div className="relative">
-                    <select
-                      value={studentForm.branch}
-                      onChange={(e) =>
-                        setStudentForm((p) => ({
-                          ...p,
-                          branch: e.target.value,
-                        }))
+                    {!collegeManualMode && (
+                      <Search className="w-4 h-4 text-slate-400 pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    )}
+                    <input
+                      type="text"
+                      required
+                      value={studentForm.college}
+                      onFocus={() => {
+                        if (!collegeManualMode) setCollegeDropdownOpen(true);
+                      }}
+                      onChange={(e) => {
+                        setStudentForm((p) => ({ ...p, college: e.target.value }));
+                        if (!collegeManualMode) setCollegeDropdownOpen(true);
+                      }}
+                      placeholder={
+                        collegeManualMode
+                          ? 'Type your college or university name'
+                          : 'Start typing to search your college or university...'
                       }
-                      className={selectBoxClass}
-                    >
-                      {activeBranchOptions.map((opt) => (
-                        <option key={opt} value={opt}>
-                          {opt}
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown className="w-4 h-4 text-slate-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+                      className={`${inputBoxClass} ${
+                        !collegeManualMode ? 'pl-10 pr-10' : ''
+                      }`}
+                    />
+                    {!collegeManualMode && collegeSearching && (
+                      <Loader2 className="w-4 h-4 animate-spin text-[#2f7572] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    )}
                   </div>
-                )}
-                {(isCustomStream || studentForm.branch === 'Other') && (
-                  <input
-                    type="text"
-                    required
-                    value={studentForm.customBranch || ''}
-                    onChange={(e) =>
-                      setStudentForm((p) => ({
-                        ...p,
-                        customBranch: e.target.value,
-                      }))
-                    }
-                    placeholder="Enter your branch / specialization"
-                    className={`${inputBoxClass} ${!isCustomStream ? 'mt-2.5' : ''}`}
-                  />
-                )}
-              </div>
 
-              <div>
-                <label className={fieldLabelClass}>
-                  Academic Year <span className="text-[#2f7572]">*</span>
-                </label>
-                {!isCustomStream && (
-                  <div className="relative">
-                    <select
-                      value={studentForm.year}
-                      onChange={(e) =>
-                        setStudentForm((p) => ({
-                          ...p,
-                          year: e.target.value,
-                        }))
-                      }
-                      className={selectBoxClass}
-                    >
-                      {activeYearOptions.map((opt) => (
-                        <option key={opt} value={opt}>
-                          {opt}
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown className="w-4 h-4 text-slate-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+                  {collegeLimitReached && !collegeManualMode && (
+                    <p className="mt-1.5 text-xs text-slate-500">
+                      College lookup limit reached — you can keep typing your college name manually.
+                    </p>
+                  )}
+
+                  {!collegeManualMode &&
+                    collegeDropdownOpen &&
+                    String(studentForm.college || '').trim().length >= 2 && (
+                      <div className="absolute left-0 right-0 top-full mt-1.5 z-30 rounded-lg border border-[#d5e3e1] bg-white shadow-[0_14px_32px_-12px_rgba(15,23,42,0.18)] max-h-60 overflow-y-auto thin-scrollbar">
+                        {collegeSearching ? (
+                          <div className="px-4 py-3 text-xs text-slate-500 flex items-center gap-2">
+                            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#2f7572]" />
+                            <span>Searching colleges...</span>
+                          </div>
+                        ) : collegeSuggestions.length > 0 ? (
+                          <div className="py-1">
+                            {collegeSuggestions.map((item) => (
+                              <button
+                                key={item.id}
+                                type="button"
+                                onClick={() => {
+                                  setStudentForm((p) => ({
+                                    ...p,
+                                    college: item.name,
+                                  }));
+                                  setCollegeDropdownOpen(false);
+                                }}
+                                className="w-full text-left px-4 py-2.5 hover:bg-[#f4fbfa] transition-colors border-b border-[#f0f6f5] last:border-b-0 cursor-pointer"
+                              >
+                                <p className="text-sm font-medium text-slate-900">
+                                  {item.name}
+                                </p>
+                                {item.location && (
+                                  <p className="text-xs text-slate-500 mt-0.5">
+                                    {item.location}
+                                  </p>
+                                )}
+                              </button>
+                            ))}
+                          </div>
+                        ) : collegeSearchDone ? (
+                          <p className="px-4 py-2.5 text-xs text-slate-500">
+                            No matching college found. You can select Other below to keep what you typed.
+                          </p>
+                        ) : null}
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCollegeManualMode(true);
+                            setCollegeDropdownOpen(false);
+                          }}
+                          className="w-full text-left px-4 py-2.5 bg-[#fafdfd] hover:bg-[#ebf6f5] border-t border-[#e5eeee] text-xs font-semibold text-[#2f7572] transition-colors cursor-pointer"
+                        >
+                          Other — My college isn&apos;t listed (enter manually)
+                        </button>
+                      </div>
+                    )}
+                </div>
+
+                {/* Row 3: Branch + Academic Year */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                  <div>
+                    <label className={fieldLabelClass}>
+                      Branch <span className="text-[#2f7572]">*</span>
+                    </label>
+                    {!isCustomStream && (
+                      <div className="relative">
+                        <select
+                          value={studentForm.branch}
+                          onChange={(e) =>
+                            setStudentForm((p) => ({
+                              ...p,
+                              branch: e.target.value,
+                            }))
+                          }
+                          className={selectBoxClass}
+                        >
+                          {activeBranchOptions.map((opt) => (
+                            <option key={opt} value={opt}>
+                              {opt}
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown className="w-4 h-4 text-slate-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+                      </div>
+                    )}
+                    {(isCustomStream || studentForm.branch === 'Other') && (
+                      <input
+                        type="text"
+                        required
+                        value={studentForm.customBranch || ''}
+                        onChange={(e) =>
+                          setStudentForm((p) => ({
+                            ...p,
+                            customBranch: e.target.value,
+                          }))
+                        }
+                        placeholder="Enter your branch / specialization"
+                        className={`${inputBoxClass} ${!isCustomStream ? 'mt-2.5' : ''}`}
+                      />
+                    )}
                   </div>
-                )}
-                {(isCustomStream || studentForm.year === 'Other') && (
-                  <input
-                    type="text"
-                    required
-                    value={studentForm.customYear || ''}
-                    onChange={(e) =>
-                      setStudentForm((p) => ({
-                        ...p,
-                        customYear: e.target.value,
-                      }))
-                    }
-                    placeholder="Enter your academic year (e.g. 5th Year, Final)"
-                    className={`${inputBoxClass} ${!isCustomStream ? 'mt-2.5' : ''}`}
-                  />
-                )}
-              </div>
-            </div>
 
-            <div className="pt-4 border-t border-[#edf3f2] flex flex-wrap items-center justify-between gap-3">
-              <p className="text-xs text-slate-500">
-                You can purchase templates and message freelancers immediately after saving.
-              </p>
-              <button
-                type="submit"
-                disabled={studentSaving}
-                className="px-5 py-2.5 rounded-lg bg-[#2f7572] hover:bg-[#245e5b] text-white text-sm font-semibold shadow-sm inline-flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
-              >
-                {studentSaving && <Loader2 className="w-4 h-4 animate-spin" />}
-                <span>
-                  {currentUser.studentCompleted
-                    ? 'Update Student Information'
-                    : 'Save Student Information'}
-                </span>
-              </button>
-            </div>
+                  <div>
+                    <label className={fieldLabelClass}>
+                      Academic Year <span className="text-[#2f7572]">*</span>
+                    </label>
+                    {!isCustomStream && (
+                      <div className="relative">
+                        <select
+                          value={studentForm.year}
+                          onChange={(e) =>
+                            setStudentForm((p) => ({
+                              ...p,
+                              year: e.target.value,
+                            }))
+                          }
+                          className={selectBoxClass}
+                        >
+                          {activeYearOptions.map((opt) => (
+                            <option key={opt} value={opt}>
+                              {opt}
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown className="w-4 h-4 text-slate-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+                      </div>
+                    )}
+                    {(isCustomStream || studentForm.year === 'Other') && (
+                      <input
+                        type="text"
+                        required
+                        value={studentForm.customYear || ''}
+                        onChange={(e) =>
+                          setStudentForm((p) => ({
+                            ...p,
+                            customYear: e.target.value,
+                          }))
+                        }
+                        placeholder="Enter your academic year (e.g. 5th Year, Final)"
+                        className={`${inputBoxClass} ${!isCustomStream ? 'mt-2.5' : ''}`}
+                      />
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {studentForm.isStudent !== null && (
+              <div className="pt-4 border-t border-[#edf3f2] flex flex-wrap items-center justify-between gap-3">
+                <p className="text-xs text-slate-500">
+                  {studentForm.isStudent
+                    ? 'You can purchase templates and apply as a freelancer immediately after saving.'
+                    : 'You can browse, download, and buy from the Store immediately after saving.'}
+                </p>
+                <button
+                  type="submit"
+                  disabled={studentSaving}
+                  className="px-5 py-2.5 rounded-lg bg-[#2f7572] hover:bg-[#245e5b] text-white text-sm font-semibold shadow-sm inline-flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                  {studentSaving && <Loader2 className="w-4 h-4 animate-spin" />}
+                  <span>
+                    {studentForm.isStudent
+                      ? isSavedStudent
+                        ? 'Update Student Information'
+                        : 'Save Student Information'
+                      : isSavedNonStudent
+                        ? 'Update Account Name'
+                        : 'Save Account Details'}
+                  </span>
+                </button>
+              </div>
+            )}
           </form>
         </section>
 
@@ -660,36 +931,41 @@ export default function ManageAccountView({
           <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[#edf3f2]">
             <div>
               <h2 className="text-lg sm:text-xl font-bold text-slate-900">
-                {currentUser.role === 'freelancer'
+                {isActiveFreelancer
                   ? 'Freelancer Profile'
                   : 'Want to be a Freelancer?'}
               </h2>
               <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                Fill in the details shown on your campus card. Completed count and ratings are tracked automatically.
+                Verify your Student ID, choose up to 4 roles, and set individual prices for each service.
               </p>
             </div>
-            {currentUser.role === 'freelancer' && (
+            {isActiveFreelancer && (
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-[#fbe3e8] text-[#2f7572] text-xs font-semibold">
-                Active Freelancer
+                Active Freelancer · {roleCount} {roleCount === 1 ? 'Role' : 'Roles'}
               </span>
             )}
           </div>
 
-          {!currentUser.studentCompleted ? (
+          {isSavedNonStudent ? (
+            <div className="mt-5 p-4 rounded-lg border border-[#ebd2d6] bg-[#fffafb] flex items-start gap-3 text-xs sm:text-sm text-rose-800">
+              <Lock className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+              <span>
+                Only <strong>Student Accounts</strong> can register as a freelancer on Fyvora. Your non-student account can still browse, download, and buy from the Store.
+              </span>
+            </div>
+          ) : !isSavedStudent ? (
             <div className="mt-5 p-4 rounded-lg border border-[#dceae8] bg-[#fafcfc] flex items-center gap-3 text-xs sm:text-sm text-slate-600">
               <Lock className="w-4 h-4 text-[#2f7572] shrink-0" />
               <span>
-                Save your <strong>Basic Student Information</strong> above first to apply as a Freelancer.
+                Complete <strong>Step 1 (Are you a Student? → Yes)</strong> and save your Student Details above first to register as a Freelancer.
               </span>
             </div>
           ) : (
-            <form onSubmit={handleRegisterFreelancer} className="mt-6 space-y-7">
+            <form onSubmit={handleRegisterFreelancer} className="mt-6 space-y-8">
               {/* Read-only Student Identity Ledger */}
               <div className="px-4 py-3 rounded-lg bg-[#f6fbfa] border border-[#dfecea] grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                 <div>
-                  <span className="text-slate-500 block">
-                    Card Display Name
-                  </span>
+                  <span className="text-slate-500 block">Card Display Name</span>
                   <span className="font-semibold text-slate-900 text-sm">
                     {currentUser.name}
                   </span>
@@ -708,30 +984,475 @@ export default function ManageAccountView({
                 </div>
               </div>
 
-              {/* 0. Profile Picture, Service Thumbnail & Live Card Demo */}
+              {/* STEP 1: UPLOAD STUDENT ID CARD (PRIVATE STORAGE) */}
               <div className="space-y-4">
+                <div className="pb-2 border-b border-[#edf3f2] flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900">
+                      Step 1 · Upload Student ID Card{' '}
+                      <span className="text-[#2f7572]">*</span>
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Required before submitting your freelancer profile. Stored privately and never shown publicly on your card.
+                    </p>
+                  </div>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#ebf6f5] border border-[#cde4e1] text-[11px] font-semibold text-[#2f7572]">
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    Private Verification
+                  </span>
+                </div>
+
+                <div className="flex flex-col sm:flex-row sm:items-center gap-5 sm:gap-6 p-4 sm:p-5 rounded-xl border border-[#dfecea] bg-[#fafdfd]">
+                  <div className="relative w-full sm:w-64 aspect-[16/10] rounded-xl overflow-hidden border border-[#cfe2df] bg-white shadow-sm shrink-0 flex items-center justify-center">
+                    {freelancerForm.studentIdPreviewUrl ? (
+                      <img
+                        src={freelancerForm.studentIdPreviewUrl}
+                        alt="Uploaded Student ID card preview"
+                        className="w-full h-full object-cover object-center"
+                      />
+                    ) : freelancerForm.hasStudentId ? (
+                      <div className="text-center px-4 space-y-1.5">
+                        <ShieldCheck className="w-8 h-8 text-[#2f7572] mx-auto" />
+                        <p className="text-xs font-semibold text-slate-800">
+                          Student ID on file
+                        </p>
+                        <p className="text-[11px] text-slate-500">
+                          Stored securely in private vault
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="text-center px-4 space-y-1.5">
+                        <IdCard className="w-8 h-8 text-[#5cbdb9] mx-auto" />
+                        <p className="text-xs font-semibold text-slate-700">
+                          No ID uploaded yet
+                        </p>
+                        <p className="text-[11px] text-slate-400">
+                          JPG, PNG, or WebP
+                        </p>
+                      </div>
+                    )}
+
+                    {freelancerForm.hasStudentId && (
+                      <span className="absolute bottom-2 left-2 px-2.5 py-0.5 rounded-full bg-[#2f7572]/90 backdrop-blur-sm text-[11px] font-semibold text-white">
+                        Verified Upload
+                      </span>
+                    )}
+                    {studentIdMeta && (
+                      <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-sm text-[10px] font-semibold text-white">
+                        {studentIdMeta.sizeKB} KB · {studentIdMeta.format}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex-1 min-w-0 space-y-2.5">
+                    <p className="text-xs text-slate-600 leading-relaxed">
+                      Upload a clear photo of the front of your college/university Student ID card. It is compressed automatically and stored inside a private bucket—only visible to you for verification.
+                    </p>
+                    <input
+                      ref={studentIdInputRef}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      onChange={handleStudentIdUploadChange}
+                      className="hidden"
+                      aria-label="Upload Student ID card"
+                    />
+                    <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                      <button
+                        type="button"
+                        disabled={studentIdUploading}
+                        onClick={() => studentIdInputRef.current?.click()}
+                        className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#2f7572] hover:bg-[#245e5b] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                      >
+                        {studentIdUploading ? (
+                          <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                        ) : freelancerForm.hasStudentId ? (
+                          <Camera className="w-4 h-4 shrink-0" />
+                        ) : (
+                          <Upload className="w-4 h-4 shrink-0" />
+                        )}
+                        <span>
+                          {studentIdUploading
+                            ? 'Compressing & Uploading...'
+                            : freelancerForm.hasStudentId
+                              ? 'Change Student ID Card'
+                              : 'Upload Student ID Card'}
+                        </span>
+                      </button>
+
+                      {freelancerForm.hasStudentId && !isActiveFreelancer && (
+                        <button
+                          type="button"
+                          disabled={studentIdUploading}
+                          onClick={handleRemoveStudentIdClick}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#e3d2d6] bg-white hover:bg-rose-50 text-rose-700 text-xs sm:text-sm font-medium transition-colors cursor-pointer disabled:opacity-60"
+                        >
+                          <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                          <span>Remove</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* STEP 2: NUMBER OF ROLES (1..4) + SEPARATE ROLE DETAILS & INDIVIDUAL SERVICE PRICES */}
+              <div className="space-y-5">
                 <div className="pb-2 border-b border-[#edf3f2]">
                   <h3 className="text-sm font-bold text-slate-900">
-                    Profile Picture & Service Thumbnail
+                    Step 2 · Choose Number of Roles & Individual Service Prices{' '}
+                    <span className="text-[#2f7572]">*</span>
                   </h3>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Upload both images below and check the live card preview so you know where each appears.
+                    Pick how many domains you work in (1–4). You&apos;ll fill separate details and set an individual price for each service.
                   </p>
                 </div>
 
-                {/* Profile Picture Upload */}
+                {/* Role Count Selector: 1, 2, 3, 4 */}
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span className="text-xs font-semibold text-slate-700 mr-1">
+                    Number of Roles:
+                  </span>
+                  {[1, 2, 3, 4].map((n) => {
+                    const active = roleCount === n;
+                    return (
+                      <button
+                        key={n}
+                        type="button"
+                        onClick={() => handleRoleCountChange(n)}
+                        aria-pressed={active}
+                        className={`px-4 py-2 rounded-lg border text-xs sm:text-sm font-semibold transition-all cursor-pointer tabular-nums ${
+                          active
+                            ? 'bg-[#2f7572] border-[#2f7572] text-white shadow-sm'
+                            : 'bg-white border-[#cfe2df] text-slate-700 hover:border-[#5cbdb9] hover:text-[#2f7572]'
+                        }`}
+                      >
+                        {n} {n === 1 ? 'Role' : 'Roles'}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Separate Role Cards */}
+                <div className="space-y-4">
+                  {visibleRoleEntries.map((entry, idx) => {
+                    const domainOpt = getFreelancerDomainOption(entry.domain);
+                    const selectedServices = Array.isArray(entry.services)
+                      ? entry.services
+                      : [];
+                    const rolePrices = selectedServices
+                      .map((s) => Number(String(s.price ?? '').replace(/\D/g, '')))
+                      .filter((n) => Number.isFinite(n) && n >= 49);
+                    const roleMinPrice =
+                      rolePrices.length > 0 ? Math.min(...rolePrices) : null;
+
+                    return (
+                      <div
+                        key={`role-${idx}`}
+                        className="rounded-xl border border-[#d6e7e4] bg-[#fafdfd] p-4 sm:p-5 space-y-4"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#e6f0ee]">
+                          <div className="flex items-center gap-2">
+                            <span className="w-6 h-6 rounded-md bg-[#2f7572] text-white text-xs font-bold flex items-center justify-center tabular-nums">
+                              {idx + 1}
+                            </span>
+                            <h4 className="text-sm font-bold text-slate-900">
+                              Role {idx + 1} Details
+                              {entry.domain ? ` · ${entry.domain}` : ''}
+                            </h4>
+                          </div>
+                          {roleMinPrice !== null && (
+                            <span className="text-xs font-semibold text-[#2f7572] bg-white border border-[#cfe2df] px-2.5 py-0.5 rounded-full tabular-nums">
+                              Starting from ₹{roleMinPrice}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          {/* Domain Select */}
+                          <div>
+                            <label className={fieldLabelClass}>
+                              Domain <span className="text-[#2f7572]">*</span>
+                            </label>
+                            <div className="relative">
+                              <select
+                                required
+                                value={entry.domain || ''}
+                                onChange={(e) => {
+                                  const nextDomain = e.target.value;
+                                  updateRoleEntry(idx, (prev) => ({
+                                    ...prev,
+                                    domain: nextDomain,
+                                    services:
+                                      prev.domain === nextDomain
+                                        ? prev.services
+                                        : [],
+                                  }));
+                                }}
+                                className={selectBoxClass}
+                              >
+                                <option value="">Select domain...</option>
+                                {FREELANCER_DOMAIN_OPTIONS.map((opt) => {
+                                  const usedIndex = visibleRoleEntries.findIndex(
+                                    (other, oIdx) =>
+                                      oIdx !== idx && other.domain === opt.domain
+                                  );
+                                  const taken = usedIndex >= 0;
+                                  return (
+                                    <option
+                                      key={opt.id}
+                                      value={opt.domain}
+                                      disabled={taken}
+                                    >
+                                      {opt.domain}
+                                      {taken ? ` (Selected in Role ${usedIndex + 1})` : ''}
+                                    </option>
+                                  );
+                                })}
+                              </select>
+                              <ChevronDown className="w-4 h-4 text-slate-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+                            </div>
+                          </div>
+
+                          {/* Role Title Input */}
+                          <div>
+                            <label className={fieldLabelClass}>
+                              Role Title <span className="text-[#2f7572]">*</span>
+                            </label>
+                            <input
+                              type="text"
+                              required
+                              value={entry.role || ''}
+                              onChange={(e) =>
+                                updateRoleEntry(idx, { role: e.target.value })
+                              }
+                              placeholder={
+                                domainOpt?.id === 'website-design'
+                                  ? 'e.g. Frontend & Portfolio Developer'
+                                  : domainOpt?.id === 'video-editing'
+                                    ? 'e.g. Reels & Aftermovie Editor'
+                                    : domainOpt?.id === 'ai-models'
+                                      ? 'e.g. ML & RAG Engineer'
+                                      : 'e.g. Brand & Poster Designer'
+                              }
+                              className={inputBoxClass}
+                            />
+                          </div>
+                        </div>
+
+                        {/* Specialists / Services + Individual Price Inputs */}
+                        <div className="space-y-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <label className="text-[13px] font-semibold text-slate-700">
+                              Services / Specialists{' '}
+                              <span className="text-[#2f7572]">*</span>
+                            </label>
+                            <span className="text-[11px] text-slate-500">
+                              Select services below & enter individual price (min ₹49 each)
+                            </span>
+                          </div>
+
+                          {!domainOpt ? (
+                            <div className="px-3.5 py-3 rounded-lg border border-dashed border-[#cfe2df] bg-white text-xs text-slate-400">
+                              Select a domain above to choose services and set their prices.
+                            </div>
+                          ) : (
+                            <>
+                              <div className="flex flex-wrap gap-2">
+                                {domainOpt.specialists.map((specName) => {
+                                  const isSelected = selectedServices.some(
+                                    (s) => s.name === specName
+                                  );
+                                  return (
+                                    <button
+                                      key={specName}
+                                      type="button"
+                                      onClick={() => toggleRoleService(idx, specName)}
+                                      aria-pressed={isSelected}
+                                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
+                                        isSelected
+                                          ? 'bg-[#2f7572] border-[#2f7572] text-white'
+                                          : 'bg-white border-[#cfe2df] text-slate-700 hover:border-[#5cbdb9] hover:text-[#2f7572]'
+                                      }`}
+                                    >
+                                      {isSelected && <Check className="w-3.5 h-3.5" />}
+                                      <span>{specName}</span>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+
+                              {selectedServices.length > 0 && (
+                                <div className="pt-2 space-y-2">
+                                  {selectedServices.map((svc) => (
+                                    <div
+                                      key={svc.name}
+                                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-lg border border-[#dceae8] bg-white"
+                                    >
+                                      <span className="text-sm font-medium text-slate-800 truncate">
+                                        {svc.name}
+                                      </span>
+                                      <div className="flex items-center gap-2 shrink-0">
+                                        <div className="flex rounded-lg border border-[#cfe2df] bg-white focus-within:border-[#2f7572] focus-within:ring-2 focus-within:ring-[#2f7572]/10 overflow-hidden w-36">
+                                          <span className="px-2.5 py-1.5 bg-[#f4f9f8] border-r border-[#dceae8] text-xs font-semibold text-slate-600 select-none">
+                                            ₹
+                                          </span>
+                                          <input
+                                            type="number"
+                                            min={49}
+                                            max={100000}
+                                            required
+                                            value={svc.price ?? ''}
+                                            onChange={(e) =>
+                                              updateRoleServicePrice(
+                                                idx,
+                                                svc.name,
+                                                e.target.value
+                                              )
+                                            }
+                                            placeholder="Price"
+                                            aria-label={`Price for ${svc.name}`}
+                                            className="w-full px-2.5 py-1.5 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none tabular-nums"
+                                          />
+                                        </div>
+                                        <button
+                                          type="button"
+                                          onClick={() => toggleRoleService(idx, svc.name)}
+                                          aria-label={`Remove ${svc.name}`}
+                                          className="w-8 h-8 rounded-lg border border-[#e5eeee] hover:bg-rose-50 hover:border-rose-200 text-slate-400 hover:text-rose-600 inline-flex items-center justify-center transition-colors cursor-pointer"
+                                        >
+                                          <X className="w-3.5 h-3.5" />
+                                        </button>
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </>
+                          )}
+                        </div>
+
+                        {/* Optional Role Banner (16:10) */}
+                        <div className="pt-2 border-t border-[#e6f0ee] space-y-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <label className="text-xs font-semibold text-slate-700">
+                              Role {idx + 1} Service Banner (16:10 Cover)
+                            </label>
+                            <span className="text-[11px] text-slate-500">
+                              Shown on {entry.domain || `Role ${idx + 1}`} card (under 240 KB)
+                            </span>
+                          </div>
+
+                          <div className="flex flex-col sm:flex-row sm:items-center gap-4 p-3.5 rounded-lg border border-[#dceae8] bg-white">
+                            <div className="relative w-full sm:w-48 aspect-[16/10] rounded-lg overflow-hidden border border-[#cfe2df] bg-[#ebf6f5] shrink-0">
+                              <img
+                                src={resolveFreelancerThumbnail({
+                                  domain: entry.domain || 'Graphic Design',
+                                  thumbnail: entry.thumbnailUrl,
+                                })}
+                                alt={`Role ${idx + 1} banner preview`}
+                                className="w-full h-full object-cover object-center"
+                              />
+                              <span className="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded-full bg-black/55 backdrop-blur-sm text-[10px] font-semibold text-white">
+                                {entry.thumbnailUrl ? 'Uploaded' : 'Default'}
+                              </span>
+                              {roleBannerMetaMap[idx] && (
+                                <span className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-full bg-[#2f7572]/90 text-[10px] font-semibold text-white">
+                                  {roleBannerMetaMap[idx].sizeKB} KB
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="flex-1 min-w-0 space-y-2">
+                              <p className="text-xs text-slate-500 leading-relaxed">
+                                Upload a distinct work sample for <strong>{entry.domain || `Role ${idx + 1}`}</strong>. Your single profile picture stays shared across all roles.
+                              </p>
+                              <input
+                                ref={(el) => {
+                                  roleBannerInputRefs.current[idx] = el;
+                                }}
+                                type="file"
+                                accept="image/png,image/jpeg,image/webp"
+                                onChange={(e) => handleRoleBannerUploadChange(idx, e)}
+                                className="hidden"
+                                aria-label={`Upload banner for Role ${idx + 1}`}
+                              />
+                              <div className="flex flex-wrap items-center gap-2">
+                                <button
+                                  type="button"
+                                  disabled={roleBannerUploadingIdx === idx}
+                                  onClick={() => roleBannerInputRefs.current[idx]?.click()}
+                                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#2f7572] hover:bg-[#245e5b] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                                >
+                                  {roleBannerUploadingIdx === idx ? (
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                                  ) : entry.thumbnailUrl ? (
+                                    <Camera className="w-3.5 h-3.5 shrink-0" />
+                                  ) : (
+                                    <Upload className="w-3.5 h-3.5 shrink-0" />
+                                  )}
+                                  <span>
+                                    {roleBannerUploadingIdx === idx
+                                      ? 'Uploading...'
+                                      : entry.thumbnailUrl
+                                        ? 'Change Banner'
+                                        : 'Upload Banner'}
+                                  </span>
+                                </button>
+                                {entry.thumbnailUrl && (
+                                  <button
+                                    type="button"
+                                    disabled={roleBannerUploadingIdx === idx}
+                                    onClick={() => handleRemoveRoleBanner(idx)}
+                                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#e3d2d6] bg-white hover:bg-rose-50 text-rose-700 text-xs font-medium transition-colors cursor-pointer disabled:opacity-60"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                                    <span>Remove</span>
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Optional Role Focus Note */}
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-600 mb-1">
+                            Short Note for Role {idx + 1} (Optional)
+                          </label>
+                          <input
+                            type="text"
+                            maxLength={240}
+                            value={entry.bio || ''}
+                            onChange={(e) =>
+                              updateRoleEntry(idx, { bio: e.target.value })
+                            }
+                            placeholder="e.g. Fast turnaround on event posters and ATS resumes"
+                            className={inputBoxClass}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* STEP 3: ONE SHARED PROFILE PICTURE & LIVE PER-ROLE CARD PREVIEW */}
+              <div className="space-y-4">
+                <div className="pb-2 border-b border-[#edf3f2]">
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Step 3 · Profile Picture (Shared Across All Roles)
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    One portrait photo is used across every role card and your homepage card. Each role uses its own banner uploaded in Step 2 above.
+                  </p>
+                </div>
+
+                {/* Single Profile Picture Upload */}
                 <div className="flex flex-col sm:flex-row sm:items-center gap-5 sm:gap-6 p-4 sm:p-5 rounded-xl border border-[#dfecea] bg-[#fafdfd]">
                   <div className="relative w-40 sm:w-44 aspect-[4/5] mx-auto sm:mx-0 rounded-xl overflow-hidden border border-[#cfe2df] bg-[#ebf6f5] shadow-sm shrink-0">
                     <img
                       src={previewPortraitUrl}
                       alt={`${currentUser.name} portrait preview`}
-                      onError={() => {
-                        if (hasCustomPhoto) {
-                          showToast?.(
-                            'Uploaded image could not load. Please check that the storage bucket is public.'
-                          );
-                        }
-                      }}
                       className="w-full h-full object-cover object-top"
                     />
                     <span className="absolute bottom-2 left-2 px-2.5 py-0.5 rounded-full bg-black/55 backdrop-blur-sm text-[11px] font-semibold text-white">
@@ -746,10 +1467,10 @@ export default function ManageAccountView({
 
                   <div className="flex-1 min-w-0 space-y-2.5">
                     <p className="text-xs font-semibold uppercase tracking-wider text-[#2f7572]">
-                      1. Profile Picture (Portrait)
+                      Profile Picture (Portrait)
                     </p>
                     <p className="text-xs text-slate-500 leading-relaxed">
-                      Shown as your portrait card on the Homepage and as the small circular avatar beside your name inside Custom Services. Optimized for crisp HD (under 200 KB).
+                      Shown as your portrait card on the Homepage and as the circular avatar beside your name inside every Custom Service page (under 200 KB).
                     </p>
                     <input
                       ref={photoInputRef}
@@ -798,179 +1519,96 @@ export default function ManageAccountView({
                   </div>
                 </div>
 
-                {/* Service Card Thumbnail Upload (16:10 Landscape) */}
-                <div className="flex flex-col sm:flex-row sm:items-center gap-5 sm:gap-6 p-4 sm:p-5 rounded-xl border border-[#dfecea] bg-[#fafdfd]">
-                  <div className="relative w-full sm:w-64 aspect-[16/10] rounded-xl overflow-hidden border border-[#cfe2df] bg-[#ebf6f5] shadow-sm shrink-0">
-                    <img
-                      src={previewThumbnailUrl}
-                      alt="Service card thumbnail preview"
-                      onError={() => {
-                        if (hasCustomThumbnail) {
-                          showToast?.(
-                            'Uploaded thumbnail could not load. Please check that the storage bucket is public.'
-                          );
-                        }
-                      }}
-                      className="w-full h-full object-cover object-center"
-                    />
-                    <span className="absolute bottom-2 left-2 px-2.5 py-0.5 rounded-full bg-black/55 backdrop-blur-sm text-[11px] font-semibold text-white">
-                      {hasCustomThumbnail ? 'Uploaded' : 'Default'}
-                    </span>
-                    {thumbMeta && (
-                      <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-[#2f7572]/90 backdrop-blur-sm text-[10px] font-semibold text-white">
-                        {thumbMeta.sizeKB} KB · {thumbMeta.format}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="flex-1 min-w-0 space-y-2.5">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-[#2f7572]">
-                      2. Service Card Thumbnail (16:10 Cover)
-                    </p>
-                    <p className="text-xs text-slate-500 leading-relaxed">
-                      Shown as the wide banner at the top of your card on Custom Service pages — use a crisp sample of your work (logo collage, website mockup, video still, or AI result). Optimized for crisp HD (under 240 KB).
-                    </p>
-                    <input
-                      ref={thumbInputRef}
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp"
-                      onChange={handleThumbUploadChange}
-                      className="hidden"
-                      aria-label="Upload service card thumbnail"
-                    />
-
-                    <div className="flex flex-wrap items-center gap-2.5 pt-1">
-                      <button
-                        type="button"
-                        disabled={thumbUploading}
-                        onClick={() => thumbInputRef.current?.click()}
-                        className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#2f7572] hover:bg-[#245e5b] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
-                      >
-                        {thumbUploading ? (
-                          <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-                        ) : hasCustomThumbnail ? (
-                          <Camera className="w-4 h-4 shrink-0" />
-                        ) : (
-                          <Upload className="w-4 h-4 shrink-0" />
-                        )}
-                        <span>
-                          {thumbUploading
-                            ? 'Compressing & Uploading...'
-                            : hasCustomThumbnail
-                              ? 'Change Thumbnail'
-                              : 'Upload Thumbnail'}
+                {/* Live Demo Preview (Switchable across all configured roles!) */}
+                {(() => {
+                  const safePreviewIdx = Math.min(previewRoleIdx, Math.max(0, visibleRoleEntries.length - 1));
+                  const previewRoleEntry = visibleRoleEntries[safePreviewIdx] || primaryRoleEntry;
+                  const previewDomainOpt = getFreelancerDomainOption(previewRoleEntry.domain);
+                  const previewCardThumb = resolveFreelancerThumbnail({
+                    domain: previewRoleEntry.domain || 'Graphic Design',
+                    thumbnail: previewRoleEntry.thumbnailUrl || '',
+                  });
+                  return (
+                    <div className="p-4 sm:p-5 rounded-xl border border-dashed border-[#bcd7d3] bg-[#f7fbfa] space-y-3.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <p className="text-xs font-bold text-slate-900">
+                            Live Card Preview (Custom Services Page)
+                          </p>
+                          <p className="text-[11px] text-slate-500">
+                            Each role shows its own uploaded banner, title, services & lowest price.
+                          </p>
+                        </div>
+                        <span className="text-[11px] font-medium text-[#2f7572] bg-white border border-[#dceae8] px-2.5 py-0.5 rounded-full">
+                          Demo Preview
                         </span>
-                      </button>
+                      </div>
 
-                      {hasCustomThumbnail && (
-                        <button
-                          type="button"
-                          disabled={thumbUploading}
-                          onClick={handleRemoveThumb}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#e3d2d6] bg-white hover:bg-rose-50 text-rose-700 text-xs sm:text-sm font-medium transition-colors cursor-pointer disabled:opacity-60"
-                        >
-                          <Trash2 className="w-3.5 h-3.5 shrink-0" />
-                          <span>Remove</span>
-                        </button>
+                      {visibleRoleEntries.length > 1 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {visibleRoleEntries.map((r, rIdx) => (
+                            <button
+                              key={`prev-tab-${rIdx}`}
+                              type="button"
+                              onClick={() => setPreviewRoleIdx(rIdx)}
+                              className={`px-3 py-1 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
+                                safePreviewIdx === rIdx
+                                  ? 'bg-[#2f7572] border-[#2f7572] text-white'
+                                  : 'bg-white border-[#cfe2df] text-slate-600 hover:border-[#5cbdb9]'
+                              }`}
+                            >
+                              Role {rIdx + 1}
+                              {r.domain ? ` · ${r.domain}` : ''}
+                            </button>
+                          ))}
+                        </div>
                       )}
-                    </div>
-                  </div>
-                </div>
 
-                {/* Live Demo Preview of Custom Services Card */}
-                <div className="p-4 sm:p-5 rounded-xl border border-dashed border-[#bcd7d3] bg-[#f7fbfa]">
-                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
-                    <div>
-                      <p className="text-xs font-bold text-slate-900">
-                        Live Card Preview (Custom Services Page)
-                      </p>
-                      <p className="text-[11px] text-slate-500">
-                        Wide top image = Service Thumbnail · Small circular photo = Profile Picture
-                      </p>
+                      <div className="max-w-xs mx-auto sm:mx-0">
+                        <FreelancerCard
+                          variant="extended"
+                          isPreview
+                          activeCategoryId={previewDomainOpt?.id || ''}
+                          freelancer={{
+                            id: currentUser?.freelancerProfile?.id || 'preview',
+                            name: currentUser.name || 'Your Name',
+                            college: currentUser.college || 'Your College',
+                            role: previewRoleEntry.role || 'Your Role Title',
+                            domain: previewRoleEntry.domain || 'Graphic Design',
+                            roleEntries: visibleRoleEntries.map((r) => ({
+                              domain: r.domain,
+                              categoryId: getFreelancerDomainOption(r.domain)?.id || '',
+                              role: r.role || 'Your Role Title',
+                              thumbnailUrl: r.thumbnailUrl || '',
+                              services: (r.services || []).map((s) => ({
+                                name: s.name,
+                                price: Number(String(s.price ?? '').replace(/\D/g, '')) || 99,
+                              })),
+                            })),
+                            specialistIn:
+                              (previewRoleEntry.services || []).length > 0
+                                ? previewRoleEntry.services.map((s) => s.name).join(', ')
+                                : 'Select services in Step 2 above',
+                            avatar: previewPortraitUrl,
+                            thumbnail: previewCardThumb,
+                            thumbnailUrl: previewCardThumb,
+                            status: 'On Campus',
+                            rating: currentUser?.freelancerProfile?.rating || 5.0,
+                            lowestProjectCost: computedGlobalStartingPrice,
+                          }}
+                        />
+                      </div>
                     </div>
-                    <span className="text-[11px] font-medium text-[#2f7572] bg-white border border-[#dceae8] px-2.5 py-0.5 rounded-full">
-                      Demo Preview
-                    </span>
-                  </div>
-                  <div className="max-w-xs mx-auto sm:mx-0">
-                    <FreelancerCard
-                      variant="extended"
-                      isPreview
-                      freelancer={{
-                        id: currentUser?.freelancerProfile?.id || 'preview',
-                        name: currentUser.name || 'Your Name',
-                        college: currentUser.college || 'Your College',
-                        role: freelancerForm.role || 'Your Role Title',
-                        domain: freelancerForm.domain || 'Graphic Design',
-                        specialistIn:
-                          selectedSpecialists.length > 0
-                            ? selectedSpecialists.join(', ')
-                            : freelancerForm.specialistIn || 'Select your specialties below',
-                        avatar: previewPortraitUrl,
-                        thumbnail: previewThumbnailUrl,
-                        thumbnailUrl: previewThumbnailUrl,
-                        status: 'On Campus',
-                        rating: currentUser?.freelancerProfile?.rating || 5.0,
-                        lowestProjectCost:
-                          Number(String(freelancerForm.startingPrice || '99').replace(/\D/g, '')) || 99,
-                      }}
-                    />
-                  </div>
-                </div>
+                  );
+                })()}
               </div>
 
-              {/* 1. Role, Pricing & Availability */}
-              <div className="space-y-4">
+              {/* STEP 4: AVAILABILITY, ABOUT, LINKS, SKILLS & ACHIEVEMENTS */}
+              <div className="space-y-6">
                 <div className="pb-2 border-b border-[#edf3f2]">
                   <h3 className="text-sm font-bold text-slate-900">
-                    Role & Availability
+                    Step 4 · Availability, About & Portfolio Links
                   </h3>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                  <div>
-                    <label className={fieldLabelClass}>
-                      Role Title <span className="text-[#2f7572]">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={freelancerForm.role}
-                      onChange={(e) =>
-                        setFreelancerForm((p) => ({
-                          ...p,
-                          role: e.target.value,
-                        }))
-                      }
-                      placeholder="e.g. Brand & UI Designer"
-                      className={inputBoxClass}
-                    />
-                  </div>
-
-                  <div>
-                    <label className={fieldLabelClass}>
-                      Minimum Project Price (Starting From){' '}
-                      <span className="text-[#2f7572]">*</span>
-                    </label>
-                    <div className="flex rounded-lg border border-[#cfe2df] bg-white focus-within:border-[#2f7572] focus-within:ring-2 focus-within:ring-[#2f7572]/10 transition-all overflow-hidden">
-                      <span className="px-3.5 py-2.5 bg-[#f4f9f8] border-r border-[#dceae8] text-sm font-semibold text-slate-600 select-none">
-                        ₹
-                      </span>
-                      <input
-                        type="number"
-                        min={49}
-                        required
-                        value={freelancerForm.startingPrice}
-                        onChange={(e) =>
-                          setFreelancerForm((p) => ({
-                            ...p,
-                            startingPrice: e.target.value,
-                          }))
-                        }
-                        className="w-full px-3.5 py-2.5 bg-white text-sm text-slate-900 focus:outline-none"
-                      />
-                    </div>
-                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
@@ -980,9 +1618,6 @@ export default function ManageAccountView({
                       <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
                       <span>On Campus</span>
                     </div>
-                    <p className="mt-1 text-[11px] text-slate-500">
-                      Fixed as On Campus for every college student freelancer.
-                    </p>
                   </div>
 
                   <div>
@@ -1011,261 +1646,11 @@ export default function ManageAccountView({
                     </div>
                   </div>
                 </div>
-              </div>
-
-              {/* 2. Domain & Cascading Specialist Select Bars */}
-              <div className="space-y-4">
-                <div className="pb-2 border-b border-[#edf3f2]">
-                  <h3 className="text-sm font-bold text-slate-900">
-                    Domain & Specialty
-                  </h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Pick your main domain first, then select your specialties from the matching list.
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
-                  {/* Main Domain Select Bar */}
-                  <div className="relative" ref={domainSelectRef}>
-                    <label className={fieldLabelClass}>
-                      Domain <span className="text-[#2f7572]">*</span>
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSpecialistSelectOpen(false);
-                        setDomainSelectOpen((v) => !v);
-                      }}
-                      aria-expanded={domainSelectOpen}
-                      className={`w-full px-3.5 py-2.5 rounded-lg border text-left text-sm flex items-center justify-between gap-2 transition-all ${
-                        domainSelectOpen
-                          ? 'border-[#2f7572] bg-white ring-2 ring-[#2f7572]/10'
-                          : 'border-[#cfe2df] bg-white hover:border-[#5cbdb9]'
-                      }`}
-                    >
-                      <span
-                        className={`truncate ${
-                          activeDomainOption
-                            ? 'text-slate-900 font-medium'
-                            : 'text-slate-400'
-                        }`}
-                      >
-                        {activeDomainOption
-                          ? activeDomainOption.domain
-                          : 'Select main domain'}
-                      </span>
-                      <ChevronDown
-                        className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-150 ${
-                          domainSelectOpen ? 'rotate-180 text-[#2f7572]' : ''
-                        }`}
-                      />
-                    </button>
-
-                    {domainSelectOpen && (
-                      <div className="absolute left-0 right-0 top-full mt-1.5 bg-white border border-[#cfe2df] rounded-xl shadow-[0_14px_34px_-12px_rgba(15,23,42,0.18)] py-1.5 z-30">
-                        {FREELANCER_DOMAIN_OPTIONS.map((opt) => {
-                          const isSelected = activeDomainOption?.id === opt.id;
-                          return (
-                            <button
-                              key={opt.id}
-                              type="button"
-                              onClick={() => {
-                                const isSameDomain =
-                                  activeDomainOption?.id === opt.id;
-                                setFreelancerForm((p) => ({
-                                  ...p,
-                                  domain: opt.domain,
-                                  customCoreSkills: isSameDomain
-                                    ? p.customCoreSkills
-                                    : [],
-                                  specialistIn: isSameDomain
-                                    ? p.specialistIn
-                                    : '',
-                                }));
-                                setDomainSelectOpen(false);
-                                setSpecialistSelectOpen(true);
-                              }}
-                              className={`w-full px-3.5 py-2.5 text-left flex items-start justify-between gap-3 transition-colors ${
-                                isSelected
-                                  ? 'bg-[#ebf6f5]/80 text-[#2f7572]'
-                                  : 'hover:bg-[#f6fbfa] text-slate-800'
-                              }`}
-                            >
-                              <div className="min-w-0">
-                                <p className="text-sm font-semibold leading-snug">
-                                  {opt.domain}
-                                </p>
-                                <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
-                                  {opt.hint}
-                                </p>
-                              </div>
-                              {isSelected && (
-                                <Check className="w-4 h-4 text-[#2f7572] shrink-0 mt-0.5" />
-                              )}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Specialist Select Bar */}
-                  <div className="relative" ref={specialistSelectRef}>
-                    <label className={fieldLabelClass}>
-                      Specialist In <span className="text-[#2f7572]">*</span>
-                    </label>
-
-                    {!activeDomainOption ? (
-                      <div className="w-full px-3.5 py-2.5 rounded-lg border border-dashed border-[#d7e5e3] bg-[#fafcfc] text-sm text-slate-400">
-                        Select a domain first to open specialties
-                      </div>
-                    ) : (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setDomainSelectOpen(false);
-                            setSpecialistSelectOpen((v) => !v);
-                          }}
-                          aria-expanded={specialistSelectOpen}
-                          className={`w-full px-3.5 py-2.5 rounded-lg border text-left text-sm flex items-center justify-between gap-2 transition-all ${
-                            specialistSelectOpen
-                              ? 'border-[#2f7572] bg-white ring-2 ring-[#2f7572]/10'
-                              : 'border-[#cfe2df] bg-white hover:border-[#5cbdb9]'
-                          }`}
-                        >
-                          <span
-                            className={`truncate ${
-                              selectedSpecialists.length > 0
-                                ? 'text-slate-900 font-medium'
-                                : 'text-slate-400'
-                            }`}
-                          >
-                            {selectedSpecialists.length > 0
-                              ? selectedSpecialists.join(', ')
-                              : `Select ${activeDomainOption.domain} specialties`}
-                          </span>
-                          <ChevronDown
-                            className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-150 ${
-                              specialistSelectOpen
-                                ? 'rotate-180 text-[#2f7572]'
-                                : ''
-                            }`}
-                          />
-                        </button>
-
-                        {specialistSelectOpen && (
-                          <div className="absolute left-0 right-0 top-full mt-1.5 bg-white border border-[#cfe2df] rounded-xl shadow-[0_14px_34px_-12px_rgba(15,23,42,0.18)] overflow-hidden z-30">
-                            <div className="px-3.5 py-2 bg-[#f7fbfa] border-b border-[#edf3f2] flex items-center justify-between gap-2">
-                              <span className="text-xs font-semibold text-[#2f7572] truncate">
-                                {activeDomainOption.domain} Options
-                              </span>
-                              {selectedSpecialists.length > 0 && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setFreelancerForm((p) => ({
-                                      ...p,
-                                      customCoreSkills: [],
-                                      specialistIn: '',
-                                    }))
-                                  }
-                                  className="text-xs font-medium text-slate-500 hover:text-[#2f7572]"
-                                >
-                                  Clear
-                                </button>
-                              )}
-                            </div>
-
-                            <div className="max-h-56 overflow-y-auto thin-scrollbar py-1">
-                              {activeDomainOption.specialists.map((specLabel) => {
-                                const isChecked =
-                                  selectedSpecialists.includes(specLabel);
-                                return (
-                                  <button
-                                    key={specLabel}
-                                    type="button"
-                                    onClick={() =>
-                                      toggleSpecialistOption(specLabel)
-                                    }
-                                    aria-pressed={isChecked}
-                                    className={`w-full px-3.5 py-2.5 text-left text-sm flex items-center gap-3 transition-colors ${
-                                      isChecked
-                                        ? 'bg-[#ebf6f5]/70 text-[#2f7572] font-medium'
-                                        : 'text-slate-700 hover:bg-[#f6fbfa]'
-                                    }`}
-                                  >
-                                    <span
-                                      className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-colors ${
-                                        isChecked
-                                          ? 'bg-[#2f7572] border-[#2f7572] text-white'
-                                          : 'border-[#cbd5e1] bg-white'
-                                      }`}
-                                    >
-                                      {isChecked && (
-                                        <Check className="w-3 h-3" />
-                                      )}
-                                    </span>
-                                    <span className="truncate">{specLabel}</span>
-                                  </button>
-                                );
-                              })}
-                            </div>
-
-                            <div className="px-3.5 py-2 border-t border-[#edf3f2] bg-[#fafdfd] flex items-center justify-between">
-                              <span className="text-xs text-slate-500">
-                                {selectedSpecialists.length} selected
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => setSpecialistSelectOpen(false)}
-                                className="px-3 py-1 rounded-md bg-[#2f7572] hover:bg-[#245e5b] text-white text-xs font-semibold transition-colors"
-                              >
-                                Done
-                              </button>
-                            </div>
-                          </div>
-                        )}
-
-                        {selectedSpecialists.length > 0 && (
-                          <div className="mt-2.5 flex flex-wrap gap-1.5">
-                            {selectedSpecialists.map((specLabel) => (
-                              <span
-                                key={specLabel}
-                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#ebf6f5] border border-[#cfe2df] text-xs font-medium text-[#2f7572]"
-                              >
-                                <span>{specLabel}</span>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    toggleSpecialistOption(specLabel)
-                                  }
-                                  aria-label={`Remove ${specLabel}`}
-                                  className="text-[#2f7572]/70 hover:text-[#2f7572]"
-                                >
-                                  <X className="w-3 h-3" />
-                                </button>
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                      </>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* 3. About & Portfolio Link */}
-              <div className="space-y-4">
-                <div className="pb-2 border-b border-[#edf3f2]">
-                  <h3 className="text-sm font-bold text-slate-900">
-                    About & Portfolio
-                  </h3>
-                </div>
 
                 <div>
                   <label className={fieldLabelClass}>
-                    Description <span className="text-[#2f7572]">*</span>
+                    Overall Bio / Description{' '}
+                    <span className="text-[#2f7572]">*</span>
                   </label>
                   <textarea
                     rows={3}
@@ -1336,13 +1721,11 @@ export default function ManageAccountView({
                     />
                   </div>
                 </div>
-              </div>
 
-              {/* 4. Skills & Achievements */}
-              <div className="space-y-6">
+                {/* Skills */}
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#edf3f2] mb-3.5">
-                    <h3 className="text-sm font-bold text-slate-900">Skills</h3>
+                    <h4 className="text-sm font-bold text-slate-900">Skills</h4>
                     <span className="text-xs text-slate-500">
                       First 3 required, 2 optional
                     </span>
@@ -1369,9 +1752,7 @@ export default function ManageAccountView({
                                 return { ...p, skills: next };
                               })
                             }
-                            placeholder={
-                              isReq ? 'Required skill *' : 'Optional skill'
-                            }
+                            placeholder={isReq ? 'Required skill *' : 'Optional skill'}
                             className="w-full px-3 py-2 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
                           />
                         </div>
@@ -1380,11 +1761,12 @@ export default function ManageAccountView({
                   </div>
                 </div>
 
+                {/* Achievements */}
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#edf3f2] mb-3.5">
-                    <h3 className="text-sm font-bold text-slate-900">
+                    <h4 className="text-sm font-bold text-slate-900">
                       Achievements
-                    </h3>
+                    </h4>
                     <span className="text-xs text-slate-500">
                       First 3 required, 2 optional
                     </span>
@@ -1412,9 +1794,7 @@ export default function ManageAccountView({
                               })
                             }
                             placeholder={
-                              isReq
-                                ? 'Required achievement *'
-                                : 'Optional achievement'
+                              isReq ? 'Required achievement *' : 'Optional achievement'
                             }
                             className="w-full px-3 py-2 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
                           />
@@ -1427,16 +1807,23 @@ export default function ManageAccountView({
 
               <div className="pt-5 border-t border-[#edf3f2] flex flex-wrap items-center justify-between gap-3">
                 <p className="text-xs text-slate-500">
-                  Your profile updates immediately on Know Our Freelancers and Custom Projects pages.
+                  {freelancerForm.hasStudentId
+                    ? `Your profile appears across all ${roleCount} selected ${roleCount === 1 ? 'domain' : 'domains'} immediately.`
+                    : 'Upload your Student ID card in Step 1 above before submitting.'}
                 </p>
                 <button
                   type="submit"
-                  disabled={freelancerSaving || photoUploading || thumbUploading}
+                  disabled={
+                    freelancerSaving ||
+                    photoUploading ||
+                    roleBannerUploadingIdx !== null ||
+                    studentIdUploading
+                  }
                   className="px-6 py-2.5 rounded-lg bg-[#2f7572] hover:bg-[#245e5b] text-white text-sm font-semibold shadow-sm inline-flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   {freelancerSaving && <Loader2 className="w-4 h-4 animate-spin" />}
                   <span>
-                    {currentUser.role === 'freelancer'
+                    {isActiveFreelancer
                       ? 'Update Freelancer Profile'
                       : 'Register as a Freelancer'}
                   </span>
@@ -1490,8 +1877,8 @@ export default function ManageAccountView({
                   ? `You currently have ${activeProjectsCount} ongoing ${
                       activeProjectsCount === 1 ? 'project' : 'projects'
                     }. You cannot delete your account while project work is in progress.`
-                  : currentUser.role === 'freelancer'
-                    ? 'Permanently delete your entire Fyvora account from the database — including your freelancer profile, uploaded images, ratings, reviews, feedback, cart, wishlist, and login credentials. This action cannot be undone.'
+                  : isActiveFreelancer
+                    ? 'Permanently delete your entire Fyvora account from the database — including your freelancer profile, Student ID, uploaded images, ratings, reviews, feedback, cart, wishlist, and login credentials. This action cannot be undone.'
                     : 'Permanently delete your entire Fyvora account from the database — including your profile, ratings, feedback, cart, wishlist, and login credentials. This action cannot be undone.'}
               </p>
             </div>

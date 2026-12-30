@@ -12,14 +12,30 @@ export default function FreelancerCard({
   freelancer,
   isFreelancerAccount = false,
   variant = 'portrait',
+  activeCategoryId = '',
   onMessage,
   onBlockedClick,
   onDetails,
   isPreview = false,
   className = '',
 }) {
+  const roleEntries = Array.isArray(freelancer?.roleEntries)
+    ? freelancer.roleEntries
+    : [];
+  const matchedEntry =
+    activeCategoryId && roleEntries.length > 0
+      ? roleEntries.find((entry) => entry.categoryId === activeCategoryId)
+      : null;
+
   const initialAvatarSrc = resolveFreelancerPortrait(freelancer);
-  const initialThumbSrc = resolveFreelancerThumbnail(freelancer);
+  const initialThumbSrc = resolveFreelancerThumbnail({
+    domain: matchedEntry?.domain || freelancer?.domain || '',
+    thumbnail:
+      matchedEntry?.thumbnailUrl ||
+      freelancer?.thumbnailUrl ||
+      freelancer?.thumbnail ||
+      '',
+  });
   const [avatarSrc, setAvatarSrc] = useState(initialAvatarSrc);
   const [thumbSrc, setThumbSrc] = useState(initialThumbSrc);
 
@@ -33,15 +49,26 @@ export default function FreelancerCard({
 
   const displayAvatar = freelancer?.avatar || avatarSrc || initialAvatarSrc;
   const displayThumb =
-    freelancer?.thumbnailUrl || freelancer?.thumbnail || thumbSrc || initialThumbSrc;
+    matchedEntry?.thumbnailUrl ||
+    thumbSrc ||
+    initialThumbSrc;
 
   const parsedHostel = parseHostelInfo(freelancer?.hostel);
   const collegeName = freelancer?.college || parsedHostel.hall;
+  const displayRole = matchedEntry?.role || freelancer?.role || 'Freelancer Role Title';
+  const entryMinPrice =
+    matchedEntry && Array.isArray(matchedEntry.services) && matchedEntry.services.length > 0
+      ? Math.min(...matchedEntry.services.map((s) => Number(s.price) || 99))
+      : matchedEntry?.startingPrice;
   const lowestCostDigits = String(
-    freelancer?.lowestProjectCost ?? freelancer?.price ?? '99'
+    entryMinPrice ?? freelancer?.lowestProjectCost ?? freelancer?.price ?? '99'
   ).replace(/\D/g, '');
   const lowestCostLabel = `₹${lowestCostDigits || '99'}`;
+  const extraRolesCount = roleEntries.length > 1 ? roleEntries.length - 1 : 0;
   const specialistText =
+    (matchedEntry && Array.isArray(matchedEntry.services) && matchedEntry.services.length > 0
+      ? matchedEntry.services.map((s) => s.name).join(', ')
+      : '') ||
     freelancer?.specialistIn ||
     (Array.isArray(freelancer?.customCoreSkills) && freelancer.customCoreSkills.length > 0
       ? freelancer.customCoreSkills.slice(0, 2).join(', ')
@@ -165,9 +192,16 @@ export default function FreelancerCard({
 
         {/* Role & Specialist */}
         <div className="space-y-1">
-          <p className="text-[15px] font-semibold text-slate-900 leading-snug line-clamp-1 group-hover:text-[#2f7572] transition-colors">
-            {freelancer.role || 'Freelancer Role Title'}
-          </p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[15px] font-semibold text-slate-900 leading-snug line-clamp-1 group-hover:text-[#2f7572] transition-colors">
+              {displayRole}
+            </p>
+            {extraRolesCount > 0 && (
+              <span className="shrink-0 px-2 py-0.5 rounded-full bg-[#ebf6f5] border border-[#d4e7e4] text-[10px] font-semibold text-[#2f7572]">
+                +{extraRolesCount} more
+              </span>
+            )}
+          </div>
           <p className="text-xs text-slate-500 leading-relaxed line-clamp-2 min-h-[2.5em]">
             {specialistText || 'Your selected specialties appear here'}
           </p>

@@ -110,6 +110,7 @@ const envSchema = z
       .transform((v) => (v && v.trim() ? v.trim() : undefined)),
     SUPABASE_STORAGE_BUCKET: z.string().trim().min(1).default('freelancer-avatars'),
     SUPABASE_PRIVATE_BUCKET: z.string().trim().min(1).default('fyvora-files'),
+    SUPABASE_STUDENT_ID_BUCKET: z.string().trim().min(1).default('student-ids'),
 
     // Transactional Email OTP (Brevo — 300 free emails/day)
     EMAIL_PROVIDER: z.enum(['brevo']).default('brevo'),

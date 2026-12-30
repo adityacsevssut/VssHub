@@ -11,6 +11,9 @@ const FREELANCER_SELECT = `
   u.stream,
   fp.role_title,
   fp.domain,
+  fp.role_count,
+  fp.role_entries,
+  fp.service_prices,
   fp.specialist_in,
   fp.custom_categories,
   fp.custom_core_skills,
@@ -42,6 +45,42 @@ export function serializeFreelancer(row, { includePrivate = false, viewerUserId 
   const yearBranch = [row.year_of_study, row.branch].filter(Boolean).join(' ') || row.stream || '';
   const responseTime = row.response_time || '~15m';
   const ratingCount = Number(row.rating_count ?? 0);
+  const rawRoleEntries = Array.isArray(row.role_entries) ? row.role_entries : [];
+  const normalizedRoleEntries = rawRoleEntries
+    .filter((entry) => entry && entry.domain && entry.role)
+    .map((entry) => {
+      const services = Array.isArray(entry.services)
+        ? entry.services
+            .filter((s) => s && s.name)
+            .map((s) => ({
+              name: String(s.name).trim(),
+              price: Math.max(49, Number(s.price) || Number(row.starting_price) || 99),
+            }))
+        : [];
+      const minPrice =
+        services.length > 0
+          ? Math.min(...services.map((s) => s.price))
+          : Number(entry.startingPrice ?? row.starting_price) || 99;
+      return {
+        domain: String(entry.domain).trim(),
+        categoryId:
+          String(entry.categoryId || DOMAIN_TO_CATEGORY_MAP[entry.domain] || '').trim(),
+        role: String(entry.role).trim(),
+        bio: String(entry.bio || '').trim(),
+        thumbnailUrl: String(entry.thumbnailUrl || '').trim(),
+        services,
+        startingPrice: minPrice,
+      };
+    });
+  const servicePricesMap =
+    row.service_prices && typeof row.service_prices === 'object' && !Array.isArray(row.service_prices)
+      ? row.service_prices
+      : {};
+  const derivedRoleCount =
+    normalizedRoleEntries.length > 0
+      ? normalizedRoleEntries.length
+      : Math.max(1, Number(row.role_count) || 1);
+
   const base = {
     id: row.id,
     isMine: Boolean(viewerUserId && row.user_id === viewerUserId),
@@ -51,6 +90,9 @@ export function serializeFreelancer(row, { includePrivate = false, viewerUserId 
     branch: yearBranch,
     role: row.role_title,
     domain: row.domain,
+    roleCount: derivedRoleCount,
+    roleEntries: normalizedRoleEntries,
+    servicePrices: servicePricesMap,
     specialistIn: row.specialist_in || '',
     customCategories: Array.isArray(row.custom_categories) ? row.custom_categories : [],
     customCoreSkills: Array.isArray(row.custom_core_skills) ? row.custom_core_skills : [],
@@ -135,29 +177,88 @@ const FreelancerModel = {
   },
 
   async upsertProfile(userId, payload) {
-    // Derive category strictly on server from validated domain (never trust client category IDs)
-    const authoritativeCategory = DOMAIN_TO_CATEGORY_MAP[payload.domain];
-    const categories = authoritativeCategory ? [authoritativeCategory] : [];
+    // Normalize multi-role entries strictly on server (never trust client category IDs or min prices)
+    const rawEntries =
+      Array.isArray(payload.roleEntries) && payload.roleEntries.length > 0
+        ? payload.roleEntries
+        : [
+            {
+              domain: payload.domain,
+              role: payload.role,
+              bio: '',
+              services: (payload.customCoreSkills || []).map((name) => ({
+                name,
+                price: Number(payload.startingPrice) || 99,
+              })),
+            },
+          ];
+
+    const normalizedEntries = rawEntries.map((entry) => {
+      const categoryId = DOMAIN_TO_CATEGORY_MAP[entry.domain];
+      const services = (entry.services || []).map((s) => ({
+        name: String(s.name).trim(),
+        price: Math.max(49, Math.round(Number(s.price) || Number(payload.startingPrice) || 99)),
+      }));
+      const roleStartingPrice =
+        services.length > 0
+          ? Math.min(...services.map((s) => s.price))
+          : Math.max(49, Math.round(Number(payload.startingPrice) || 99));
+      return {
+        domain: entry.domain,
+        categoryId,
+        role: String(entry.role).trim(),
+        bio: String(entry.bio || '').trim(),
+        thumbnailUrl: String(entry.thumbnailUrl || '').trim(),
+        services,
+        startingPrice: roleStartingPrice,
+      };
+    });
+
+    const primary = normalizedEntries[0];
+    const categories = Array.from(
+      new Set(normalizedEntries.map((e) => e.categoryId).filter(Boolean))
+    );
+    const allCoreSkills = Array.from(
+      new Set(normalizedEntries.flatMap((e) => e.services.map((s) => s.name)))
+    );
+    const servicePrices = {};
+    for (const entry of normalizedEntries) {
+      for (const svc of entry.services) {
+        servicePrices[svc.name] = svc.price;
+      }
+    }
+    const allPrices = normalizedEntries.flatMap((e) =>
+      e.services.length > 0 ? e.services.map((s) => s.price) : [e.startingPrice]
+    );
+    const globalStartingPrice =
+      allPrices.length > 0
+        ? Math.min(...allPrices)
+        : Math.max(49, Math.round(Number(payload.startingPrice) || 99));
+    const primarySpecialistText =
+      primary.services.map((s) => s.name).join(', ') || payload.specialistIn || '';
 
     return withTransaction(async (client) => {
       const upserted = await client.query(
         `INSERT INTO freelancer_profiles (
-           user_id, role_title, domain, specialist_in,
-           custom_categories, custom_core_skills,
+           user_id, role_title, domain, role_count, role_entries, service_prices,
+           specialist_in, custom_categories, custom_core_skills,
            portfolio_url, telegram_url, linkedin_url,
            avatar_url, thumbnail_url, status, response_time, starting_price,
            bio, skills, achievements, rating, is_active
          )
          VALUES (
-           $1, $2, $3, $4,
-           $5, $6,
+           $1, $2, $3, $4, $5::jsonb, $6::jsonb,
            $7, $8, $9,
-           $10, $11, 'On Campus', $12, $13,
-           $14, $15, $16, 5.0, TRUE
+           $10, $11, $12,
+           $13, $14, 'On Campus', $15, $16,
+           $17, $18, $19, 5.0, TRUE
          )
          ON CONFLICT (user_id) DO UPDATE SET
            role_title = EXCLUDED.role_title,
            domain = EXCLUDED.domain,
+           role_count = EXCLUDED.role_count,
+           role_entries = EXCLUDED.role_entries,
+           service_prices = EXCLUDED.service_prices,
            specialist_in = EXCLUDED.specialist_in,
            custom_categories = EXCLUDED.custom_categories,
            custom_core_skills = EXCLUDED.custom_core_skills,
@@ -176,18 +277,21 @@ const FreelancerModel = {
          RETURNING id`,
         [
           userId,
-          payload.role,
-          payload.domain,
-          payload.specialistIn || null,
+          primary.role,
+          primary.domain,
+          normalizedEntries.length,
+          JSON.stringify(normalizedEntries),
+          JSON.stringify(servicePrices),
+          primarySpecialistText || null,
           categories,
-          payload.customCoreSkills || [],
+          allCoreSkills,
           payload.portfolioUrl || null,
           payload.telegramUrl || null,
           payload.linkedinUrl || null,
           payload.avatarUrl || null,
-          payload.thumbnailUrl || null,
+          primary.thumbnailUrl || payload.thumbnailUrl || null,
           payload.responseTime || '~15m',
-          payload.startingPrice,
+          globalStartingPrice,
           payload.bio,
           payload.skills || [],
           payload.achievements || [],

@@ -7,6 +7,8 @@ import { ArrowLeft, Eye, EyeOff, KeyRound, Loader2, Lock, Mail, X } from 'lucide
 const fieldLabelClass = 'block text-xs font-semibold text-slate-700 mb-1.5';
 const inputBoxClass =
   'w-full py-2.5 rounded-xl border border-[#cfe2df] bg-[#fafdfd] hover:border-[#a8d4cf] focus:bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#2f7572] focus:ring-2 focus:ring-[#2f7572]/10 transition-all';
+const glassInputBoxClass =
+  'w-full py-2.5 rounded-xl border border-white/60 bg-white/35 hover:bg-white/50 focus:bg-white/75 text-sm font-medium text-slate-900 placeholder:text-slate-600 focus:outline-none focus:border-[#2f7572] focus:ring-2 focus:ring-[#2f7572]/20 transition-all';
 
 function GoogleLogoIcon() {
   return (
@@ -33,6 +35,7 @@ function GoogleLogoIcon() {
 
 export default function AuthModal({
   isOpen,
+  transparent = false,
   authForm,
   setAuthForm,
   isBusy = false,
@@ -154,6 +157,14 @@ export default function AuthModal({
       ? 'Enter Email OTP'
       : 'Set New Password';
 
+  const activeInputClass = transparent ? glassInputBoxClass : inputBoxClass;
+  const activeLabelClass = transparent
+    ? 'block text-xs font-semibold text-slate-900 mb-1.5'
+    : fieldLabelClass;
+  const activeHintClass = transparent
+    ? 'text-xs text-slate-800 leading-relaxed'
+    : 'text-xs text-slate-500 leading-relaxed';
+
   return (
     <div
       role="dialog"
@@ -163,23 +174,43 @@ export default function AuthModal({
     >
       <div
         onClick={onClose}
-        className="fixed inset-0 bg-slate-900/45 backdrop-blur-[2px]"
+        className={`fixed inset-0 transition-colors ${
+          transparent
+            ? 'bg-slate-900/10'
+            : 'bg-slate-900/45 backdrop-blur-[2px]'
+        }`}
         aria-hidden="true"
       />
 
-      <div className="relative z-10 w-full max-w-[430px] max-h-[92vh] overflow-y-auto thin-scrollbar rounded-2xl bg-white border border-[#dceae8] shadow-[0_24px_60px_-18px_rgba(15,23,42,0.3)]">
+      <div
+        className={`relative z-10 w-full max-w-[430px] max-h-[92vh] overflow-y-auto thin-scrollbar rounded-2xl transition-all ${
+          transparent
+            ? 'bg-white/15 backdrop-blur-[4px] border border-white/50 shadow-[0_24px_60px_-16px_rgba(15,23,42,0.35)]'
+            : 'bg-white border border-[#dceae8] shadow-[0_24px_60px_-18px_rgba(15,23,42,0.3)]'
+        }`}
+      >
         <div className="h-1.5 w-full bg-gradient-to-r from-[#2f7572] via-[#5cbdb9] to-[#fbe3e8]" />
 
         <button
           type="button"
           onClick={onClose}
           aria-label="Close login modal"
-          className="absolute top-4 right-4 p-1.5 rounded-full text-slate-400 hover:text-[#2f7572] hover:bg-[#ebf6f5] transition-colors cursor-pointer z-10"
+          className={`absolute top-4 right-4 p-1.5 rounded-full transition-colors cursor-pointer z-10 ${
+            transparent
+              ? 'text-slate-900 hover:text-[#2f7572] hover:bg-white/45'
+              : 'text-slate-400 hover:text-[#2f7572] hover:bg-[#ebf6f5]'
+          }`}
         >
           <X className="w-4 h-4" />
         </button>
 
-        <div className="px-6 sm:px-8 pt-6 pb-4 bg-[#fafdfd] border-b border-[#edf4f3] text-center">
+        <div
+          className={`px-6 sm:px-8 pt-6 pb-4 text-center border-b ${
+            transparent
+              ? 'bg-transparent border-white/35'
+              : 'bg-[#fafdfd] border-[#edf4f3]'
+          }`}
+        >
           <div className="inline-flex items-center justify-center gap-2.5">
             <img
               src="/images/brand/fyvora-logo-transparent.png"
@@ -206,7 +237,11 @@ export default function AuthModal({
                 type="button"
                 disabled={isBusy}
                 onClick={onGoogleLogin}
-                className="w-full py-2.5 px-4 rounded-full border border-[#cde4e1] hover:border-[#2f7572] bg-white hover:bg-[#fafdfd] text-slate-800 text-sm font-semibold inline-flex items-center justify-center gap-2.5 transition-colors shadow-xs cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                className={`w-full py-2.5 px-4 rounded-full border text-slate-800 text-sm font-semibold inline-flex items-center justify-center gap-2.5 transition-colors shadow-xs cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
+                  transparent
+                    ? 'border-white/70 hover:border-[#2f7572] bg-white/75 hover:bg-white/95 backdrop-blur-sm'
+                    : 'border-[#cde4e1] hover:border-[#2f7572] bg-white hover:bg-[#fafdfd]'
+                }`}
               >
                 {isBusy ? (
                   <Loader2 className="w-4 h-4 animate-spin text-[#2f7572]" />
@@ -217,18 +252,32 @@ export default function AuthModal({
               </button>
 
               <div className="relative flex items-center justify-center py-0.5">
-                <span className="border-t border-[#e5eeee] w-full" />
-                <span className="px-3 bg-white text-[11px] uppercase tracking-wider text-slate-400">
+                <span
+                  className={`border-t w-full ${
+                    transparent ? 'border-white/50' : 'border-[#e5eeee]'
+                  }`}
+                />
+                <span
+                  className={`px-3 text-[11px] uppercase tracking-wider ${
+                    transparent
+                      ? 'bg-transparent text-slate-700 font-semibold'
+                      : 'bg-white text-slate-400'
+                  }`}
+                >
                   or
                 </span>
-                <span className="border-t border-[#e5eeee] w-full" />
+                <span
+                  className={`border-t w-full ${
+                    transparent ? 'border-white/50' : 'border-[#e5eeee]'
+                  }`}
+                />
               </div>
 
               <form onSubmit={onSubmit} className="space-y-4">
                 <div>
-                  <label className={fieldLabelClass}>Email Address</label>
+                  <label className={activeLabelClass}>Email Address</label>
                   <div className="relative">
-                    <Mail className="w-4 h-4 text-[#5cbdb9] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Mail className="w-4 h-4 text-[#2f7572] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none z-10" />
                     <input
                       type="email"
                       required
@@ -238,14 +287,18 @@ export default function AuthModal({
                         setAuthForm((p) => ({ ...p, email: e.target.value }))
                       }
                       placeholder="you@gmail.com"
-                      className={`${inputBoxClass} pl-10 pr-3.5`}
+                      className={`${activeInputClass} pl-10 pr-3.5`}
                     />
                   </div>
                 </div>
 
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
-                    <label className="block text-xs font-semibold text-slate-700">
+                    <label
+                      className={`block text-xs font-semibold ${
+                        transparent ? 'text-slate-900' : 'text-slate-700'
+                      }`}
+                    >
                       Password
                     </label>
                     <button
@@ -257,7 +310,7 @@ export default function AuthModal({
                     </button>
                   </div>
                   <div className="relative">
-                    <Lock className="w-4 h-4 text-[#5cbdb9] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Lock className="w-4 h-4 text-[#2f7572] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none z-10" />
                     <input
                       type={showPassword ? 'text' : 'password'}
                       required
@@ -267,13 +320,13 @@ export default function AuthModal({
                         setAuthForm((p) => ({ ...p, password: e.target.value }))
                       }
                       placeholder="Enter password"
-                      className={`${inputBoxClass} pl-10 pr-10`}
+                      className={`${activeInputClass} pl-10 pr-10`}
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword((v) => !v)}
                       aria-label={showPassword ? 'Hide password' : 'Show password'}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-[#2f7572] hover:bg-[#ebf6f5] transition-colors cursor-pointer"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-500 hover:text-[#2f7572] hover:bg-[#ebf6f5] transition-colors cursor-pointer"
                     >
                       {showPassword ? (
                         <EyeOff className="w-4 h-4" />
@@ -294,7 +347,13 @@ export default function AuthModal({
                 </button>
               </form>
 
-              <p className="pt-4 border-t border-[#eef5f4] text-center text-xs text-slate-500 leading-relaxed">
+              <p
+                className={`pt-4 border-t text-center text-xs leading-relaxed ${
+                  transparent
+                    ? 'border-white/35 text-slate-900 font-medium [text-shadow:0_1px_2px_rgba(255,255,255,0.7)]'
+                    : 'border-[#eef5f4] text-slate-500'
+                }`}
+              >
                 New to FYVORA? Click <span className="font-semibold text-[#2f7572]">Login with Google</span> to continue immediately.
               </p>
             </div>
@@ -302,14 +361,14 @@ export default function AuthModal({
 
           {step === 'forgot_email' && (
             <form onSubmit={handleRequestOtpSubmit} className="space-y-4">
-              <p className="text-xs text-slate-500 leading-relaxed">
+              <p className={activeHintClass}>
                 Enter your Google-registered email address. We&apos;ll send a 6-digit OTP to set or reset your password.
               </p>
 
               <div>
-                <label className={fieldLabelClass}>Registered Email</label>
+                <label className={activeLabelClass}>Registered Email</label>
                 <div className="relative">
-                  <Mail className="w-4 h-4 text-[#5cbdb9] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Mail className="w-4 h-4 text-[#2f7572] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none z-10" />
                   <input
                     type="email"
                     required
@@ -317,7 +376,7 @@ export default function AuthModal({
                     value={resetEmail}
                     onChange={(e) => setResetEmail(e.target.value)}
                     placeholder="you@gmail.com"
-                    className={`${inputBoxClass} pl-10 pr-3.5`}
+                    className={`${activeInputClass} pl-10 pr-3.5`}
                   />
                 </div>
               </div>
@@ -334,7 +393,9 @@ export default function AuthModal({
               <button
                 type="button"
                 onClick={backToLogin}
-                className="w-full inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-[#2f7572] transition-colors pt-1 cursor-pointer"
+                className={`w-full inline-flex items-center justify-center gap-1.5 text-xs font-semibold hover:text-[#2f7572] transition-colors pt-1 cursor-pointer ${
+                  transparent ? 'text-slate-800' : 'text-slate-600'
+                }`}
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>Back to Login</span>
@@ -344,15 +405,15 @@ export default function AuthModal({
 
           {step === 'forgot_otp' && (
             <form onSubmit={handleVerifyOtpSubmit} className="space-y-4">
-              <p className="text-xs text-slate-500 leading-relaxed">
+              <p className={activeHintClass}>
                 Enter the 6-digit code sent to{' '}
-                <span className="font-semibold text-slate-700">{resetEmail}</span>.
+                <span className="font-semibold text-slate-900">{resetEmail}</span>.
               </p>
 
               <div>
-                <label className={fieldLabelClass}>6-Digit OTP</label>
+                <label className={activeLabelClass}>6-Digit OTP</label>
                 <div className="relative">
-                  <KeyRound className="w-4 h-4 text-[#5cbdb9] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <KeyRound className="w-4 h-4 text-[#2f7572] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none z-10" />
                   <input
                     type="text"
                     inputMode="numeric"
@@ -364,7 +425,7 @@ export default function AuthModal({
                       setOtpInput(e.target.value.replace(/\D/g, '').slice(0, 6))
                     }
                     placeholder="000000"
-                    className={`${inputBoxClass} pl-10 pr-4 text-center tracking-[0.45em] font-semibold`}
+                    className={`${activeInputClass} pl-10 pr-4 text-center tracking-[0.45em] font-semibold`}
                   />
                 </div>
               </div>
@@ -382,7 +443,9 @@ export default function AuthModal({
                 <button
                   type="button"
                   onClick={backToLogin}
-                  className="inline-flex items-center gap-1 font-semibold text-slate-600 hover:text-[#2f7572] transition-colors cursor-pointer"
+                  className={`inline-flex items-center gap-1 font-semibold hover:text-[#2f7572] transition-colors cursor-pointer ${
+                    transparent ? 'text-slate-800' : 'text-slate-600'
+                  }`}
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
                   <span>Back to Login</span>
@@ -401,15 +464,15 @@ export default function AuthModal({
 
           {step === 'forgot_reset' && (
             <form onSubmit={handleResetPasswordSubmit} className="space-y-4">
-              <p className="text-xs text-slate-500 leading-relaxed">
+              <p className={activeHintClass}>
                 Choose a strong password (at least 8 characters) for{' '}
-                <span className="font-semibold text-slate-700">{resetEmail}</span>.
+                <span className="font-semibold text-slate-900">{resetEmail}</span>.
               </p>
 
               <div>
-                <label className={fieldLabelClass}>New Password</label>
+                <label className={activeLabelClass}>New Password</label>
                 <div className="relative">
-                  <Lock className="w-4 h-4 text-[#5cbdb9] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Lock className="w-4 h-4 text-[#2f7572] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none z-10" />
                   <input
                     type={showNewPassword ? 'text' : 'password'}
                     required
@@ -418,13 +481,13 @@ export default function AuthModal({
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     placeholder="Minimum 8 characters"
-                    className={`${inputBoxClass} pl-10 pr-10`}
+                    className={`${activeInputClass} pl-10 pr-10`}
                   />
                   <button
                     type="button"
                     onClick={() => setShowNewPassword((v) => !v)}
                     aria-label={showNewPassword ? 'Hide password' : 'Show password'}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-[#2f7572] hover:bg-[#ebf6f5] transition-colors cursor-pointer"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-500 hover:text-[#2f7572] hover:bg-[#ebf6f5] transition-colors cursor-pointer"
                   >
                     {showNewPassword ? (
                       <EyeOff className="w-4 h-4" />
@@ -437,9 +500,9 @@ export default function AuthModal({
               </div>
 
               <div>
-                <label className={fieldLabelClass}>Confirm New Password</label>
+                <label className={activeLabelClass}>Confirm New Password</label>
                 <div className="relative">
-                  <Lock className="w-4 h-4 text-[#5cbdb9] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Lock className="w-4 h-4 text-[#2f7572] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none z-10" />
                   <input
                     type={showConfirmPassword ? 'text' : 'password'}
                     required
@@ -448,7 +511,7 @@ export default function AuthModal({
                     value={confirmNewPassword}
                     onChange={(e) => setConfirmNewPassword(e.target.value)}
                     placeholder="Re-enter password"
-                    className={`${inputBoxClass} pl-10 pr-10`}
+                    className={`${activeInputClass} pl-10 pr-10`}
                   />
                   <button
                     type="button"
@@ -458,7 +521,7 @@ export default function AuthModal({
                         ? 'Hide confirm password'
                         : 'Show confirm password'
                     }
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-[#2f7572] hover:bg-[#ebf6f5] transition-colors cursor-pointer"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-500 hover:text-[#2f7572] hover:bg-[#ebf6f5] transition-colors cursor-pointer"
                   >
                     {showConfirmPassword ? (
                       <EyeOff className="w-4 h-4" />
@@ -481,7 +544,9 @@ export default function AuthModal({
               <button
                 type="button"
                 onClick={backToLogin}
-                className="w-full inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-[#2f7572] transition-colors pt-1 cursor-pointer"
+                className={`w-full inline-flex items-center justify-center gap-1.5 text-xs font-semibold hover:text-[#2f7572] transition-colors pt-1 cursor-pointer ${
+                  transparent ? 'text-slate-800' : 'text-slate-600'
+                }`}
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>Back to Login</span>

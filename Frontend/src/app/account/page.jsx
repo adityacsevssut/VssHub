@@ -26,6 +26,8 @@ export default function AccountPage() {
     handleRemoveFreelancerAvatar,
     handleUploadFreelancerThumbnail,
     handleRemoveFreelancerThumbnail,
+    handleUploadStudentId,
+    handleRemoveStudentId,
     handleLogout,
     openSetPasswordModal,
     activeProjectsCount,
@@ -84,6 +86,8 @@ export default function AccountPage() {
       onRemoveFreelancerAvatar={handleRemoveFreelancerAvatar}
       onUploadFreelancerThumbnail={handleUploadFreelancerThumbnail}
       onRemoveFreelancerThumbnail={handleRemoveFreelancerThumbnail}
+      onUploadStudentId={handleUploadStudentId}
+      onRemoveStudentId={handleRemoveStudentId}
       handleLogout={handleLogout}
       openSetPasswordModal={openSetPasswordModal}
       activeProjectsCount={activeProjectsCount}

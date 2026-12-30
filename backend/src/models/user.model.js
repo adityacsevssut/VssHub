@@ -1,7 +1,9 @@
 import { query, withTransaction } from '../config/db.js';
 
 const PUBLIC_USER_COLUMNS = `
-  id, email, full_name, role, stream, college, branch, year_of_study,
+  id, email, full_name, role, is_student,
+  (student_id_storage_path IS NOT NULL) AS has_student_id,
+  stream, college, branch, year_of_study,
   auth_provider, avatar_url, student_completed,
   (password_hash IS NOT NULL) AS has_password,
   is_email_verified, is_active, last_login_at, created_at, updated_at
@@ -178,23 +180,69 @@ const UserModel = {
     );
   },
 
+  async findStudentIdPathById(userId) {
+    const { rows } = await query(
+      `SELECT id, role, is_student, student_completed, student_id_storage_path, student_id_uploaded_at
+       FROM users
+       WHERE id = $1
+       LIMIT 1`,
+      [userId]
+    );
+    return rows[0] || null;
+  },
+
+  async updateStudentIdPath(userId, storagePath) {
+    const { rows } = await query(
+      `UPDATE users
+       SET student_id_storage_path = $2,
+           student_id_uploaded_at = CASE WHEN $2 IS NULL THEN NULL ELSE NOW() END
+       WHERE id = $1
+       RETURNING id, (student_id_storage_path IS NOT NULL) AS has_student_id, student_id_uploaded_at`,
+      [userId, storagePath || null]
+    );
+    return rows[0] || null;
+  },
+
   async updateProfile(
     userId,
-    { fullName, stream, college, branch, yearOfStudy, studentCompleted }
+    { fullName, isStudent, stream, college, branch, yearOfStudy, studentCompleted }
   ) {
+    if (isStudent === false) {
+      const { rows } = await query(
+        `UPDATE users
+         SET full_name = COALESCE($2, full_name),
+             is_student = FALSE,
+             stream = NULL,
+             college = NULL,
+             branch = NULL,
+             year_of_study = NULL,
+             student_completed = COALESCE($3, TRUE)
+         WHERE id = $1
+         RETURNING ${PUBLIC_USER_COLUMNS}`,
+        [
+          userId,
+          fullName !== undefined ? fullName.trim() : null,
+          studentCompleted !== undefined ? Boolean(studentCompleted) : true,
+        ]
+      );
+      return rows[0] || null;
+    }
+
     const { rows } = await query(
       `UPDATE users
        SET full_name = COALESCE($2, full_name),
-           stream = COALESCE($3, stream),
-           college = COALESCE($4, college),
-           branch = COALESCE($5, branch),
-           year_of_study = COALESCE($6, year_of_study),
-           student_completed = COALESCE($7, student_completed)
+           is_student = COALESCE($3, is_student),
+           stream = COALESCE($4, stream),
+           college = COALESCE($5, college),
+           branch = COALESCE($6, branch),
+           year_of_study = COALESCE($7, year_of_study),
+           student_completed = COALESCE($8, student_completed)
        WHERE id = $1
        RETURNING ${PUBLIC_USER_COLUMNS}`,
       [
         userId,
         fullName !== undefined ? fullName.trim() : null,
+        isStudent !== undefined ? Boolean(isStudent) : null,
         stream !== undefined ? stream.trim() : null,
         college !== undefined ? college.trim() : null,
         branch !== undefined ? branch.trim() : null,
@@ -207,7 +255,7 @@ const UserModel = {
   async deleteById(userId) {
     return withTransaction(async (client) => {
       const targetRes = await client.query(
-        `SELECT id, email, role, supabase_user_id
+        `SELECT id, email, role, supabase_user_id, student_id_storage_path
          FROM users
          WHERE id = $1
          LIMIT 1
@@ -280,6 +328,7 @@ const UserModel = {
           freelancerProfile?.avatar_storage_path,
           freelancerProfile?.thumbnail_storage_path,
         ].filter(Boolean),
+        studentIdStoragePath: target.student_id_storage_path || null,
         deletedCounts: {
           passwordResetOtps: otpDel.rowCount || 0,
           refreshTokens: rtDel.rowCount || 0,
