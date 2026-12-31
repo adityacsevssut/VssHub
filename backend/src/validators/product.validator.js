@@ -170,7 +170,7 @@ export const uploadProductImageSchema = {
       .string({ required_error: 'Image data is required' })
       .trim()
       .min(30, 'Invalid image data')
-      .max(520000, 'Compressed image payload is too large'),
+      .max(280000, 'Compressed image payload is too large (max 200 KB)'),
   }),
 };
 

@@ -216,16 +216,16 @@ export function resolveFreelancerPortrait(freelancer = {}) {
 }
 
 /**
- * Compress an uploaded portrait or thumbnail into a crisp HD WebP (or JPEG fallback)
- * while staying comfortably under backend Storage upload limits.
+ * Compress an uploaded portrait, banner, ID card, or thumbnail into a minimal yet crisp
+ * WebP (or JPEG fallback) sized for sharp 2x Retina display on cards and details pages.
  */
 export function compressProfileImageFile(
   file,
   {
-    maxWidth = 960,
-    maxHeight = 1200,
-    targetBytes = 200 * 1024,
-    maxHardBytes = 280 * 1024,
+    maxWidth = 720,
+    maxHeight = 900,
+    targetBytes = 110 * 1024,
+    maxHardBytes = 150 * 1024,
   } = {}
 ) {
   return new Promise((resolve, reject) => {
@@ -269,7 +269,7 @@ export function compressProfileImageFile(
           return canvas.toDataURL(mimeType, quality);
         };
 
-        // Prefer WebP for dramatically smaller crisp HD images; fall back to JPEG if unsupported
+        // Prefer WebP for dramatically smaller crisp images; fall back to JPEG if unsupported
         const probeCanvas = document.createElement('canvas');
         probeCanvas.width = 4;
         probeCanvas.height = 4;
@@ -287,9 +287,9 @@ export function compressProfileImageFile(
           height: Math.max(1, Math.round(ih * baseScale)),
         };
 
-        // Keep full resolution and high quality first before stepping down dimensions
+        // Prioritize crisp resolution & clean visual quality before trimming slightly
         const dimensionsPass = [baseScale, baseScale * 0.9, baseScale * 0.8];
-        const qualities = [0.92, 0.88, 0.84, 0.78, 0.72];
+        const qualities = [0.86, 0.82, 0.78, 0.74, 0.70, 0.66];
 
         for (const s of dimensionsPass) {
           const w = Math.max(1, Math.round(iw * s));
@@ -307,11 +307,11 @@ export function compressProfileImageFile(
           }
         }
 
-        // Fallback only for extremely detailed images that still exceed the hard upload ceiling
+        // Gentle fallback passes that preserve visual sharpness on busy photos
         if (best.sizeBytes > maxHardBytes) {
           const fallbackPasses = [
-            { s: baseScale * 0.72, q: 0.65 },
-            { s: baseScale * 0.62, q: 0.58 },
+            { s: baseScale * 0.76, q: 0.64 },
+            { s: baseScale * 0.72, q: 0.6 },
           ];
           for (const step of fallbackPasses) {
             const w = Math.max(1, Math.round(iw * step.s));
@@ -323,6 +323,16 @@ export function compressProfileImageFile(
             }
             if (bytes <= maxHardBytes) break;
           }
+        }
+
+        if (best.sizeBytes > maxHardBytes) {
+          const limitKB = Math.round(maxHardBytes / 1024);
+          reject(
+            new Error(
+              `Image could not stay clear under ${limitKB} KB. Please choose a simpler JPG or WebP image.`
+            )
+          );
+          return;
         }
 
         resolve({ ...best, format, mimeType });

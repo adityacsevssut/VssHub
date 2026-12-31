@@ -241,7 +241,7 @@ export const studentIdUploadSchema = {
       .string({ required_error: 'Student ID card image is required' })
       .trim()
       .min(30, 'Invalid Student ID image data')
-      .max(640000, 'Compressed Student ID image is too large'),
+      .max(320000, 'Compressed Student ID image is too large (max 230 KB)'),
   }),
 };
 
@@ -251,7 +251,7 @@ export const avatarUploadSchema = {
       .string({ required_error: 'Image data is required' })
       .trim()
       .min(30, 'Invalid image data')
-      .max(460000, 'Compressed image payload is too large'),
+      .max(225000, 'Compressed image payload is too large (max 160 KB)'),
   }),
 };
 
@@ -261,7 +261,7 @@ export const thumbnailUploadSchema = {
       .string({ required_error: 'Thumbnail image data is required' })
       .trim()
       .min(30, 'Invalid thumbnail data')
-      .max(520000, 'Compressed thumbnail payload is too large'),
+      .max(280000, 'Compressed thumbnail payload is too large (max 200 KB)'),
     roleScoped: z.boolean().optional().default(false),
   }),
 };

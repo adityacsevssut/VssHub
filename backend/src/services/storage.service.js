@@ -3,8 +3,8 @@ import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
 import AppError from '../utils/AppError.js';
 
-const DEFAULT_MAX_BYTES = 300 * 1024;
-const MAX_THUMBNAIL_BYTES = 380 * 1024;
+const DEFAULT_MAX_BYTES = 160 * 1024;
+const MAX_THUMBNAIL_BYTES = 200 * 1024;
 const MAX_ZIP_BYTES = 25 * 1024 * 1024;
 
 function sanitizeZipFileName(rawName) {
@@ -498,7 +498,7 @@ export async function deletePrivateStorageObject(storagePath) {
   }
 }
 
-const MAX_STUDENT_ID_BYTES = 450 * 1024;
+const MAX_STUDENT_ID_BYTES = 230 * 1024;
 
 /**
  * Uploads a compressed Student ID card image into the private `student-ids` bucket.

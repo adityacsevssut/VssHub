@@ -276,10 +276,10 @@ export default function ManageAccountView({
     setStudentIdUploading(true);
     try {
       const compressed = await compressProfileImageFile(file, {
-        maxWidth: 1280,
-        maxHeight: 900,
-        targetBytes: 260 * 1024,
-        maxHardBytes: 380 * 1024,
+        maxWidth: 1120,
+        maxHeight: 780,
+        targetBytes: 160 * 1024,
+        maxHardBytes: 220 * 1024,
       });
       const kb = Math.max(1, Math.round(compressed.sizeBytes / 1024));
       setStudentIdMeta({ sizeKB: kb, format: compressed.format });
@@ -333,10 +333,10 @@ export default function ManageAccountView({
     setRoleBannerUploadingIdx(idx);
     try {
       const compressed = await compressProfileImageFile(file, {
-        maxWidth: 1280,
-        maxHeight: 800,
-        targetBytes: 240 * 1024,
-        maxHardBytes: 340 * 1024,
+        maxWidth: 1024,
+        maxHeight: 640,
+        targetBytes: 130 * 1024,
+        maxHardBytes: 175 * 1024,
       });
       const kb = Math.max(1, Math.round(compressed.sizeBytes / 1024));
       setRoleBannerMetaMap((prev) => ({
@@ -387,15 +387,15 @@ export default function ManageAccountView({
     setPhotoUploading(true);
     try {
       const compressed = await compressProfileImageFile(file, {
-        maxWidth: 960,
-        maxHeight: 1200,
-        targetBytes: 200 * 1024,
-        maxHardBytes: 280 * 1024,
+        maxWidth: 720,
+        maxHeight: 900,
+        targetBytes: 110 * 1024,
+        maxHardBytes: 150 * 1024,
       });
       const kb = Math.max(1, Math.round(compressed.sizeBytes / 1024));
       const lowResHint =
         compressed.width && compressed.width < 480
-          ? ' · Tip: use an 800px+ photo for sharpest HD'
+          ? ' · Tip: use a 720px+ photo for crisp display'
           : '';
       setPhotoMeta({ sizeKB: kb, format: compressed.format });
 
@@ -1046,7 +1046,7 @@ export default function ManageAccountView({
 
                   <div className="flex-1 min-w-0 space-y-2.5">
                     <p className="text-xs text-slate-600 leading-relaxed">
-                      Upload a clear photo of the front of your college/university Student ID card. It is compressed automatically and stored inside a private bucket—only visible to you for verification.
+                      Upload a clear photo of the front of your college/university Student ID card. It is auto-compressed (under 160 KB target, max 220 KB) for readable verification and stored inside a private bucket—never shown publicly.
                     </p>
                     <input
                       ref={studentIdInputRef}
@@ -1338,7 +1338,7 @@ export default function ManageAccountView({
                               Role {idx + 1} Service Banner (16:10 Cover)
                             </label>
                             <span className="text-[11px] text-slate-500">
-                              Shown on {entry.domain || `Role ${idx + 1}`} card (under 240 KB)
+                              Shown on {entry.domain || `Role ${idx + 1}`} card (crisp WebP, ~130 KB target)
                             </span>
                           </div>
 
@@ -1470,7 +1470,7 @@ export default function ManageAccountView({
                       Profile Picture (Portrait)
                     </p>
                     <p className="text-xs text-slate-500 leading-relaxed">
-                      Shown as your portrait card on the Homepage and as the circular avatar beside your name inside every Custom Service page (under 200 KB).
+                      Shown as your portrait card on the Homepage and as the circular avatar beside your name inside every Custom Service page (crisp WebP, ~110 KB target).
                     </p>
                     <input
                       ref={photoInputRef}

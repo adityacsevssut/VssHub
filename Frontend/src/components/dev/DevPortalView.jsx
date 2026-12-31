@@ -452,10 +452,10 @@ export default function DevPortalView({
 
   const uploadSingleCompressedImage = async (file) => {
     const compressed = await compressProfileImageFile(file, {
-      maxWidth: 1200,
-      maxHeight: 900,
-      targetBytes: 240 * 1024,
-      maxHardBytes: 340 * 1024,
+      maxWidth: 1040,
+      maxHeight: 780,
+      targetBytes: 140 * 1024,
+      maxHardBytes: 190 * 1024,
     });
     const res = await apiRequest('/products/dev/upload-image', {
       method: 'POST',
@@ -1331,7 +1331,7 @@ export default function DevPortalView({
                       <div className="flex items-center justify-between gap-2">
                         <div>
                           <label className="block text-xs font-semibold text-slate-700">
-                            Cover Thumbnail (4:3, auto-compressed) *
+                            Cover Thumbnail (4:3, crisp WebP ~140 KB) *
                           </label>
                           <p className="text-[11px] text-slate-500">
                             Shown on the store card and top of the details page.
