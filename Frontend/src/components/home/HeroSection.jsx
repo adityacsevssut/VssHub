@@ -42,7 +42,7 @@ export default function HeroSection() {
         <img
           src="/images/banners/hero-poster-mobile.jpg"
           alt="Fyvora Campus Freelancing & Digital Storefront"
-          className="w-full h-full object-cover object-center brightness-[0.80] contrast-[1.03] saturate-[1.04]"
+          className="w-full h-full object-cover object-center brightness-95 saturate-[1.04]"
         />
       </picture>
 
@@ -60,18 +60,16 @@ export default function HeroSection() {
           aria-hidden="true"
           onLoadedData={() => setVideoReady(true)}
           onCanPlay={() => setVideoReady(true)}
-          className={`absolute inset-0 w-full h-full object-cover object-center brightness-[0.80] contrast-[1.03] saturate-[1.04] transition-opacity duration-500 pointer-events-none ${
+          className={`absolute inset-0 w-full h-full object-cover object-center brightness-95 saturate-[1.04] transition-opacity duration-500 pointer-events-none ${
             videoReady ? 'opacity-100' : 'opacity-0'
           }`}
         />
       )}
 
-      {/* Subtle dark tint so foreground cards, navbar & search bar stand out crisply */}
-      <div className="absolute inset-0 bg-slate-950/15 pointer-events-none" />
       {/* Soft top fade so transparent navbar links remain crisp */}
-      <div className="absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-white/60 via-white/20 to-transparent pointer-events-none" />
+      <div className="absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-white/75 via-white/30 to-transparent pointer-events-none" />
       {/* Soft bottom fade for clean transition into categories */}
-      <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-black/35 via-black/15 to-transparent pointer-events-none" />
+      <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/20 via-black/5 to-transparent pointer-events-none" />
 
       {/* Anchored Dynamic Live Search Bar */}
       <div className="absolute inset-x-0 bottom-7 sm:bottom-10 px-4 flex justify-center z-20">
