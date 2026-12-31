@@ -2,9 +2,9 @@ import { z } from 'zod';
 
 export const ALLOWED_STORE_CATEGORIES = [
   'resume-cv',
-  'ppt-templates',
   'personal-portfolio',
   'dsa-coding',
+  'ai-products',
 ];
 
 const safeUrlSchema = z

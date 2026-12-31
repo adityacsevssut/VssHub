@@ -4,32 +4,43 @@ export const GD_TEMPLATE_TYPES = [
   { id: 'festival-posters', label: 'Festival Posters' },
   { id: 'tournament-posters', label: 'Tournament Posters' },
   { id: 'achievement-certificates', label: 'Achievement Certificates' },
+  { id: 'logos', label: 'Logos' },
+  { id: 'social-media-templates', label: 'Social Media Templates' },
+  { id: 'thumbnails', label: 'Thumbnails' },
+  { id: 'ppt', label: 'PPT' },
+];
+
+export const PORTFOLIO_UI_TYPES = [
+  { id: 'portfolio', label: 'Portfolio' },
+  { id: 'ui-projects', label: 'UI Projects' },
+];
+
+export const AI_PRODUCT_TYPES = [
+  { id: 'llm-chatbots', label: 'LLM Chatbots' },
+  { id: 'genai-models', label: 'GenAI Models' },
+  { id: 'ai-automation', label: 'AI Automation' },
+  { id: 'rag-assistants', label: 'RAG & Knowledge Assistants' },
+  { id: 'cv-nlp', label: 'Computer Vision & NLP' },
+  { id: 'ai-agents', label: 'AI Agents & Workflows' },
 ];
 
 export const CATEGORIES = [
   {
     id: 'resume-cv',
     slug: 'gd',
-    aliases: ['gd', 'gd-templates', 'resume-cv'],
+    aliases: ['gd', 'gd-templates', 'resume-cv', 'ppt', 'ppt-templates'],
     name: 'GD Templates',
     shortDesc:
-      'Get your premium Resume, CV, Festival Poster, Tournament Poster, and Achievement Certificate editable templates at the lowest price.',
+      'Get editable Resume, CV, Poster, Certificate, Logo, Social Media, Thumbnail, and PPT templates at the lowest price.',
     image: '/images/categories/cat-gd.jpg',
-  },
-  {
-    id: 'ppt-templates',
-    slug: 'ppt',
-    aliases: ['ppt', 'ppt-templates'],
-    name: 'PPT Templates',
-    shortDesc: 'Get your premium PPT slide templates at the lowest price.',
-    image: '/images/categories/cat-ppt.jpg',
   },
   {
     id: 'personal-portfolio',
     slug: 'portfolio',
-    aliases: ['portfolio', 'personal-portfolio'],
-    name: 'Personal Portfolio',
-    shortDesc: 'Get your premium personal portfolio templates at the lowest price.',
+    aliases: ['portfolio', 'personal-portfolio', 'ui-templates', 'portfolio-ui'],
+    name: 'Portfolio & UI Templates',
+    shortDesc:
+      'Get responsive portfolio templates and modern UI projects ready to customize at the lowest price.',
     image: '/images/categories/cat-portfolio.jpg',
   },
   {
@@ -40,6 +51,15 @@ export const CATEGORIES = [
     shortDesc:
       'Get curated coding practice sheets, top interview questions, and notes at the lowest price.',
     image: '/images/categories/cat-dsa.jpg',
+  },
+  {
+    id: 'ai-products',
+    slug: 'ai-products',
+    aliases: ['ai', 'ai-products'],
+    name: 'AI Products',
+    shortDesc:
+      'Ready-to-use LLM chatbots, GenAI models, AI automation workflows, RAG assistants, and ML tools built for students.',
+    image: '/images/categories/cat-ai-products.jpg',
   },
 ];
 
@@ -76,34 +96,56 @@ export const CUSTOM_TEMPLATE_CATEGORIES = [
     id: 'website-design',
     name: 'Website Design',
     shortDesc:
-      'Collaborate with student developers on frontend UI designs, custom portfolios, MERN apps, and Python full-stack sites.',
+      'Collaborate with student developers on frontend UI designs, custom portfolios, MERN apps, Python, and Java full-stack sites.',
     image: '/images/categories/cat-custom-web.jpg',
     filters: [
       'Frontend UI Design',
       'Custom Portfolio',
       'Full Stack Websites (MERN)',
       'Fullstack Websites (Python)',
+      'Java Full Stack Website',
     ],
   },
   {
     id: 'video-editing',
     name: 'Video Editing',
     shortDesc:
-      'Hire campus video editors for reels, fest aftermovies, hackathon demos, and YouTube storytelling cuts.',
+      'Hire campus video editors for reels, fest aftermovies, hackathon demos, YouTube edits, and motion graphics.',
     image: '/images/categories/cat-custom-video.jpg',
-    filters: [],
+    filters: [
+      'Reels & Short-Form Editing',
+      'Fest & Event Aftermovies',
+      'Hackathon & Demo Videos',
+      'YouTube Video Editing',
+      'Motion Graphics & Intros',
+    ],
   },
   {
     id: 'ai-models',
     name: 'Design Your Own AI Model',
     shortDesc:
-      'Work with student ML engineers to build custom AI models, RAG chatbots, computer vision pipelines, and fine-tuned LLMs.',
+      'Work with student ML engineers to build custom AI models, RAG chatbots, and computer vision or NLP pipelines.',
     image: '/images/categories/cat-custom-ai.jpg',
     filters: [
       'Custom ML & Prediction Models',
       'LLM & RAG Chatbots',
       'Computer Vision & NLP',
-      'Model Fine-Tuning & Deployment',
+    ],
+  },
+  {
+    id: 'app-development',
+    name: 'App Development',
+    shortDesc:
+      'Hire campus app developers for Android, iOS, Flutter, React Native, mobile UI/UX, and full-stack backend-connected mobile apps.',
+    image: '/images/categories/cat-custom-app.jpg',
+    filters: [
+      'App UI/UX & Frontend',
+      'Flutter App Development',
+      'React Native Apps',
+      'Android App (Kotlin / Java)',
+      'iOS App (SwiftUI)',
+      'App Backend & APIs (Firebase / Node / Supabase)',
+      'Full Stack Mobile Apps',
     ],
   },
 ];
@@ -119,12 +161,25 @@ export const CUSTOM_SKILL_TO_CATEGORY = {
   'Custom Portfolio': 'website-design',
   'Full Stack Websites (MERN)': 'website-design',
   'Fullstack Websites (Python)': 'website-design',
+  'Java Full Stack Website': 'website-design',
   'Video Editing': 'video-editing',
+  'Reels & Short-Form Editing': 'video-editing',
+  'Fest & Event Aftermovies': 'video-editing',
+  'Hackathon & Demo Videos': 'video-editing',
+  'YouTube Video Editing': 'video-editing',
+  'Motion Graphics & Intros': 'video-editing',
   'Design Your Own AI Model': 'ai-models',
   'Custom ML & Prediction Models': 'ai-models',
   'LLM & RAG Chatbots': 'ai-models',
   'Computer Vision & NLP': 'ai-models',
-  'Model Fine-Tuning & Deployment': 'ai-models',
+  'App Development': 'app-development',
+  'App UI/UX & Frontend': 'app-development',
+  'Flutter App Development': 'app-development',
+  'React Native Apps': 'app-development',
+  'Android App (Kotlin / Java)': 'app-development',
+  'iOS App (SwiftUI)': 'app-development',
+  'App Backend & APIs (Firebase / Node / Supabase)': 'app-development',
+  'Full Stack Mobile Apps': 'app-development',
 };
 
 export const FREELANCER_DOMAIN_OPTIONS = [
@@ -144,12 +199,13 @@ export const FREELANCER_DOMAIN_OPTIONS = [
   {
     id: 'website-design',
     domain: 'Website Design',
-    hint: 'Frontend UI sites, portfolios, MERN & Python web apps',
+    hint: 'Frontend UI sites, portfolios, MERN, Python & Java web apps',
     specialists: [
       'Frontend UI Design',
       'Custom Portfolio',
       'Full Stack Websites (MERN)',
       'Fullstack Websites (Python)',
+      'Java Full Stack Website',
     ],
   },
   {
@@ -167,12 +223,25 @@ export const FREELANCER_DOMAIN_OPTIONS = [
   {
     id: 'ai-models',
     domain: 'Design Your Own AI Model',
-    hint: 'Custom ML models, RAG chatbots, computer vision & fine-tuning',
+    hint: 'Custom ML models, RAG chatbots & computer vision / NLP',
     specialists: [
       'Custom ML & Prediction Models',
       'LLM & RAG Chatbots',
       'Computer Vision & NLP',
-      'Model Fine-Tuning & Deployment',
+    ],
+  },
+  {
+    id: 'app-development',
+    domain: 'App Development',
+    hint: 'Android, iOS, Flutter, React Native, UI/UX & mobile APIs',
+    specialists: [
+      'App UI/UX & Frontend',
+      'Flutter App Development',
+      'React Native Apps',
+      'Android App (Kotlin / Java)',
+      'iOS App (SwiftUI)',
+      'App Backend & APIs (Firebase / Node / Supabase)',
+      'Full Stack Mobile Apps',
     ],
   },
 ];
@@ -182,6 +251,7 @@ export const CUSTOM_DOMAIN_TO_CATEGORY = {
   'website design': 'website-design',
   'video editing': 'video-editing',
   'design your own ai model': 'ai-models',
+  'app development': 'app-development',
 };
 
 export const CUSTOM_SKILL_PATTERNS = [
@@ -193,11 +263,16 @@ export const CUSTOM_SKILL_PATTERNS = [
   [/thumbnail/i, 'Thumbnail Design'],
   [/ui\/ux|figma|frontend/i, 'Frontend UI Design'],
   [/portfolio/i, 'Custom Portfolio'],
-  [/mern|pern|next\.?js|react/i, 'Full Stack Websites (MERN)'],
+  [/mern|pern|next\.?js|react(?!\s*native)/i, 'Full Stack Websites (MERN)'],
   [/python|django|fastapi|streamlit/i, 'Fullstack Websites (Python)'],
+  [/spring\s*boot|java\s*full\s*stack|jsp|servlet/i, 'Java Full Stack Website'],
   [/video|reel|aftermovie|premiere|editing/i, 'Video Editing'],
   [
-    /\bai\b|\bml\b|machine learning|deep learning|llm|rag|chatbot|neural|nlp|computer vision|fine-tun|pytorch|tensorflow/i,
+    /flutter|react\s*native|android|kotlin|swiftui|\bios\b|mobile\s*app|app\s*dev/i,
+    'App Development',
+  ],
+  [
+    /\bai\b|\bml\b|machine learning|deep learning|llm|rag|chatbot|neural|nlp|computer vision|pytorch|tensorflow/i,
     'Design Your Own AI Model',
   ],
 ];

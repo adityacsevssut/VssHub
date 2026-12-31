@@ -908,7 +908,7 @@ export function FyvoraProvider({ children }) {
         setFreelancerForm({
           hasStudentId,
           studentIdPreviewUrl,
-          roleCount: Math.min(4, Math.max(1, rawEntries.length)),
+          roleCount: Math.min(5, Math.max(1, rawEntries.length)),
           roleEntries: rawEntries,
           role: profile.role || '',
           domain: matchedDomainOpt ? matchedDomainOpt.domain : profile.domain || '',
@@ -1112,7 +1112,7 @@ export function FyvoraProvider({ children }) {
       setFreelancerForm((prev) => ({
         hasStudentId: Boolean(currentUser.hasStudentId || prev.hasStudentId),
         studentIdPreviewUrl: prev.studentIdPreviewUrl || '',
-        roleCount: Math.min(4, Math.max(1, hydratedEntries.length)),
+        roleCount: Math.min(5, Math.max(1, hydratedEntries.length)),
         roleEntries: hydratedEntries,
         role: existingFreelancer.role || prev.role || '',
         domain: matchedDomainOpt ? matchedDomainOpt.domain : prev.domain || '',
@@ -2781,7 +2781,7 @@ export function FyvoraProvider({ children }) {
       return;
     }
 
-    const desiredCount = Math.min(4, Math.max(1, Number(freelancerForm.roleCount) || 1));
+    const desiredCount = Math.min(5, Math.max(1, Number(freelancerForm.roleCount) || 1));
     const activeEntries = (freelancerForm.roleEntries || []).slice(0, desiredCount);
     if (activeEntries.length !== desiredCount) {
       showToast(`Please complete all ${desiredCount} role sections`);

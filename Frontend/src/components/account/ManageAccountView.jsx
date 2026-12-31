@@ -181,8 +181,8 @@ export default function ManageAccountView({
     }));
   };
 
-  // Multi-role helpers (1..4 distinct domains with individual prices per service)
-  const roleCount = Math.min(4, Math.max(1, Number(freelancerForm.roleCount) || 1));
+  // Multi-role helpers (1..5 distinct domains with individual prices per service)
+  const roleCount = Math.min(5, Math.max(1, Number(freelancerForm.roleCount) || 1));
   const rawRoleEntries = Array.isArray(freelancerForm.roleEntries)
     ? freelancerForm.roleEntries
     : [createBlankRoleEntry()];
@@ -191,7 +191,7 @@ export default function ManageAccountView({
   );
 
   const handleRoleCountChange = (nextCount) => {
-    const safeCount = Math.min(4, Math.max(1, Number(nextCount) || 1));
+    const safeCount = Math.min(5, Math.max(1, Number(nextCount) || 1));
     setFreelancerForm((prev) => {
       const current = Array.isArray(prev.roleEntries)
         ? [...prev.roleEntries]
@@ -1179,12 +1179,12 @@ export default function ManageAccountView({
                   </p>
                 </div>
 
-                {/* Role Count Selector: 1, 2, 3, 4 */}
+                {/* Role Count Selector: 1, 2, 3, 4, 5 */}
                 <div className="flex flex-wrap items-center gap-2.5">
                   <span className="text-xs font-semibold text-slate-700 mr-1">
                     Number of Roles:
                   </span>
-                  {[1, 2, 3, 4].map((n) => {
+                  {[1, 2, 3, 4, 5].map((n) => {
                     const active = roleCount === n;
                     return (
                       <button

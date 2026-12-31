@@ -5,6 +5,7 @@ export const ALLOWED_FREELANCER_DOMAINS = [
   'Website Design',
   'Video Editing',
   'Design Your Own AI Model',
+  'App Development',
 ];
 
 export const DOMAIN_TO_CATEGORY_MAP = {
@@ -12,6 +13,7 @@ export const DOMAIN_TO_CATEGORY_MAP = {
   'Website Design': 'website-design',
   'Video Editing': 'video-editing',
   'Design Your Own AI Model': 'ai-models',
+  'App Development': 'app-development',
 };
 
 export const ALLOWED_CATEGORY_IDS = Object.values(DOMAIN_TO_CATEGORY_MAP);
@@ -140,8 +142,8 @@ const roleEntrySchema = z.object({
 export const upsertFreelancerSchema = {
   body: z
     .object({
-      roleCount: z.coerce.number().int().min(1).max(4).optional(),
-      roleEntries: z.array(roleEntrySchema).min(1).max(4).optional(),
+      roleCount: z.coerce.number().int().min(1).max(5).optional(),
+      roleEntries: z.array(roleEntrySchema).min(1).max(5).optional(),
       // Legacy single-role fallbacks (used if roleEntries is omitted)
       role: z.string().trim().min(2, 'Role title is required').max(100).optional(),
       domain: z

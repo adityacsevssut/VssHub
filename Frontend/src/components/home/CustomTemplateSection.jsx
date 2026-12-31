@@ -87,6 +87,11 @@ function CustomTemplateSection({
     { cat: CUSTOM_TEMPLATE_CATEGORIES[3], idx: 3 },
   ].filter((item) => item.cat);
 
+  const extraItems = CUSTOM_TEMPLATE_CATEGORIES.slice(4).map((cat, i) => ({
+    cat,
+    idx: i + 4,
+  }));
+
   return (
     <section
       id="custom-template-section"
@@ -96,37 +101,50 @@ function CustomTemplateSection({
         <SectionHeading>Get Your Custom Projects</SectionHeading>
       </div>
 
-      {/* Mobile: staggered 2-column masonry matching Pre-Customised Template section */}
-      <div className="grid grid-cols-2 gap-3.5 items-start md:hidden">
-        <div className="space-y-3.5 min-w-0">
-          {leftColumn.map(({ cat, idx }) => (
-            <CustomProjectMasonryCard
-              key={cat.id}
-              cat={cat}
-              idx={idx}
-              count={customCategoryCounts[cat.id] || 0}
-              aspectClass={MOBILE_ASPECT_CLASSES[idx] || 'aspect-[4/5]'}
-              onSelectCustomCategory={onSelectCustomCategory}
-            />
-          ))}
+      {/* Mobile: staggered 2-column masonry + full-width banner for 5th category */}
+      <div className="space-y-3.5 md:hidden">
+        <div className="grid grid-cols-2 gap-3.5 items-start">
+          <div className="space-y-3.5 min-w-0">
+            {leftColumn.map(({ cat, idx }) => (
+              <CustomProjectMasonryCard
+                key={cat.id}
+                cat={cat}
+                idx={idx}
+                count={customCategoryCounts[cat.id] || 0}
+                aspectClass={MOBILE_ASPECT_CLASSES[idx] || 'aspect-[4/5]'}
+                onSelectCustomCategory={onSelectCustomCategory}
+              />
+            ))}
+          </div>
+
+          <div className="space-y-3.5 min-w-0">
+            {rightColumn.map(({ cat, idx }) => (
+              <CustomProjectMasonryCard
+                key={cat.id}
+                cat={cat}
+                idx={idx}
+                count={customCategoryCounts[cat.id] || 0}
+                aspectClass={MOBILE_ASPECT_CLASSES[idx] || 'aspect-[4/3]'}
+                onSelectCustomCategory={onSelectCustomCategory}
+              />
+            ))}
+          </div>
         </div>
 
-        <div className="space-y-3.5 min-w-0">
-          {rightColumn.map(({ cat, idx }) => (
-            <CustomProjectMasonryCard
-              key={cat.id}
-              cat={cat}
-              idx={idx}
-              count={customCategoryCounts[cat.id] || 0}
-              aspectClass={MOBILE_ASPECT_CLASSES[idx] || 'aspect-[4/3]'}
-              onSelectCustomCategory={onSelectCustomCategory}
-            />
-          ))}
-        </div>
+        {extraItems.map(({ cat, idx }) => (
+          <CustomProjectMasonryCard
+            key={cat.id}
+            cat={cat}
+            idx={idx}
+            count={customCategoryCounts[cat.id] || 0}
+            aspectClass="aspect-[16/9]"
+            onSelectCustomCategory={onSelectCustomCategory}
+          />
+        ))}
       </div>
 
-      {/* Desktop (md+): clean 4-column row */}
-      <div className="hidden md:grid md:grid-cols-4 gap-4 lg:gap-5 items-start">
+      {/* Desktop (md+): balanced 3-col tablet / 5-col desktop row */}
+      <div className="hidden md:grid md:grid-cols-3 lg:grid-cols-5 gap-4 lg:gap-5 items-start">
         {CUSTOM_TEMPLATE_CATEGORIES.map((cat, idx) => (
           <CustomProjectMasonryCard
             key={cat.id}

@@ -67,7 +67,7 @@ export function serializeProduct(row, { includePrivate = false } = {}) {
   const isPortfolio = row.category_id === 'personal-portfolio';
   const isDsa = row.category_id === 'dsa-coding';
   const supportsGallery =
-    row.category_id === 'resume-cv' || row.category_id === 'ppt-templates';
+    row.category_id === 'resume-cv' || row.category_id === 'ai-products';
   const images = supportsGallery
     ? Array.isArray(row.images) && row.images.length > 0
       ? row.images
@@ -88,7 +88,12 @@ export function serializeProduct(row, { includePrivate = false } = {}) {
     id: row.id,
     categoryId: row.category_id,
     subDomain: row.sub_domain,
-    subType: row.category_id === 'resume-cv' ? row.sub_domain : undefined,
+    subType:
+      row.category_id === 'resume-cv' ||
+      row.category_id === 'ai-products' ||
+      row.category_id === 'personal-portfolio'
+        ? row.sub_domain
+        : undefined,
     dsaMainFilter: isDsa ? row.dsa_main_filter || '' : '',
     dsaSubFilter: isDsa ? row.dsa_sub_filter || '' : '',
     resourceType: isDsa ? row.dsa_resource_type || undefined : undefined,
@@ -224,7 +229,7 @@ const ProductModel = {
     const isPortfolio = payload.categoryId === 'personal-portfolio';
     const isDsa = payload.categoryId === 'dsa-coding';
     const supportsGallery =
-      payload.categoryId === 'resume-cv' || payload.categoryId === 'ppt-templates';
+      payload.categoryId === 'resume-cv' || payload.categoryId === 'ai-products';
     const price = Number(payload.price ?? 0);
     const imagesList = supportsGallery
       ? Array.from(new Set([payload.imageUrl, ...(payload.images || [])].filter(Boolean))).slice(0, 4)
@@ -289,7 +294,7 @@ const ProductModel = {
     const isPortfolio = payload.categoryId === 'personal-portfolio';
     const isDsa = payload.categoryId === 'dsa-coding';
     const supportsGallery =
-      payload.categoryId === 'resume-cv' || payload.categoryId === 'ppt-templates';
+      payload.categoryId === 'resume-cv' || payload.categoryId === 'ai-products';
     const price = Number(payload.price ?? 0);
     const imagesList = supportsGallery
       ? Array.from(new Set([payload.imageUrl, ...(payload.images || [])].filter(Boolean))).slice(0, 4)

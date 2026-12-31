@@ -11,6 +11,7 @@ const EMPTY_CUSTOM_TEXT = {
   'website-design': 'This website design service will be available very shortly.',
   'video-editing': 'This video editing service will be available very shortly.',
   'ai-models': 'This AI model service will be available very shortly.',
+  'app-development': 'This app development service will be available very shortly.',
 };
 
 export default function CustomTemplatePageView({

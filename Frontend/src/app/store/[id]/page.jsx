@@ -6,9 +6,11 @@ import BackButton from '@/components/common/BackButton';
 import CategoryPageView from '@/components/store/CategoryPageView';
 import { useFyvora } from '@/context/FyvoraContext';
 import {
+  AI_PRODUCT_TYPES,
   DSA_FILTER_GROUPS,
   findStoreCategory,
   GD_TEMPLATE_TYPES,
+  PORTFOLIO_UI_TYPES,
 } from '@/data/categories';
 import { useEscapeKey, useOutsideDismiss } from '@/hooks/useOutsideDismiss';
 import { apiRequest } from '@/lib/apiClient';
@@ -153,19 +155,28 @@ export default function StoreCategoryPage() {
       : null;
 
   const hasActiveCategoryFilter =
-    (selectedCategoryId === 'resume-cv' && categoryTypeFilter !== 'all') ||
+    ((selectedCategoryId === 'resume-cv' ||
+      selectedCategoryId === 'ai-products' ||
+      selectedCategoryId === 'personal-portfolio') &&
+      categoryTypeFilter !== 'all') ||
     categoryFreeOnly ||
     (selectedCategoryId === 'dsa-coding' && dsaMainFilter !== 'all') ||
     sortBy === 'price-asc' ||
     sortBy === 'price-desc';
 
-  const activeGdTypeLabel =
-    selectedCategoryId === 'resume-cv' && categoryTypeFilter !== 'all'
-      ? GD_TEMPLATE_TYPES.find((t) => t.id === categoryTypeFilter)?.label || null
+  const activeSubTypeLabel =
+    categoryTypeFilter !== 'all'
+      ? selectedCategoryId === 'resume-cv'
+        ? GD_TEMPLATE_TYPES.find((t) => t.id === categoryTypeFilter)?.label || null
+        : selectedCategoryId === 'ai-products'
+          ? AI_PRODUCT_TYPES.find((t) => t.id === categoryTypeFilter)?.label || null
+          : selectedCategoryId === 'personal-portfolio'
+            ? PORTFOLIO_UI_TYPES.find((t) => t.id === categoryTypeFilter)?.label || null
+            : null
       : null;
 
   const activeFilterSummary = [
-    activeGdTypeLabel,
+    activeSubTypeLabel,
     activeDsaGroup ? activeDsaGroup.label : null,
     activeDsaSub ? activeDsaSub.label : null,
     activeDsaResourceLabel,
@@ -185,8 +196,15 @@ export default function StoreCategoryPage() {
     if (!selectedCategoryId) return [];
     let list = [...catProducts];
 
-    if (selectedCategoryId === 'resume-cv' && categoryTypeFilter !== 'all') {
-      list = list.filter((p) => p.subType === categoryTypeFilter);
+    if (
+      (selectedCategoryId === 'resume-cv' ||
+        selectedCategoryId === 'ai-products' ||
+        selectedCategoryId === 'personal-portfolio') &&
+      categoryTypeFilter !== 'all'
+    ) {
+      list = list.filter(
+        (p) => (p.subType || p.subDomain) === categoryTypeFilter
+      );
     }
     if (categoryFreeOnly) {
       list = list.filter((p) => Number(p.price) === 0);

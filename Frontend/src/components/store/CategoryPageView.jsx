@@ -14,13 +14,19 @@ import {
 import BackButton from '@/components/common/BackButton';
 import ProtectedImage from '@/components/common/ProtectedImage';
 import { ProductGridCardSkeleton } from '@/components/common/SkeletonCards';
-import { DSA_FILTER_GROUPS, GD_TEMPLATE_TYPES } from '@/data/categories';
+import {
+  AI_PRODUCT_TYPES,
+  DSA_FILTER_GROUPS,
+  GD_TEMPLATE_TYPES,
+  PORTFOLIO_UI_TYPES,
+} from '@/data/categories';
 
 const EMPTY_CATEGORY_TEXT = {
   'resume-cv': 'This GD template collection will be available very shortly.',
-  'ppt-templates': 'This PPT template collection will be available very shortly.',
-  'personal-portfolio': 'This portfolio template collection will be available very shortly.',
+  'personal-portfolio':
+    'This portfolio & UI templates collection will be available very shortly.',
   'dsa-coding': 'This DSA & coding resource will be available very shortly.',
+  'ai-products': 'This AI products collection will be available very shortly.',
 };
 
 export default function CategoryPageView({
@@ -133,7 +139,8 @@ export default function CategoryPageView({
               <div
                 className={`absolute left-0 top-full mt-2 ${
                   selectedCategoryId === 'dsa-coding' ||
-                  selectedCategoryId === 'resume-cv'
+                  selectedCategoryId === 'resume-cv' ||
+                  selectedCategoryId === 'ai-products'
                     ? 'w-80 sm:w-96 max-h-[75vh] overflow-y-auto thin-scrollbar'
                     : 'w-72'
                 } max-w-[calc(100vw-2rem)] rounded-2xl bg-white border border-[#dceae8] shadow-[0_18px_40px_-14px_rgba(15,23,42,0.18)] p-4 z-30 space-y-4`}
@@ -283,6 +290,68 @@ export default function CategoryPageView({
                     </p>
                     <div className="flex flex-wrap gap-1.5">
                       {GD_TEMPLATE_TYPES.map((t) => {
+                        const isActive = categoryTypeFilter === t.id;
+                        return (
+                          <button
+                            key={t.id}
+                            type="button"
+                            onClick={() =>
+                              setCategoryTypeFilter((prev) =>
+                                prev === t.id ? 'all' : t.id
+                              )
+                            }
+                            className={`py-1.5 px-3 rounded-lg text-xs font-semibold border transition-colors ${
+                              isActive
+                                ? 'bg-[#2f7572] border-[#2f7572] text-white'
+                                : 'bg-white border-[#dceae8] text-slate-700 hover:border-[#5cbdb9]'
+                            }`}
+                          >
+                            {t.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {selectedCategoryId === 'personal-portfolio' && (
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
+                      Subcategory
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {PORTFOLIO_UI_TYPES.map((t) => {
+                        const isActive = categoryTypeFilter === t.id;
+                        return (
+                          <button
+                            key={t.id}
+                            type="button"
+                            onClick={() =>
+                              setCategoryTypeFilter((prev) =>
+                                prev === t.id ? 'all' : t.id
+                              )
+                            }
+                            className={`py-1.5 px-3 rounded-lg text-xs font-semibold border transition-colors ${
+                              isActive
+                                ? 'bg-[#2f7572] border-[#2f7572] text-white'
+                                : 'bg-white border-[#dceae8] text-slate-700 hover:border-[#5cbdb9]'
+                            }`}
+                          >
+                            {t.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {selectedCategoryId === 'ai-products' && (
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
+                      AI Subcategory
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {AI_PRODUCT_TYPES.map((t) => {
                         const isActive = categoryTypeFilter === t.id;
                         return (
                           <button

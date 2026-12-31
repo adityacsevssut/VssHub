@@ -23,9 +23,11 @@ import {
 import BackButton from '@/components/common/BackButton';
 import AmbassadorManagerTab from '@/components/dev/AmbassadorManagerTab';
 import {
+  AI_PRODUCT_TYPES,
   CATEGORIES,
   DSA_FILTER_GROUPS,
   GD_TEMPLATE_TYPES,
+  PORTFOLIO_UI_TYPES,
 } from '@/data/categories';
 import { apiRequest } from '@/lib/apiClient';
 import { compressProfileImageFile } from '@/utils/freelancer';
@@ -33,27 +35,15 @@ import { compressToZipPackage, formatBytes } from '@/utils/zipCompressor';
 
 const SUB_DOMAIN_PRESETS = {
   'resume-cv': GD_TEMPLATE_TYPES.map((t) => ({ id: t.id, label: t.label })),
-  'ppt-templates': [
-    { id: 'academic-seminar', label: 'Academic & Seminar' },
-    { id: 'hackathon-pitch', label: 'Hackathon & Pitch Deck' },
-    { id: 'project-defense', label: 'Project Defense' },
-    { id: 'sponsor-club', label: 'Sponsor & Club Deck' },
-    { id: 'general', label: 'General Presentation' },
-  ],
-  'personal-portfolio': [
-    { id: 'developer', label: 'Developer Portfolio' },
-    { id: 'ai-ml', label: 'AI / ML Portfolio' },
-    { id: 'designer', label: 'Designer & Creative' },
-    { id: 'student-cv', label: 'Student CV Site' },
-    { id: 'fullstack', label: 'Full-Stack Showcase' },
-  ],
+  'personal-portfolio': PORTFOLIO_UI_TYPES.map((t) => ({ id: t.id, label: t.label })),
+  'ai-products': AI_PRODUCT_TYPES.map((t) => ({ id: t.id, label: t.label })),
 };
 
 const FORMAT_PLACEHOLDER = {
-  'resume-cv': 'e.g. Canva + Figma + PDF',
-  'ppt-templates': 'e.g. PowerPoint (.PPTX) + Google Slides',
+  'resume-cv': 'e.g. Canva + Figma + PPTX + PDF',
   'personal-portfolio': 'e.g. Next.js + Tailwind Source Code',
   'dsa-coding': 'e.g. PDF Notes / Curated Sheet (ZIP)',
+  'ai-products': 'e.g. Python + FastAPI + LLM Workflow (ZIP)',
 };
 
 function createEmptyForm() {
@@ -120,7 +110,7 @@ function productToForm(product) {
         : '',
     imageUrl: product.image || '',
     galleryImages:
-      product.categoryId === 'resume-cv' || product.categoryId === 'ppt-templates'
+      product.categoryId === 'resume-cv' || product.categoryId === 'ai-products'
         ? extras
         : [],
     imageStoragePaths: Array.isArray(product.imageStoragePaths)
@@ -155,7 +145,7 @@ function LiveDemoProductCard({ form }) {
   const categoryObj = CATEGORIES.find((c) => c.id === form.categoryId) || null;
   const isPortfolio = form.categoryId === 'personal-portfolio';
   const supportsGallery =
-    form.categoryId === 'resume-cv' || form.categoryId === 'ppt-templates';
+    form.categoryId === 'resume-cv' || form.categoryId === 'ai-products';
   const priceNum = Math.max(0, Number(form.price) || 0);
   const origNum =
     !priceNum || !form.originalPrice
@@ -385,7 +375,7 @@ export default function DevPortalView({
   const isPortfolio = form.categoryId === 'personal-portfolio';
   const isDsa = form.categoryId === 'dsa-coding';
   const supportsGallery =
-    form.categoryId === 'resume-cv' || form.categoryId === 'ppt-templates';
+    form.categoryId === 'resume-cv' || form.categoryId === 'ai-products';
   const isFreePrice = (Number(form.price) || 0) === 0;
 
   const stats = useMemo(() => {
@@ -439,7 +429,7 @@ export default function DevPortalView({
       techStackText:
         nextCategoryId === 'personal-portfolio' ? prev.techStackText : '',
       galleryImages:
-        nextCategoryId === 'resume-cv' || nextCategoryId === 'ppt-templates'
+        nextCategoryId === 'resume-cv' || nextCategoryId === 'ai-products'
           ? prev.galleryImages
           : [],
       notesTotal: nextCategoryId === 'dsa-coding' ? prev.notesTotal : '',
@@ -1111,7 +1101,9 @@ export default function DevPortalView({
                             ? 'Website template · Live Preview & Tech Stack'
                             : cat.id === 'dsa-coding'
                               ? 'Sheet / Notes · Breakdown Table & ZIP'
-                              : 'Multi-slide gallery · Thumbnail & ZIP'}
+                              : cat.id === 'ai-products'
+                                ? 'LLM / GenAI / Automation · Gallery & ZIP'
+                                : 'Multi-slide gallery · Thumbnail & ZIP'}
                         </p>
                       </button>
                     );
@@ -1439,7 +1431,7 @@ export default function DevPortalView({
                       )}
                     </div>
 
-                    {/* Extra Preview Slides — ONLY for Graphic Design & PPT Templates */}
+                    {/* Extra Preview Slides — for GD Templates & AI Products */}
                     {supportsGallery && (
                       <div className="space-y-2.5 pt-2 border-t border-[#edf3f2]">
                         <div className="flex items-center justify-between gap-2">

@@ -9,7 +9,7 @@ export const HOME_FAQS = [
     id: 'how-store-works',
     question: 'How do students use the Fyvora Store?',
     answer:
-      'Browse categories across PPT Templates, Resumes & CVs, Coding & DSA Resources, Personal Portfolios, and Graphic Design Templates. Check preview slides, file formats, or live demos before adding a product to your bag (limited to 1 copy per digital item to avoid duplicate purchases).',
+      'Browse categories across GD Templates (Resumes, CVs, Posters, Certificates, Logos, Social Media Templates, Thumbnails, and PPTs), Portfolio & UI Templates, DSA & Coding Resources, and AI Products (LLM Chatbots, GenAI Models, AI Automation, and more). Check preview slides, file formats, or live demos before adding a product to your bag (limited to 1 copy per digital item to avoid duplicate purchases).',
   },
   {
     id: 'how-freelancing-works',
