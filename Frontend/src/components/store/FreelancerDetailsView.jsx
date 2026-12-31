@@ -190,8 +190,8 @@ export default function FreelancerDetailsView({
               </div>
 
               <div className="min-w-0 space-y-1.5">
-                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1.5">
-                  <h1 className="text-2xl sm:text-[26px] font-bold text-slate-900 leading-tight inline-flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2">
+                  <h1 className="text-2xl sm:text-[26px] font-bold text-slate-900 leading-[30px] sm:leading-[32px] inline-flex items-center gap-2">
                     <span>{freelancer.name}</span>
                     {(freelancer.isVerified || freelancer.verificationStatus === 'verified') && (
                       <VerifiedBadge />
@@ -200,7 +200,7 @@ export default function FreelancerDetailsView({
                   {allDomainBadges.map((dom) => (
                     <span
                       key={dom}
-                      className="text-xs font-medium text-[#2f7572] bg-[#ebf6f5] border border-[#d4e7e4] px-2.5 py-0.5 rounded-full"
+                      className="h-[30px] sm:h-[32px] inline-flex items-center text-xs sm:text-[13px] font-medium text-[#2f7572] bg-[#ebf6f5] border border-[#d4e7e4] px-3.5 rounded-full leading-none"
                     >
                       {dom}
                     </span>
