@@ -194,8 +194,8 @@ const UserModel = {
   async updateStudentIdPath(userId, storagePath) {
     const { rows } = await query(
       `UPDATE users
-       SET student_id_storage_path = $2,
-           student_id_uploaded_at = CASE WHEN $2 IS NULL THEN NULL ELSE NOW() END
+       SET student_id_storage_path = $2::text,
+           student_id_uploaded_at = CASE WHEN $2::text IS NULL THEN NULL ELSE NOW() END
        WHERE id = $1
        RETURNING id, (student_id_storage_path IS NOT NULL) AS has_student_id, student_id_uploaded_at`,
       [userId, storagePath || null]
