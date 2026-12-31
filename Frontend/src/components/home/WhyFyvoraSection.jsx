@@ -34,7 +34,7 @@ export default function WhyFyvoraSection() {
                     className="fyvora-orbit-card"
                     style={{ '--orbit-delay': `${idx * -1.1}s` }}
                   >
-                    <div className="fyvora-orbit-card-inner px-6 py-6 sm:px-8 sm:py-7">
+                    <div className="fyvora-orbit-card-inner px-6 py-6 sm:px-8 sm:py-7 text-left">
                       <div className="inline-flex items-center gap-2.5">
                         <span
                           className="w-6 h-[2px] rounded-full bg-[#2f7572] shrink-0"
@@ -45,11 +45,11 @@ export default function WhyFyvoraSection() {
                         </span>
                       </div>
 
-                      <h3 className="text-base sm:text-xl font-bold text-slate-900 leading-snug tracking-tight mt-2.5">
+                      <h3 className="text-base sm:text-xl font-bold text-slate-900 leading-snug tracking-tight mt-2.5 text-left">
                         {item.title}
                       </h3>
 
-                      <p className="text-[13px] sm:text-sm text-slate-600 leading-relaxed mt-2">
+                      <p className="text-[13px] sm:text-sm text-slate-600 leading-[1.6] mt-2 text-left [text-wrap:pretty]">
                         {item.description}
                       </p>
 
@@ -58,7 +58,7 @@ export default function WhyFyvoraSection() {
                           {item.points.map((pt) => (
                             <li
                               key={pt.label}
-                              className="group/pt flex items-start gap-2.5 text-[13px] text-slate-600 leading-relaxed"
+                              className="group/pt grid grid-cols-[16px_minmax(0,1fr)] items-start gap-2.5 text-[13px] text-slate-600 leading-[1.55] text-left"
                             >
                               <span
                                 className="mt-[2px] inline-flex items-center justify-center w-4 h-4 rounded-full bg-[#ebf6f5] border border-[#cfe5e2] text-[#2f7572] shrink-0 transition-transform duration-200 group-hover/pt:translate-x-0.5"
@@ -66,7 +66,7 @@ export default function WhyFyvoraSection() {
                               >
                                 <ArrowRight className="w-2.5 h-2.5 stroke-[2.5]" />
                               </span>
-                              <span>
+                              <span className="min-w-0 [text-wrap:pretty]">
                                 <strong className="font-semibold text-slate-800">
                                   {pt.label}:
                                 </strong>{' '}

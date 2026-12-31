@@ -16,7 +16,7 @@ const PLATFORM_HIGHLIGHTS = [
     note: 'GD editable templates, PPT decks, portfolios & DSA PDFs.',
     points: [
       { label: 'Four Core Categories', text: 'Browse GD Templates, PPT Decks, Personal Portfolios, and DSA PDFs.' },
-      { label: 'Direct Free Kits', text: 'Download free resources straight from the details page to My Product.' },
+      { label: 'Direct Free Kits', text: 'Download free resources in just one click—no extra steps or waiting.' },
       { label: 'Clean Previews', text: 'Check top-framed thumbnails, slide previews, and resource breakdowns first.' },
     ],
     image: '/images/about/about-h1-store.webp',
@@ -29,9 +29,9 @@ const PLATFORM_HIGHLIGHTS = [
     title: 'Campus Talent',
     note: 'Designers, developers, video editors & AI model engineers.',
     points: [
-      { label: 'Domain-Specific Skills', text: 'Find creators listed directly under their active specialty domain.' },
-      { label: 'Design Your Own AI Model', text: 'Request custom AI model workflows built by student engineers.' },
-      { label: 'Real Campus Profiles', text: 'Every card shows college, role, starting rate, and live average rating.' },
+      { label: 'ID-Verified Students', text: 'Real, genuine students verified through their official college Student ID card.' },
+      { label: 'Genuine Project Delivery', text: 'Original, reliable projects delivered directly by campus freelancers.' },
+      { label: 'Domain-Specific Delivery', text: 'Get work built by student specialists matched to your exact project domain.' },
     ],
     image: '/images/about/about-h2-talent.webp',
     imageAlt: 'Connected emblems for graphic designers, developers, video editors, and AI model engineers',
@@ -41,11 +41,11 @@ const PLATFORM_HIGHLIGHTS = [
     num: '03',
     eyebrow: '03 · Workspaces',
     title: 'Role Clarity',
-    note: 'Student hiring requests & separate Client Chat workspace.',
+    note: 'Clear access for Student and Normal accounts, with a separate freelancer workspace.',
     points: [
-      { label: 'Dedicated Project Views', text: 'Track received builds in My Project and store downloads in My Product.' },
-      { label: 'Clear Handover Flow', text: 'Students rate freelancers after delivery while creators see client handovers.' },
-      { label: 'Account Control', text: 'Manage profile, wishlist, bag, and account deletion safely in one place.' },
+      { label: 'Student & Normal Accounts', text: 'Both can use the Digital Store and send project requests to freelancers.' },
+      { label: 'Freelancers: Students Only', text: 'Only users with a verified Student account can register as a freelancer.' },
+      { label: 'Organized Project Views', text: 'Track received builds in My Project and store downloads in My Product.' },
     ],
     image: '/images/about/about-h3-roles.webp',
     imageAlt: 'Student request panel sending a paper plane into a separate client checklist and chat workspace',
@@ -55,11 +55,11 @@ const PLATFORM_HIGHLIGHTS = [
     num: '04',
     eyebrow: '04 · Protection',
     title: 'Protected Checkout',
-    note: 'Phase tracking & Razorpay-verified ZIPs.',
+    note: 'Every paid order and project delivery goes through verified Razorpay checkout before unlocking files.',
     points: [
-      { label: 'Structured Phases', text: 'Every custom project moves step by step from acceptance to delivery.' },
-      { label: 'Private File Storage', text: 'Project and template ZIPs are served via short-lived signed download links.' },
-      { label: 'Safe Account Guard', text: 'Accounts cannot be deleted while an active project is in progress.' },
+      { label: 'Razorpay Checkout', text: 'Pay securely via Razorpay once your store order or custom project delivery is ready.' },
+      { label: 'Server-Side Verification', text: 'Our backend verifies Razorpay’s payment signature before marking any order as paid.' },
+      { label: 'Verified ZIP Unlock', text: 'Downloads unlock only after verification, served through private, short-lived links.' },
     ],
     image: '/images/about/about-h4-checkout.webp',
     imageAlt: 'Horizontal milestone progress bar above a closed zippered folder and checkmark security shield',
@@ -74,9 +74,9 @@ const STORE_FLOW = [
     title: 'Browse Categories',
     note: 'Explore GD Templates, PPTs, Portfolios & DSA PDFs.',
     points: [
-      { label: 'Curated Storefront', text: 'Jump straight into any of the four student-focused resource hubs.' },
-      { label: 'Clear Availability', text: 'See free badges, prices, and live item counts right on every listing page.' },
-      { label: 'Quick Wishlist Save', text: 'Bookmark favorite templates in your account to revisit anytime.' },
+      { label: '4 Category Templates', text: 'Browse GD Templates, PPT Decks, Personal Portfolios, and DSA & Coding Notes.' },
+      { label: 'Made by Fyvora Partners', text: 'Genuine, quality-checked products built directly by Fyvora partners.' },
+      { label: 'Clear Pricing & Previews', text: 'Check free badges, prices, and previews before downloading or saving to your account.' },
     ],
     image: '/images/about/about-s1-browse.webp',
     imageAlt: 'Organized store category cards for templates, decks, portfolios, and DSA resources',
@@ -89,7 +89,7 @@ const STORE_FLOW = [
     note: 'Filter by topic, free kits, or price and check previews.',
     points: [
       { label: 'Smart Filtering', text: 'Narrow results by template type, free-only kits, or DSA subtopics.' },
-      { label: 'Detailed Previews', text: 'Inspect multi-slide galleries, tech stacks, or topic breakdowns.' },
+      { label: 'Detailed Previews', text: 'View full details, preview slides, and included files right on the product details page.' },
       { label: 'Honest Ratings', text: 'Check one-time verified ratings before downloading or adding to bag.' },
     ],
     image: '/images/about/about-s2-filter.webp',
@@ -100,11 +100,11 @@ const STORE_FLOW = [
     num: '03',
     eyebrow: '03 · One-Time Setup',
     title: 'Save Student Info',
-    note: 'Add College, Branch & Year once in Account.',
+    note: 'Set up your account once—students enter College, Branch & Year, while normal users just enter their name.',
     points: [
-      { label: 'Stream & Branch Lists', text: 'Choose from full BTech and MTech lists or enter your own option.' },
-      { label: 'College Auto-Lookup', text: 'Search university names quickly with manual entry always available.' },
-      { label: 'Synced to Backend', text: 'Your details are saved securely and ready across every Fyvora session.' },
+      { label: 'Student or Normal Account', text: 'Students can register as freelancers; normal accounts can still buy and hire.' },
+      { label: 'Quick College Setup', text: 'Pick your university, stream, branch, and year from the list or type it in.' },
+      { label: 'Saved Automatically', text: 'Enter your details once and stay ready every time you sign in on any device.' },
     ],
     image: '/images/about/about-s3-profile.webp',
     imageAlt: 'Verified student ID card displaying graduation cap, avatar, and academic details',
@@ -114,11 +114,11 @@ const STORE_FLOW = [
     num: '04',
     eyebrow: '04 · Checkout',
     title: 'Simple Checkout',
-    note: 'Review your bag and proceed to checkout.',
+    note: 'Download free resources instantly, or review your bag and pay safely.',
     points: [
-      { label: 'Instant Free Access', text: 'Free items skip the bag completely and download directly to My Product.' },
-      { label: 'Persistent Paid Bag', text: 'Paid items saved to your cart stay synced in your account across devices.' },
-      { label: 'Order Summary Ready', text: 'Review selections cleanly before completing Razorpay checkout.' },
+      { label: 'One-Click Free Downloads', text: 'Free items skip the bag—download in one click and find them in My Product.' },
+      { label: 'Saved Bag Anytime', text: 'Paid items stay saved in your cart whenever you come back on any device.' },
+      { label: 'Safe Razorpay Payment', text: 'Review your order clearly and pay securely through verified Razorpay checkout.' },
     ],
     image: '/images/about/about-s4-bag.webp',
     imageAlt: 'Teal shopping tote bag with blank template cards, payment card, and checkout summary card',
@@ -131,10 +131,10 @@ const FREELANCER_FLOW = [
     num: '01',
     eyebrow: '01 · Reach Out',
     title: 'Send Request',
-    note: 'Users with a Student Account send requests to creators in Custom Projects.',
+    note: 'Both Student and Normal accounts can send project requests to freelancers.',
     points: [
       { label: 'Dedicated Creator Pages', text: 'Review each freelancer’s full profile, services, and starting cost first.' },
-      { label: 'Signed-In Requests', text: 'Authenticated student accounts submit clear project briefs in seconds.' },
+      { label: 'Signed-In Requests', text: 'Any signed-in Student or Normal account can submit a project brief in seconds.' },
       { label: 'Direct Domain Match', text: 'Connect with talent across design, web dev, video, and AI modeling.' },
     ],
     image: '/images/about/about-f1-request.webp',
@@ -191,7 +191,7 @@ function ClassicBulletPoints({ points }) {
       {points.map((pt) => (
         <li
           key={pt.label}
-          className="group/pt flex items-start gap-2.5 text-[13px] text-slate-600 leading-relaxed"
+          className="group/pt grid grid-cols-[16px_minmax(0,1fr)] items-start gap-2.5 text-[13px] text-slate-600 leading-[1.55] text-left"
         >
           <span
             className="mt-[2px] inline-flex items-center justify-center w-4 h-4 rounded-full bg-[#ebf6f5] border border-[#cfe5e2] text-[#2f7572] shrink-0 transition-transform duration-200 group-hover/pt:translate-x-0.5"
@@ -199,7 +199,7 @@ function ClassicBulletPoints({ points }) {
           >
             <ArrowRight className="w-2.5 h-2.5 stroke-[2.5]" />
           </span>
-          <span>
+          <span className="min-w-0 [text-wrap:pretty]">
             <strong className="font-semibold text-slate-800">{pt.label}:</strong>{' '}
             {pt.text}
           </span>

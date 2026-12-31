@@ -54,6 +54,7 @@ export const authenticate = asyncHandler(async (req, res, next) => {
     id: user.id,
     email: user.email,
     role: user.role,
+    ambassadorCollege: user.ambassador_college || '',
     fullName: user.full_name,
     isDeveloper: isDeveloperEmail(user.email),
   };

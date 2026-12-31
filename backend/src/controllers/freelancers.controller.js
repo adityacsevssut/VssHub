@@ -216,6 +216,14 @@ export const upsertMyFreelancerProfile = asyncHandler(async (req, res) => {
 });
 
 export const uploadMyAvatar = asyncHandler(async (req, res) => {
+  const userMeta = await UserModel.findStudentIdPathById(req.user.id);
+  if (!userMeta || !userMeta.student_completed || userMeta.is_student !== true) {
+    throw new AppError(
+      'Only Student Accounts can upload a freelancer profile picture.',
+      403,
+      'ONLY_STUDENTS_CAN_FREELANCE'
+    );
+  }
   const existing = await FreelancerModel.findByUserId(req.user.id);
   const uploaded = await uploadFreelancerAvatar({
     userId: req.user.id,
@@ -260,6 +268,14 @@ export const removeMyAvatar = asyncHandler(async (req, res) => {
 });
 
 export const uploadMyThumbnail = asyncHandler(async (req, res) => {
+  const userMeta = await UserModel.findStudentIdPathById(req.user.id);
+  if (!userMeta || !userMeta.student_completed || userMeta.is_student !== true) {
+    throw new AppError(
+      'Only Student Accounts can upload a freelancer role banner.',
+      403,
+      'ONLY_STUDENTS_CAN_FREELANCE'
+    );
+  }
   const existing = await FreelancerModel.findByUserId(req.user.id);
   const roleScoped = Boolean(req.body?.roleScoped);
   const uploaded = await uploadFreelancerThumbnail({

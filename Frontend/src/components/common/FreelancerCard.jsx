@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { ChevronRight, Lock, Star } from 'lucide-react';
+import VerifiedBadge from '@/components/common/VerifiedBadge';
 import {
   parseHostelInfo,
   resolveFreelancerPortrait,
@@ -108,8 +109,11 @@ export default function FreelancerCard({
 
         <div className="absolute inset-x-0 bottom-0 z-10 p-3 sm:p-3.5 space-y-0.5">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-[15px] sm:text-base font-bold text-white leading-tight truncate drop-shadow-sm">
-              {freelancer.name}
+            <h3 className="text-[15px] sm:text-base font-bold text-white leading-tight truncate drop-shadow-sm flex items-center gap-1.5 min-w-0">
+              <span className="truncate">{freelancer.name}</span>
+              {(freelancer.isVerified || freelancer.verificationStatus === 'verified') && (
+                <VerifiedBadge />
+              )}
             </h3>
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-black/20 backdrop-blur-md border border-white/40 text-white text-[11px] font-bold tabular-nums shrink-0">
               <Star className="w-3 h-3 fill-[#5cbdb9] text-[#5cbdb9] shrink-0" />
@@ -175,8 +179,11 @@ export default function FreelancerCard({
               />
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm font-bold text-slate-900 leading-tight truncate">
-                {freelancer.name}
+              <h3 className="text-sm font-bold text-slate-900 leading-tight truncate flex items-center gap-1">
+                <span className="truncate">{freelancer.name}</span>
+                {(freelancer.isVerified || freelancer.verificationStatus === 'verified') && (
+                  <VerifiedBadge />
+                )}
               </h3>
               <p className="text-[11px] font-medium text-[#2f7572] truncate">
                 {collegeName}

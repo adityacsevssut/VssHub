@@ -35,6 +35,9 @@ const FREELANCER_SELECT = `
   fp.projects_count,
   fp.kudos_count,
   fp.is_active,
+  fp.verification_status,
+  fp.verified_at,
+  fp.verification_note,
   fp.created_at,
   fp.updated_at
 `;
@@ -115,6 +118,10 @@ export function serializeFreelancer(row, { includePrivate = false, viewerUserId 
     bio: row.bio || '',
     skills: Array.isArray(row.skills) ? row.skills : [],
     achievements: Array.isArray(row.achievements) ? row.achievements : [],
+    verificationStatus: row.verification_status || 'pending',
+    isVerified: row.verification_status === 'verified',
+    verifiedAt: row.verified_at || null,
+    verificationNote: row.verification_note || '',
     createdAt: row.created_at || null,
     updatedAt: row.updated_at || null,
   };
@@ -134,6 +141,7 @@ const FreelancerModel = {
          FROM freelancer_profiles fp
          INNER JOIN users u ON u.id = fp.user_id
          WHERE fp.is_active = TRUE
+           AND fp.verification_status = 'verified'
            AND u.is_active = TRUE
            AND $1 = ANY(fp.custom_categories)
          ORDER BY fp.rating DESC, fp.projects_count DESC, fp.created_at DESC`,
@@ -146,7 +154,9 @@ const FreelancerModel = {
       `SELECT ${FREELANCER_SELECT}
        FROM freelancer_profiles fp
        INNER JOIN users u ON u.id = fp.user_id
-       WHERE fp.is_active = TRUE AND u.is_active = TRUE
+       WHERE fp.is_active = TRUE
+         AND fp.verification_status = 'verified'
+         AND u.is_active = TRUE
        ORDER BY fp.rating DESC, fp.projects_count DESC, fp.created_at DESC`
     );
     return rows;
@@ -157,7 +167,10 @@ const FreelancerModel = {
       `SELECT ${FREELANCER_SELECT}
        FROM freelancer_profiles fp
        INNER JOIN users u ON u.id = fp.user_id
-       WHERE fp.id = $1 AND fp.is_active = TRUE AND u.is_active = TRUE
+       WHERE fp.id = $1
+         AND fp.is_active = TRUE
+         AND fp.verification_status = 'verified'
+         AND u.is_active = TRUE
        LIMIT 1`,
       [id]
     );
@@ -244,14 +257,14 @@ const FreelancerModel = {
            specialist_in, custom_categories, custom_core_skills,
            portfolio_url, telegram_url, linkedin_url,
            avatar_url, thumbnail_url, status, response_time, starting_price,
-           bio, skills, achievements, rating, is_active
+           bio, skills, achievements, rating, is_active, verification_status
          )
          VALUES (
            $1, $2, $3, $4, $5::jsonb, $6::jsonb,
            $7, $8, $9,
            $10, $11, $12,
            $13, $14, 'On Campus', $15, $16,
-           $17, $18, $19, 5.0, TRUE
+           $17, $18, $19, 5.0, TRUE, 'pending'
          )
          ON CONFLICT (user_id) DO UPDATE SET
            role_title = EXCLUDED.role_title,
@@ -273,7 +286,23 @@ const FreelancerModel = {
            bio = EXCLUDED.bio,
            skills = EXCLUDED.skills,
            achievements = EXCLUDED.achievements,
-           is_active = TRUE
+           is_active = TRUE,
+           verification_status = CASE
+             WHEN freelancer_profiles.verification_status = 'verified' THEN 'verified'
+             ELSE 'pending'
+           END,
+           verified_by = CASE
+             WHEN freelancer_profiles.verification_status = 'verified' THEN freelancer_profiles.verified_by
+             ELSE NULL
+           END,
+           verified_at = CASE
+             WHEN freelancer_profiles.verification_status = 'verified' THEN freelancer_profiles.verified_at
+             ELSE NULL
+           END,
+           verification_note = CASE
+             WHEN freelancer_profiles.verification_status = 'verified' THEN freelancer_profiles.verification_note
+             ELSE NULL
+           END
          RETURNING id`,
         [
           userId,

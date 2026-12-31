@@ -48,6 +48,7 @@ export function serializeUser(row) {
     name: row.full_name,
     fullName: row.full_name,
     role: row.role,
+    ambassadorCollege: row.ambassador_college || '',
     isStudent:
       row.is_student === true
         ? true
@@ -205,7 +206,7 @@ const AuthService = {
       }
 
       const { rows } = await client.query(
-        `SELECT id, email, full_name, role, is_student,
+        `SELECT id, email, full_name, role, ambassador_college, is_student,
                 (student_id_storage_path IS NOT NULL) AS has_student_id,
                 stream, college, branch, year_of_study,
                 auth_provider, avatar_url, student_completed,

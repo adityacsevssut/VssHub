@@ -10,6 +10,7 @@ import {
   MessagesSquare,
   Package,
   Search,
+  ShieldCheck,
   ShoppingBag,
   SlidersHorizontal,
   Star,
@@ -41,6 +42,7 @@ export default function Navbar({
   openMyProjectsPage,
   openFreelancersChatPage,
   openDevPortalPage,
+  openAmbassadorPortalPage,
   openAboutPage,
   openCategoryPage,
   openCustomTemplatePage,
@@ -1095,6 +1097,20 @@ export default function Navbar({
                           </span>
                         )}
                       </button>
+
+                      {currentUser.role === 'ambassador' && (
+                        <button
+                          type="button"
+                          onClick={openAmbassadorPortalPage}
+                          className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-[#2f7572] bg-[#f4fbfa]/70 hover:bg-[#ebf6f5] transition-colors text-left border-y border-[#e7f2f0]"
+                        >
+                          <ShieldCheck
+                            className="w-4 h-4 text-[#2f7572] shrink-0"
+                            strokeWidth={2}
+                          />
+                          <span>Ambassador Portal</span>
+                        </button>
+                      )}
 
                       {currentUser.isDeveloper && (
                         <button

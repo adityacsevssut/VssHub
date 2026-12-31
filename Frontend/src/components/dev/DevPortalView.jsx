@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ExternalLink,
   FileArchive,
+  GraduationCap,
   Heart,
   ImagePlus,
   Layers,
@@ -20,6 +21,7 @@ import {
   X,
 } from 'lucide-react';
 import BackButton from '@/components/common/BackButton';
+import AmbassadorManagerTab from '@/components/dev/AmbassadorManagerTab';
 import {
   CATEGORIES,
   DSA_FILTER_GROUPS,
@@ -358,6 +360,7 @@ export default function DevPortalView({
   backLabel = 'Back to Home',
   showToast,
 }) {
+  const [portalTab, setPortalTab] = useState('templates'); // 'templates' | 'ambassadors'
   const [filterCategory, setFilterCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [mode, setMode] = useState('list'); // 'list' | 'form'
@@ -768,43 +771,76 @@ export default function DevPortalView({
                 FYVORA · Developer Portal
               </p>
               <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 mt-0.5">
-                {mode === 'form'
-                  ? editingId
-                    ? 'Edit Template'
-                    : 'Add New Template'
-                  : 'Template Manager'}
+                {portalTab === 'ambassadors'
+                  ? 'Student Ambassadors'
+                  : mode === 'form'
+                    ? editingId
+                      ? 'Edit Template'
+                      : 'Add New Template'
+                    : 'Template Manager'}
               </h1>
               <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                Upload compressed thumbnails and ZIP archives tailored to each category layout.
+                {portalTab === 'ambassadors'
+                  ? 'Assign one Student Ambassador per college (via ScholarDB) to verify campus freelancers.'
+                  : 'Upload compressed thumbnails and ZIP archives tailored to each category layout.'}
               </p>
             </div>
 
-            {mode === 'list' ? (
-              <button
-                type="button"
-                onClick={openAddForm}
-                className="px-5 py-2.5 rounded-lg bg-[#2f7572] hover:bg-[#245e5b] text-white text-sm font-semibold inline-flex items-center gap-2 shadow-sm transition-colors cursor-pointer"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Add Template</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('list');
-                  setEditingId(null);
-                }}
-                className="px-4 py-2 rounded-lg border border-[#cfe2df] hover:border-[#2f7572] bg-white text-sm font-medium text-slate-700 hover:text-[#2f7572] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-              >
-                <ArrowLeft className="w-4 h-4" />
-                <span>Back to Catalog</span>
-              </button>
-            )}
+            {portalTab === 'templates' &&
+              (mode === 'list' ? (
+                <button
+                  type="button"
+                  onClick={openAddForm}
+                  className="px-5 py-2.5 rounded-lg bg-[#2f7572] hover:bg-[#245e5b] text-white text-sm font-semibold inline-flex items-center gap-2 shadow-sm transition-colors cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Add Template</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('list');
+                    setEditingId(null);
+                  }}
+                  className="px-4 py-2 rounded-lg border border-[#cfe2df] hover:border-[#2f7572] bg-white text-sm font-medium text-slate-700 hover:text-[#2f7572] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  <span>Back to Catalog</span>
+                </button>
+              ))}
+          </div>
+
+          {/* Portal Section Tabs */}
+          <div className="mt-5 flex flex-wrap gap-2 border-t border-[#edf3f2] pt-4">
+            <button
+              type="button"
+              onClick={() => setPortalTab('templates')}
+              className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center gap-2 border transition-all cursor-pointer ${
+                portalTab === 'templates'
+                  ? 'bg-[#2f7572] border-[#2f7572] text-white shadow-sm'
+                  : 'bg-white border-[#dceae8] text-slate-700 hover:border-[#5cbdb9] hover:text-[#2f7572]'
+              }`}
+            >
+              <Layers className="w-4 h-4" />
+              <span>Store Templates</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setPortalTab('ambassadors')}
+              className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center gap-2 border transition-all cursor-pointer ${
+                portalTab === 'ambassadors'
+                  ? 'bg-[#2f7572] border-[#2f7572] text-white shadow-sm'
+                  : 'bg-white border-[#dceae8] text-slate-700 hover:border-[#5cbdb9] hover:text-[#2f7572]'
+              }`}
+            >
+              <GraduationCap className="w-4 h-4" />
+              <span>Add Student Ambassador</span>
+            </button>
           </div>
 
           {/* Summary Stat Strip */}
-          {mode === 'list' && (
+          {portalTab === 'templates' && mode === 'list' && (
             <div className="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-3">
               {[
                 { label: 'Total Templates', value: stats.total },
@@ -831,7 +867,9 @@ export default function DevPortalView({
 
       {/* Main Content */}
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
-        {mode === 'list' ? (
+        {portalTab === 'ambassadors' ? (
+          <AmbassadorManagerTab showToast={showToast} />
+        ) : mode === 'list' ? (
           <div className="space-y-5">
             {/* Category Filter Tabs + Search */}
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">

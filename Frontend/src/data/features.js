@@ -1,14 +1,14 @@
 export const WHY_CHOOSE_FYVORA = [
   {
     step: '01',
-    eyebrow: '01 · VERIFIED PEERS',
-    title: 'Verified University Peers',
+    eyebrow: '01 · VERIFIED STUDENTS',
+    title: 'Verified Students',
     description:
-      'Work with verified student creators across campuses—every profile displays college, branch, and academic year.',
+      'Work only with real, verified student creators across campuses—every freelancer is backed by their official Student ID card.',
     points: [
-      { label: 'Google Sign-In', text: 'Every student and creator logs in with a verified account.' },
-      { label: 'Academic Context', text: 'Profiles display college, stream, branch, and current year.' },
-      { label: 'Direct Peer Trust', text: 'Built around real campus collaboration with transparent ratings.' },
+      { label: 'Official ID Verification', text: 'Every freelancer is verified through their official college or university Student ID card.' },
+      { label: 'Genuine Campus Trust', text: 'Authentic, original projects are delivered directly by verified campus freelancers.' },
+      { label: 'Private & Transparent', text: 'ID cards stay locked in a private vault, while profiles show real college, branch, and year.' },
     ],
     image: '/images/features/why-01-peers.webp',
     imageAlt: 'Verified university student creators collaborating on campus',
@@ -30,27 +30,27 @@ export const WHY_CHOOSE_FYVORA = [
   {
     step: '03',
     eyebrow: '03 · INSTANT ACCESS',
-    title: 'One Hub, Zero Waiting',
+    title: 'Everything at One Place',
     description:
-      'Grab ready-to-edit resumes, presentation decks, portfolios, and coding kits in seconds—no starting from a blank page.',
+      'Find ready-to-edit resumes, presentation decks, portfolios, and coding kits in one place—no jumping between sites or starting from scratch.',
     points: [
-      { label: 'Ready-to-Edit Files', text: 'Editable graphic templates, PPT decks, portfolios, and DSA PDFs.' },
-      { label: 'Direct Free Downloads', text: 'Download free items straight from Product Details to My Product.' },
-      { label: 'Everything Saved', text: 'Access your downloaded kits, wishlist, and projects in one account.' },
+      { label: 'Ready-to-Edit Files', text: 'Editable graphic templates, PPT decks, portfolios, and DSA guides built for students.' },
+      { label: 'One-Click Free Downloads', text: 'Download free items in just one click—no extra steps or checkout wait.' },
+      { label: 'Saved in Your Account', text: 'Revisit all your saved products, downloads, wishlist, and projects anytime in your account section.' },
     ],
     image: '/images/features/why-03-deadlines.webp',
     imageAlt: 'Ready-to-edit presentation decks, resumes, and clean workspace',
   },
   {
     step: '04',
-    eyebrow: '04 · TESTED QUALITY',
-    title: 'Topper-Tested Resources',
+    eyebrow: '04 · REAL QUALITY',
+    title: 'Built by Real Students',
     description:
-      'Build faster with campus-built DSA sheets, custom AI models, and peer-reviewed project resources.',
+      'Practical templates, coding notes, and custom project builds made for real college work, hackathons, and placements.',
     points: [
-      { label: 'Structured Study Kits', text: 'Curated DSA notes, coding breakdowns, and placement-ready guides.' },
-      { label: 'Custom AI & Tech', text: 'Connect with student engineers for custom AI models and dev builds.' },
-      { label: 'One-Time Fair Ratings', text: 'Verified ratings help every student pick proven creators and kits.' },
+      { label: 'Practical Study Kits', text: 'Structured DSA notes, GD guides, and placement-ready decks.' },
+      { label: 'Custom Project Builds', text: 'Hire campus talent for design, websites, video, and AI builds.' },
+      { label: 'One-Time Fair Ratings', text: 'Each user can rate only once, keeping scores honest and real.' },
     ],
     image: '/images/features/why-04-resources.webp',
     imageAlt: 'Campus-built DSA sheets, notebooks, and AI models',

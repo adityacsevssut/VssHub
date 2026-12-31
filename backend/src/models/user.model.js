@@ -1,7 +1,7 @@
 import { query, withTransaction } from '../config/db.js';
 
 const PUBLIC_USER_COLUMNS = `
-  id, email, full_name, role, is_student,
+  id, email, full_name, role, is_student, ambassador_college,
   (student_id_storage_path IS NOT NULL) AS has_student_id,
   stream, college, branch, year_of_study,
   auth_provider, avatar_url, student_completed,
@@ -35,7 +35,7 @@ const UserModel = {
 
   async findAuthStateById(id) {
     const { rows } = await query(
-      `SELECT id, email, full_name, role, is_active, token_version
+      `SELECT id, email, full_name, role, ambassador_college, is_active, token_version
        FROM users
        WHERE id = $1
        LIMIT 1`,

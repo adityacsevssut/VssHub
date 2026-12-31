@@ -11,6 +11,7 @@ import {
   Star,
 } from 'lucide-react';
 import BackButton from '@/components/common/BackButton';
+import VerifiedBadge from '@/components/common/VerifiedBadge';
 import {
   normalizePortfolioUrl,
   parseHostelInfo,
@@ -190,8 +191,11 @@ export default function FreelancerDetailsView({
 
               <div className="min-w-0 space-y-1.5">
                 <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1.5">
-                  <h1 className="text-2xl sm:text-[26px] font-bold text-slate-900 leading-tight">
-                    {freelancer.name}
+                  <h1 className="text-2xl sm:text-[26px] font-bold text-slate-900 leading-tight inline-flex items-center gap-2">
+                    <span>{freelancer.name}</span>
+                    {(freelancer.isVerified || freelancer.verificationStatus === 'verified') && (
+                      <VerifiedBadge />
+                    )}
                   </h1>
                   {allDomainBadges.map((dom) => (
                     <span

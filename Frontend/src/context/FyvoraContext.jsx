@@ -1341,6 +1341,21 @@ export function FyvoraProvider({ children }) {
     pushRoute('/dev-portal');
   };
 
+  const openAmbassadorPortalPage = () => {
+    if (!currentUser) {
+      openLoginPage('login', '/ambassador');
+      return;
+    }
+    if (currentUser.role !== 'ambassador') {
+      showToast('Student Ambassador access required.');
+      return;
+    }
+    setBagOpen(false);
+    setMobileMenuOpen(false);
+    setAccountMenuOpen(false);
+    pushRoute('/ambassador');
+  };
+
   // Direct Real ZIP Download for Free items (via /products/:id/download) & Paid Library Items (via /users/me/products/:id/download)
   const triggerDirectZipUrlDownload = (downloadUrl, fileName) => {
     if (typeof window === 'undefined' || !downloadUrl) return;
@@ -1857,7 +1872,7 @@ export function FyvoraProvider({ children }) {
       telegramUrl: selectedFreelancer.telegramUrl || '',
       linkedinUrl: selectedFreelancer.linkedinUrl || '',
       studentEmail: (currentUser.email || '').toLowerCase(),
-      studentName: currentUser.name || 'Student',
+      studentName: currentUser.name || 'User',
       projectTitle: cleanedTitle,
       requirement: hireMessage.trim(),
       createdAt: new Date().toLocaleDateString('en-IN', {
@@ -2121,6 +2136,12 @@ export function FyvoraProvider({ children }) {
   };
 
   const mergeBackendUser = (apiUser) => {
+    if (apiUser?.role === 'ambassador') {
+      return {
+        ...apiUser,
+        authSource: 'backend',
+      };
+    }
     const normalizedEmail = (apiUser?.email || '').trim().toLowerCase();
     const matchedFreelancer = freelancers.find(
       (f) => f.ownerEmail && f.ownerEmail === normalizedEmail
@@ -2154,7 +2175,13 @@ export function FyvoraProvider({ children }) {
       saveJsonStorage('fyvora_current_user', signedInUser);
       setAuthForm((prev) => ({ ...prev, password: '' }));
       showToast(`Signed in as ${signedInUser.name}`);
-      finalizePostAuth();
+      if (signedInUser.role === 'ambassador') {
+        setAuthModalOpen(false);
+        setAuthModalRedirect(null);
+        pushRoute('/ambassador');
+      } else {
+        finalizePostAuth();
+      }
     } catch (err) {
       showToast(err?.message || 'Unable to sign in. Please try again.');
     } finally {
@@ -2858,6 +2885,13 @@ export function FyvoraProvider({ children }) {
       }
 
       setFreelancers((prev) => {
+        if (cardProfile.verificationStatus !== 'verified') {
+          return prev.filter(
+            (f) =>
+              f.id !== cardProfile.id &&
+              !(f.ownerEmail && f.ownerEmail === normalizedEmail)
+          );
+        }
         const existsIdx = prev.findIndex(
           (f) =>
             f.id === cardProfile.id ||
@@ -2908,9 +2942,9 @@ export function FyvoraProvider({ children }) {
       setCurrentUser(updatedUser);
       saveJsonStorage('fyvora_current_user', updatedUser);
       showToast(
-        currentUser.role === 'freelancer'
+        cardProfile.verificationStatus === 'verified'
           ? 'Freelancer profile updated'
-          : 'Registered as Freelancer! Account Type updated'
+          : 'Submitted! Your account is under verification.'
       );
     } catch (err) {
       showToast(
@@ -3151,7 +3185,8 @@ export function FyvoraProvider({ children }) {
       pathname.startsWith('/my-product') ||
       pathname.startsWith('/my-projects') ||
       pathname.startsWith('/wishlist') ||
-      pathname.startsWith('/dev-portal')
+      pathname.startsWith('/dev-portal') ||
+      pathname.startsWith('/ambassador')
     ) {
       pushRoute('/');
     }
@@ -3172,6 +3207,7 @@ export function FyvoraProvider({ children }) {
   const isMyProductRoute = pathname.startsWith('/my-product');
   const isMyProjectsRoute = pathname.startsWith('/my-projects');
   const isDevPortalRoute = pathname.startsWith('/dev-portal');
+  const isAmbassadorRoute = pathname.startsWith('/ambassador');
   const isPreviewRoute = pathname.startsWith('/preview');
 
   const showNavbar = isHomeRoute;
@@ -3184,6 +3220,7 @@ export function FyvoraProvider({ children }) {
     !isMyProductRoute &&
     !isMyProjectsRoute &&
     !isDevPortalRoute &&
+    !isAmbassadorRoute &&
     !isProductRoute &&
     !isPreviewRoute &&
     currentUser &&
@@ -3330,6 +3367,7 @@ export function FyvoraProvider({ children }) {
     openFreelancersChatPage,
     openAboutPage,
     openDevPortalPage,
+    openAmbassadorPortalPage,
     toggleWishlist,
     downloadFreeProduct,
     addToCart,
@@ -3385,6 +3423,7 @@ export function FyvoraProvider({ children }) {
             openFreelancersChatPage={openFreelancersChatPage}
             openAboutPage={openAboutPage}
             openDevPortalPage={openDevPortalPage}
+            openAmbassadorPortalPage={openAmbassadorPortalPage}
             openCategoryPage={openCategoryPage}
             openCustomTemplatePage={openCustomTemplatePage}
             openFreelancerDetailsPage={openFreelancerDetailsPage}

@@ -7,6 +7,7 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
+  Clock,
   ExternalLink,
   GraduationCap,
   IdCard,
@@ -19,9 +20,11 @@ import {
   Upload,
   User,
   X,
+  XCircle,
 } from 'lucide-react';
 import BackButton from '@/components/common/BackButton';
 import FreelancerCard from '@/components/common/FreelancerCard';
+import VerifiedBadge from '@/components/common/VerifiedBadge';
 import {
   FREELANCER_DOMAIN_OPTIONS,
   FREELANCER_RESPONSE_OPTIONS,
@@ -237,11 +240,15 @@ export default function ManageAccountView({
     });
   };
 
-  const fieldLabelClass = 'block text-[13px] font-semibold text-slate-700 mb-1.5';
-  const inputBoxClass =
-    'w-full px-3.5 py-2.5 rounded-lg border border-[#cfe2df] bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#2f7572] focus:ring-2 focus:ring-[#2f7572]/10 transition-all';
-  const selectBoxClass =
-    'w-full appearance-none px-3.5 py-2.5 pr-9 rounded-lg border border-[#cfe2df] bg-white text-sm text-slate-900 focus:outline-none focus:border-[#2f7572] focus:ring-2 focus:ring-[#2f7572]/10 transition-all cursor-pointer';
+  const fieldLabelClass =
+    'block text-[12px] font-semibold text-slate-700 mb-1.5 tracking-[0.01em]';
+  const inputBaseStyle =
+    'w-full px-3.5 rounded-md border border-slate-300/90 bg-[#fafbfb] text-sm text-slate-900 placeholder:text-slate-400/90 shadow-[inset_0_1px_1px_rgba(15,23,42,0.035)] hover:border-slate-400 hover:bg-white focus:bg-white focus:outline-none focus:border-[#1f4f4d] focus:shadow-[0_0_0_3px_rgba(31,79,77,0.09)] transition-all duration-150';
+  const inputBoxClass = `${inputBaseStyle} h-[42px] py-2`;
+  const textareaBoxClass = `${inputBaseStyle} py-2.5 leading-relaxed`;
+  const selectBoxClass = `${inputBaseStyle} h-[42px] py-2 pr-9 appearance-none cursor-pointer`;
+  const primaryBtnClass =
+    'px-5 py-2.5 rounded-md bg-[#1f4f4d] hover:bg-[#173d3b] active:bg-[#12302f] border border-[#183d3b] text-white text-sm font-medium tracking-[0.01em] shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_1px_2px_rgba(15,23,42,0.18)] inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed';
 
   const primaryRoleEntry = visibleRoleEntries[0] || createBlankRoleEntry();
   const primaryDomainOpt = getFreelancerDomainOption(primaryRoleEntry.domain);
@@ -446,22 +453,22 @@ export default function ManageAccountView({
         : 'Pending Setup';
 
   return (
-    <main className="flex-1 py-8 sm:py-12 px-4 bg-[#f7faf9]">
+    <main className="flex-1 py-8 sm:py-12 px-4 bg-[#f5f6f6]">
       <div className="max-w-4xl mx-auto space-y-6">
         {/* Top Navigation & Account Status Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <BackButton onClick={() => goHome()} label={backLabel} variant="box" />
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-[#cfe2df] bg-white text-xs font-semibold text-[#2f7572]">
-              <span className="w-2 h-2 rounded-full bg-[#5cbdb9]" />
-              Account Type : {accountTypeLabel}
+            <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md border border-slate-300 bg-white text-xs font-medium text-slate-700">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#1f4f4d]" />
+              Account: <strong className="font-semibold text-slate-900">{accountTypeLabel}</strong>
             </span>
 
             <button
               type="button"
               onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-[#f2cfd7] bg-[#fffafb] hover:bg-[#fbe3e8]/60 hover:border-[#df9aa9] text-xs font-semibold text-[#9f2d46] shadow-sm transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-slate-300 bg-white hover:border-rose-300 hover:bg-rose-50 text-xs font-medium text-rose-700 transition-colors cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5" />
               Log Out
@@ -469,15 +476,18 @@ export default function ManageAccountView({
           </div>
         </div>
 
-        {/* Classic Account Summary Card */}
-        <div className="bg-white border border-[#dceae8] rounded-xl p-5 sm:p-6 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5 min-w-0">
-            <div className="w-12 h-12 rounded-full bg-[#ebf6f5] border border-[#cde4e1] text-[#2f7572] flex items-center justify-center shrink-0">
-              <User className="w-5 h-5" strokeWidth={1.75} />
+        {/* Classic Account Summary Strip */}
+        <div className="bg-white border border-slate-200 rounded-md p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-4 min-w-0">
+            <div className="w-11 h-11 rounded-md bg-slate-100 border border-slate-200 text-slate-700 flex items-center justify-center shrink-0">
+              <User className="w-5 h-5" strokeWidth={1.6} />
             </div>
             <div className="min-w-0">
-              <h1 className="text-lg sm:text-xl font-bold text-slate-900 break-words">
-                {currentUser.name}
+              <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight inline-flex items-center gap-1.5 break-words">
+                <span>{currentUser.name}</span>
+                {currentUser.freelancerProfile?.verificationStatus === 'verified' && (
+                  <VerifiedBadge />
+                )}
               </h1>
               <p className="text-xs sm:text-sm text-slate-500 truncate">
                 {currentUser.email}
@@ -486,73 +496,75 @@ export default function ManageAccountView({
           </div>
           <div className="text-xs font-medium">
             {isSavedStudent ? (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#ebf6f5] border border-[#cfe2df] text-[#2f7572] font-semibold">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#2f7572]" />
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 font-medium">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />
                 Your Student Account is Ready
               </span>
             ) : isSavedNonStudent ? (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#f4f9f8] border border-[#dceae8] text-slate-700 font-semibold">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#2f7572]" />
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-slate-100 border border-slate-200 text-slate-700 font-medium">
+                <CheckCircle2 className="w-3.5 h-3.5 text-slate-600" />
                 Non-Student Account · Store Active
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#fdf2f4] border border-[#f3d4dc] text-[#8d2940] font-semibold">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-amber-50 border border-amber-200 text-amber-800 font-medium">
                 <AlertCircle className="w-3.5 h-3.5" />
-                Complete Step 1 Below to Unlock Store
+                Complete Step 1 Below
               </span>
             )}
           </div>
         </div>
 
         {/* SECTION 1: BASIC ACCOUNT / STUDENT VERIFICATION */}
-        <section className="bg-white border border-[#dceae8] rounded-xl p-6 sm:p-8 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-          <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[#edf3f2]">
+        <section className="bg-white border border-slate-200 rounded-md p-6 sm:p-8">
+          <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-200">
             <div>
-              <h2 className="text-lg sm:text-xl font-bold text-slate-900">
+              <h2 className="text-lg font-bold text-slate-900 tracking-tight">
                 Basic Account Information
               </h2>
               <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                First confirm whether you are a student. Only student accounts can register as a freelancer.
+                Confirm whether you are a student. Only student accounts can register as a freelancer.
               </p>
             </div>
             {currentUser.studentCompleted && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-[#ebf6f5] border border-[#cde4e1] text-xs font-semibold text-[#2f7572]">
-                <Check className="w-3.5 h-3.5" />
-                Completed
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-slate-200 bg-slate-50 text-xs font-medium text-slate-700">
+                <Check className="w-3.5 h-3.5 text-emerald-700" />
+                Saved
               </span>
             )}
           </div>
 
           <form onSubmit={handleSaveStudentInfo} className="mt-6 space-y-6">
-            {/* Step 1: Are you a Student? */}
+            {/* Step 1: Classic Radio Choice */}
             <div className="space-y-3">
-              <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#2f7572]">
-                Step 1 · Are you a Student?
+              <p className="text-xs font-semibold text-slate-700">
+                1. Are you a Student?
               </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <button
                   type="button"
                   onClick={() =>
                     setStudentForm((p) => ({ ...p, isStudent: true }))
                   }
                   aria-pressed={studentForm.isStudent === true}
-                  className={`p-4 rounded-xl border text-left transition-all cursor-pointer flex items-start gap-3 ${
+                  className={`p-4 rounded-md border text-left transition-colors cursor-pointer flex items-start gap-3 ${
                     studentForm.isStudent === true
-                      ? 'border-[#2f7572] bg-[#ebf6f5]/75 ring-2 ring-[#2f7572]/15'
-                      : 'border-[#dceae8] bg-white hover:border-[#5cbdb9]'
+                      ? 'border-[#1f4f4d] bg-[#f4f8f7]'
+                      : 'border-slate-300 bg-white hover:border-slate-400'
                   }`}
                 >
                   <span
-                    className={`mt-0.5 w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border ${
+                    className={`mt-0.5 w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
                       studentForm.isStudent === true
-                        ? 'bg-[#2f7572] border-[#2f7572] text-white'
-                        : 'bg-[#f4f9f8] border-[#dceae8] text-[#2f7572]'
+                        ? 'border-[#1f4f4d]'
+                        : 'border-slate-400'
                     }`}
                   >
-                    <GraduationCap className="w-4 h-4" />
+                    {studentForm.isStudent === true && (
+                      <span className="w-2 h-2 rounded-full bg-[#1f4f4d]" />
+                    )}
                   </span>
                   <div className="min-w-0">
-                    <p className="text-sm font-bold text-slate-900">
+                    <p className="text-sm font-semibold text-slate-900">
                       Yes, I&apos;m a Student
                     </p>
                     <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
@@ -572,31 +584,33 @@ export default function ManageAccountView({
                     setStudentForm((p) => ({ ...p, isStudent: false }));
                   }}
                   aria-pressed={studentForm.isStudent === false}
-                  className={`p-4 rounded-xl border text-left transition-all flex items-start gap-3 ${
+                  className={`p-4 rounded-md border text-left transition-colors flex items-start gap-3 ${
                     isActiveFreelancer
                       ? 'border-slate-200 bg-slate-50 opacity-60 cursor-not-allowed'
                       : studentForm.isStudent === false
-                        ? 'border-[#2f7572] bg-[#ebf6f5]/75 ring-2 ring-[#2f7572]/15 cursor-pointer'
-                        : 'border-[#dceae8] bg-white hover:border-[#5cbdb9] cursor-pointer'
+                        ? 'border-[#1f4f4d] bg-[#f4f8f7] cursor-pointer'
+                        : 'border-slate-300 bg-white hover:border-slate-400 cursor-pointer'
                   }`}
                 >
                   <span
-                    className={`mt-0.5 w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border ${
+                    className={`mt-0.5 w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
                       studentForm.isStudent === false
-                        ? 'bg-[#2f7572] border-[#2f7572] text-white'
-                        : 'bg-[#f4f9f8] border-[#dceae8] text-slate-600'
+                        ? 'border-[#1f4f4d]'
+                        : 'border-slate-400'
                     }`}
                   >
-                    <User className="w-4 h-4" />
+                    {studentForm.isStudent === false && (
+                      <span className="w-2 h-2 rounded-full bg-[#1f4f4d]" />
+                    )}
                   </span>
                   <div className="min-w-0">
-                    <p className="text-sm font-bold text-slate-900">
+                    <p className="text-sm font-semibold text-slate-900">
                       No, I&apos;m not a Student
                     </p>
                     <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
                       {isActiveFreelancer
                         ? 'Locked while you have an active freelancer profile.'
-                        : 'Enter name only. Store access enabled; cannot register as freelancer.'}
+                        : 'Enter name only. Store access enabled; cannot become a freelancer.'}
                     </p>
                   </div>
                 </button>
@@ -604,8 +618,8 @@ export default function ManageAccountView({
             </div>
 
             {studentForm.isStudent === null && (
-              <div className="p-4 rounded-lg border border-dashed border-[#cde4e1] bg-[#fafdfd] text-xs sm:text-sm text-slate-600">
-                Select <strong>Yes, I&apos;m a Student</strong> or <strong>No, I&apos;m not a Student</strong> above to fill your details.
+              <div className="p-3.5 rounded-md border border-slate-200 bg-slate-50 text-xs sm:text-sm text-slate-600">
+                Choose an option above to fill out your account details.
               </div>
             )}
 
@@ -633,7 +647,7 @@ export default function ManageAccountView({
                 <div className="p-3.5 rounded-lg border border-[#e5eeee] bg-[#f7faf9] flex items-start gap-2.5 text-xs text-slate-600">
                   <Lock className="w-4 h-4 text-[#2f7572] shrink-0 mt-0.5" />
                   <span>
-                    Non-student accounts can browse, download free resources, and purchase from Fyvora Store. Only student accounts can register as freelancers.
+                    Non-student accounts can use the Fyvora Store and send project requests to freelancers. Only Student Accounts can register as freelancers.
                   </span>
                 </div>
               </div>
@@ -899,26 +913,28 @@ export default function ManageAccountView({
             )}
 
             {studentForm.isStudent !== null && (
-              <div className="pt-4 border-t border-[#edf3f2] flex flex-wrap items-center justify-between gap-3">
+              <div className="pt-5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
                 <p className="text-xs text-slate-500">
                   {studentForm.isStudent
-                    ? 'You can purchase templates and apply as a freelancer immediately after saving.'
-                    : 'You can browse, download, and buy from the Store immediately after saving.'}
+                    ? 'You can use the Store and apply as a freelancer after saving.'
+                    : 'You can use the Store and request freelancers after saving.'}
                 </p>
                 <button
                   type="submit"
                   disabled={studentSaving}
-                  className="px-5 py-2.5 rounded-lg bg-[#2f7572] hover:bg-[#245e5b] text-white text-sm font-semibold shadow-sm inline-flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                  className={primaryBtnClass}
                 >
                   {studentSaving && <Loader2 className="w-4 h-4 animate-spin" />}
                   <span>
-                    {studentForm.isStudent
-                      ? isSavedStudent
-                        ? 'Update Student Information'
-                        : 'Save Student Information'
-                      : isSavedNonStudent
-                        ? 'Update Account Name'
-                        : 'Save Account Details'}
+                    {studentSaving
+                      ? 'Saving...'
+                      : studentForm.isStudent
+                        ? isSavedStudent
+                          ? 'Update Student Information'
+                          : 'Save Student Information'
+                        : isSavedNonStudent
+                          ? 'Update Account Name'
+                          : 'Save Account Details'}
                   </span>
                 </button>
               </div>
@@ -927,21 +943,21 @@ export default function ManageAccountView({
         </section>
 
         {/* SECTION 2: WANT TO BE A FREELANCER? */}
-        <section className="bg-white border border-[#dceae8] rounded-xl p-6 sm:p-8 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-          <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[#edf3f2]">
+        <section className="bg-white border border-slate-200 rounded-md p-6 sm:p-8">
+          <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-200">
             <div>
-              <h2 className="text-lg sm:text-xl font-bold text-slate-900">
+              <h2 className="text-lg font-bold text-slate-900 tracking-tight">
                 {isActiveFreelancer
                   ? 'Freelancer Profile'
                   : 'Want to be a Freelancer?'}
               </h2>
               <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                Verify your Student ID, choose up to 4 roles, and set individual prices for each service.
+                Upload your Student ID, add up to 4 roles, and set individual prices for each service.
               </p>
             </div>
             {isActiveFreelancer && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-[#fbe3e8] text-[#2f7572] text-xs font-semibold">
-                Active Freelancer · {roleCount} {roleCount === 1 ? 'Role' : 'Roles'}
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-slate-200 bg-slate-50 text-slate-700 text-xs font-medium">
+                {roleCount} {roleCount === 1 ? 'Role' : 'Roles'} Configured
               </span>
             )}
           </div>
@@ -950,7 +966,7 @@ export default function ManageAccountView({
             <div className="mt-5 p-4 rounded-lg border border-[#ebd2d6] bg-[#fffafb] flex items-start gap-3 text-xs sm:text-sm text-rose-800">
               <Lock className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
               <span>
-                Only <strong>Student Accounts</strong> can register as a freelancer on Fyvora. Your non-student account can still browse, download, and buy from the Store.
+                Only <strong>Student Accounts</strong> can register as a freelancer on Fyvora. Your non-student account can still use the <strong>Store</strong> and <strong>request freelancers for projects</strong>.
               </span>
             </div>
           ) : !isSavedStudent ? (
@@ -962,6 +978,61 @@ export default function ManageAccountView({
             </div>
           ) : (
             <form onSubmit={handleRegisterFreelancer} className="mt-6 space-y-8">
+              {/* Freelancer Verification Status Banner */}
+              {currentUser.freelancerProfile && (() => {
+                const vStatus =
+                  currentUser.freelancerProfile.verificationStatus || 'pending';
+                const vNote = currentUser.freelancerProfile.verificationNote || '';
+
+                if (vStatus === 'verified') {
+                  return (
+                    <div className="p-4 rounded-md border border-emerald-200 bg-emerald-50/70 flex items-start gap-3">
+                      <div className="min-w-0">
+                        <h3 className="text-sm sm:text-base font-bold text-emerald-950 inline-flex items-center gap-1.5">
+                          <span>Your freelancer account is ready</span>
+                          <VerifiedBadge title="Verified Freelancer" />
+                        </h3>
+                        <p className="text-xs text-emerald-800 mt-0.5">
+                          Verified by your college Student Ambassador. Your profile is live across Fyvora.
+                        </p>
+                      </div>
+                    </div>
+                  );
+                }
+
+                if (vStatus === 'rejected') {
+                  return (
+                    <div className="p-4 sm:p-5 rounded-xl border border-rose-200 bg-rose-50/90 flex items-start gap-3">
+                      <XCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+                      <div className="min-w-0 space-y-1">
+                        <h3 className="text-sm sm:text-base font-bold text-rose-900">
+                          Verification Rejected — Please Update & Resubmit
+                        </h3>
+                        <p className="text-xs text-rose-800">
+                          {vNote
+                            ? `Ambassador note: ${vNote}`
+                            : 'Please double-check your Student ID photo and profile details below, then save again to request re-verification.'}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                }
+
+                return (
+                  <div className="p-4 sm:p-5 rounded-xl border border-amber-200 bg-amber-50/90 flex items-start gap-3">
+                    <Clock className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                    <div className="min-w-0">
+                      <h3 className="text-sm sm:text-base font-bold text-amber-900">
+                        Your account is under verification
+                      </h3>
+                      <p className="text-xs text-amber-800 mt-0.5">
+                        Your Student Ambassador at <strong>{currentUser.college}</strong> is reviewing your Student ID and profile details. Once approved, your profile will go live with a green verified badge.
+                      </p>
+                    </div>
+                  </div>
+                );
+              })()}
+
               {/* Read-only Student Identity Ledger */}
               <div className="px-4 py-3 rounded-lg bg-[#f6fbfa] border border-[#dfecea] grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                 <div>
@@ -1292,7 +1363,7 @@ export default function ManageAccountView({
                                         {svc.name}
                                       </span>
                                       <div className="flex items-center gap-2 shrink-0">
-                                        <div className="flex rounded-lg border border-[#cfe2df] bg-white focus-within:border-[#2f7572] focus-within:ring-2 focus-within:ring-[#2f7572]/10 overflow-hidden w-36">
+                                        <div className="flex h-[38px] rounded-md border border-slate-300/90 bg-[#fafbfb] hover:border-slate-400 hover:bg-white focus-within:bg-white focus-within:border-[#1f4f4d] focus-within:shadow-[0_0_0_3px_rgba(31,79,77,0.09)] shadow-[inset_0_1px_1px_rgba(15,23,42,0.035)] overflow-hidden w-36 transition-all duration-150">
                                           <span className="px-2.5 py-1.5 bg-[#f4f9f8] border-r border-[#dceae8] text-xs font-semibold text-slate-600 select-none">
                                             ₹
                                           </span>
@@ -1660,7 +1731,7 @@ export default function ManageAccountView({
                       setFreelancerForm((p) => ({ ...p, bio: e.target.value }))
                     }
                     placeholder="Write briefly about your past projects, tools you use, and how students can work with you..."
-                    className={`${inputBoxClass} resize-y`}
+                    className={`${textareaBoxClass} resize-y`}
                   />
                 </div>
 
@@ -1736,9 +1807,9 @@ export default function ManageAccountView({
                       return (
                         <div
                           key={idx}
-                          className="flex rounded-lg border border-[#cfe2df] bg-white focus-within:border-[#2f7572] focus-within:ring-2 focus-within:ring-[#2f7572]/10 transition-all overflow-hidden"
+                          className="flex h-[42px] rounded-md border border-slate-300/90 bg-[#fafbfb] hover:border-slate-400 hover:bg-white focus-within:bg-white focus-within:border-[#1f4f4d] focus-within:shadow-[0_0_0_3px_rgba(31,79,77,0.09)] shadow-[inset_0_1px_1px_rgba(15,23,42,0.035)] transition-all duration-150 overflow-hidden"
                         >
-                          <span className="px-2.5 py-2.5 bg-[#f7fbfa] border-r border-[#e5efed] text-xs font-semibold text-slate-500 tabular-nums select-none shrink-0">
+                          <span className="px-2.5 inline-flex items-center bg-slate-100/90 border-r border-slate-200 text-xs font-semibold text-slate-500 tabular-nums select-none shrink-0">
                             0{idx + 1}
                           </span>
                           <input
@@ -1753,7 +1824,7 @@ export default function ManageAccountView({
                               })
                             }
                             placeholder={isReq ? 'Required skill *' : 'Optional skill'}
-                            className="w-full px-3 py-2 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                            className="w-full px-3 bg-transparent text-sm text-slate-900 placeholder:text-slate-400/90 focus:outline-none"
                           />
                         </div>
                       );
@@ -1777,9 +1848,9 @@ export default function ManageAccountView({
                       return (
                         <div
                           key={idx}
-                          className="flex rounded-lg border border-[#cfe2df] bg-white focus-within:border-[#2f7572] focus-within:ring-2 focus-within:ring-[#2f7572]/10 transition-all overflow-hidden"
+                          className="flex h-[42px] rounded-md border border-slate-300/90 bg-[#fafbfb] hover:border-slate-400 hover:bg-white focus-within:bg-white focus-within:border-[#1f4f4d] focus-within:shadow-[0_0_0_3px_rgba(31,79,77,0.09)] shadow-[inset_0_1px_1px_rgba(15,23,42,0.035)] transition-all duration-150 overflow-hidden"
                         >
-                          <span className="px-2.5 py-2.5 bg-[#f7fbfa] border-r border-[#e5efed] text-xs font-semibold text-slate-500 tabular-nums select-none shrink-0">
+                          <span className="px-2.5 inline-flex items-center bg-slate-100/90 border-r border-slate-200 text-xs font-semibold text-slate-500 tabular-nums select-none shrink-0">
                             0{idx + 1}
                           </span>
                           <input
@@ -1796,7 +1867,7 @@ export default function ManageAccountView({
                             placeholder={
                               isReq ? 'Required achievement *' : 'Optional achievement'
                             }
-                            className="w-full px-3 py-2 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                            className="w-full px-3 bg-transparent text-sm text-slate-900 placeholder:text-slate-400/90 focus:outline-none"
                           />
                         </div>
                       );
@@ -1805,11 +1876,13 @@ export default function ManageAccountView({
                 </div>
               </div>
 
-              <div className="pt-5 border-t border-[#edf3f2] flex flex-wrap items-center justify-between gap-3">
+              <div className="pt-5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
                 <p className="text-xs text-slate-500">
-                  {freelancerForm.hasStudentId
-                    ? `Your profile appears across all ${roleCount} selected ${roleCount === 1 ? 'domain' : 'domains'} immediately.`
-                    : 'Upload your Student ID card in Step 1 above before submitting.'}
+                  {!freelancerForm.hasStudentId
+                    ? 'Upload your Student ID card in Step 1 above before submitting.'
+                    : currentUser.freelancerProfile?.verificationStatus === 'verified'
+                      ? `Updates reflect across all ${roleCount} selected ${roleCount === 1 ? 'domain' : 'domains'}.`
+                      : `Submitted to your college Student Ambassador for verification (${roleCount} ${roleCount === 1 ? 'domain' : 'domains'}).`}
                 </p>
                 <button
                   type="submit"
@@ -1819,13 +1892,17 @@ export default function ManageAccountView({
                     roleBannerUploadingIdx !== null ||
                     studentIdUploading
                   }
-                  className="px-6 py-2.5 rounded-lg bg-[#2f7572] hover:bg-[#245e5b] text-white text-sm font-semibold shadow-sm inline-flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                  className={primaryBtnClass}
                 >
                   {freelancerSaving && <Loader2 className="w-4 h-4 animate-spin" />}
                   <span>
-                    {isActiveFreelancer
-                      ? 'Update Freelancer Profile'
-                      : 'Register as a Freelancer'}
+                    {freelancerSaving
+                      ? isActiveFreelancer
+                        ? 'Updating...'
+                        : 'Submitting...'
+                      : isActiveFreelancer
+                        ? 'Update Freelancer Profile'
+                        : 'Submit for Verification'}
                   </span>
                 </button>
               </div>
@@ -1835,7 +1912,7 @@ export default function ManageAccountView({
 
         {/* Classic Account Password Section */}
         {currentUser.authSource === 'backend' && (
-          <section className="bg-white border border-[#dceae8] rounded-xl px-5 py-5 sm:px-6 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-wrap items-center justify-between gap-4">
+          <section className="bg-white border border-slate-200 rounded-md px-5 py-5 sm:px-6 flex flex-wrap items-center justify-between gap-4">
             <div className="min-w-0">
               <h2 className="text-sm sm:text-base font-semibold text-slate-900">
                 Email Login Password
@@ -1847,14 +1924,14 @@ export default function ManageAccountView({
               </p>
             </div>
             {currentUser.hasPassword ? (
-              <span className="inline-flex items-center px-3 py-1 rounded-md border border-[#cfe2df] bg-[#fafdfd] text-xs font-semibold text-[#2f7572]">
+              <span className="inline-flex items-center px-3 py-1 rounded-md border border-slate-200 bg-slate-50 text-xs font-medium text-slate-700">
                 Active
               </span>
             ) : (
               <button
                 type="button"
                 onClick={() => openSetPasswordModal?.()}
-                className="px-4 py-2 rounded-lg bg-[#2f7572] hover:bg-[#245e5b] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+                className={primaryBtnClass}
               >
                 Set Password
               </button>
@@ -1863,7 +1940,7 @@ export default function ManageAccountView({
         )}
 
         {/* Classic Account Deletion Section (Bottom of Manage Your Account) */}
-        <section className="bg-white border border-[#ebd2d6] rounded-xl px-5 py-5 sm:px-6 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-4">
+        <section className="bg-white border border-rose-200 rounded-md px-5 py-5 sm:px-6 space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0 max-w-2xl">
               <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-rose-600">
@@ -1938,7 +2015,7 @@ export default function ManageAccountView({
                   value={deleteConfirmText}
                   onChange={(e) => setDeleteConfirmText(e.target.value)}
                   placeholder="Type DELETE"
-                  className="w-full sm:w-56 px-3.5 py-2 rounded-lg border border-rose-200 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-rose-400"
+                  className="w-full sm:w-56 h-[40px] px-3.5 rounded-md border border-rose-300/90 bg-[#fffdfd] text-sm text-slate-900 placeholder:text-slate-400 shadow-[inset_0_1px_1px_rgba(15,23,42,0.03)] hover:border-rose-400 focus:bg-white focus:outline-none focus:border-rose-500 focus:shadow-[0_0_0_3px_rgba(225,29,72,0.09)] transition-all duration-150"
                 />
                 <div className="flex items-center gap-2">
                   <button
