@@ -1,9 +1,10 @@
 'use client';
 
 import React from 'react';
-import { Check, SlidersHorizontal, Users } from 'lucide-react';
+import { Check, Loader2, SlidersHorizontal, Users } from 'lucide-react';
 import BackButton from '@/components/common/BackButton';
 import FreelancerCard from '@/components/common/FreelancerCard';
+import { FreelancerGigCardSkeleton } from '@/components/common/SkeletonCards';
 
 const EMPTY_CUSTOM_TEXT = {
   'graphic-design': 'This graphic design service will be available very shortly.',
@@ -26,6 +27,11 @@ export default function CustomTemplatePageView({
   toggleCustomTemplateFilter,
   totalServiceFreelancers = 0,
   displayedCustomFreelancers,
+  isLoading = false,
+  isLoadingMore = false,
+  hasMore = false,
+  loadedCount = 0,
+  onLoadMore,
   isFreelancerAccount = false,
   freelancerChatBlockedMsg = "You are a freelancer, so you can't communicate with freelancers. Make a student account to chat.",
   showToast,
@@ -221,7 +227,7 @@ export default function CustomTemplatePageView({
         )}
 
         {/* Classic Freelancer Cards Grid */}
-        {totalServiceFreelancers === 0 ? (
+        {isLoading ? null : totalServiceFreelancers === 0 ? (
           <div className="bg-white border border-[#dceae8] rounded-2xl px-6 py-16 sm:py-20 text-center space-y-4">
             <div className="mx-auto w-12 h-12 rounded-full bg-[#f4f9f8] border border-[#dceae8] text-[#2f7572] flex items-center justify-center">
               <Users className="w-5 h-5" strokeWidth={1.8} />
@@ -277,6 +283,39 @@ export default function CustomTemplatePageView({
                 </div>
               );
             })}
+            {isLoadingMore &&
+              [0, 1, 2].map((n) => (
+                <FreelancerGigCardSkeleton key={`more-fl-skel-${n}`} />
+              ))}
+          </div>
+        )}
+
+        {isLoading && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {[0, 1, 2, 3, 4, 5].map((n) => (
+              <FreelancerGigCardSkeleton key={`init-fl-skel-${n}`} />
+            ))}
+          </div>
+        )}
+
+        {!isLoading && hasMore && (
+          <div className="mt-8 flex flex-col items-center gap-2">
+            <button
+              type="button"
+              disabled={isLoadingMore}
+              onClick={() => onLoadMore?.()}
+              className="px-6 py-2.5 rounded-md bg-[#1f4f4d] hover:bg-[#173d3b] border border-[#183d3b] text-white text-sm font-medium shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_1px_2px_rgba(15,23,42,0.16)] inline-flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-60"
+            >
+              {isLoadingMore && <Loader2 className="w-4 h-4 animate-spin" />}
+              <span>
+                {isLoadingMore
+                  ? 'Loading More Freelancers...'
+                  : `Load More Freelancers (${Math.max(0, totalServiceFreelancers - loadedCount)} remaining)`}
+              </span>
+            </button>
+            <p className="text-xs text-slate-500 tabular-nums">
+              Showing {loadedCount} of {totalServiceFreelancers} freelancers
+            </p>
           </div>
         )}
       </div>

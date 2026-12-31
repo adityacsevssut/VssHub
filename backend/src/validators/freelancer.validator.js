@@ -95,6 +95,8 @@ const telegramUrlSchema = z
 export const listFreelancersQuerySchema = {
   query: z.object({
     category: z.enum(ALLOWED_CATEGORY_IDS).optional(),
+    limit: z.coerce.number().int().min(1).max(50).optional().default(10),
+    offset: z.coerce.number().int().min(0).max(10000).optional().default(0),
   }),
 };
 
@@ -185,10 +187,52 @@ export const upsertFreelancerSchema = {
         .array(z.string().trim().min(1).max(60))
         .min(3, 'Add at least 3 compulsory skills')
         .max(5),
-      achievements: z
-        .array(z.string().trim().min(1).max(160))
-        .min(3, 'Add at least 3 compulsory achievements')
-        .max(5),
+      workExperiences: z
+        .array(
+          z
+            .object({
+              positionType: z.enum(['Internship', 'Job']),
+              role: z
+                .string()
+                .trim()
+                .min(2, 'Enter the role title for each work experience')
+                .max(100, 'Role title is too long'),
+              company: z.string().trim().max(100, 'Company name is too long').optional().default(''),
+              startDate: z
+                .string()
+                .trim()
+                .regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Select a valid start month (YYYY-MM)'),
+              isCurrent: z.boolean().optional().default(false),
+              endDate: z
+                .union([
+                  z.string().trim().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Select a valid end month (YYYY-MM)'),
+                  z.literal(''),
+                  z.null(),
+                ])
+                .optional()
+                .default(null),
+            })
+            .superRefine((item, itemCtx) => {
+              if (!item.isCurrent) {
+                if (!item.endDate) {
+                  itemCtx.addIssue({
+                    code: z.ZodIssueCode.custom,
+                    path: ['endDate'],
+                    message: 'Select an end date or choose "Present".',
+                  });
+                } else if (item.endDate < item.startDate) {
+                  itemCtx.addIssue({
+                    code: z.ZodIssueCode.custom,
+                    path: ['endDate'],
+                    message: 'End date cannot be before start date.',
+                  });
+                }
+              }
+            })
+        )
+        .max(10, 'You can add up to 10 work experience entries')
+        .optional()
+        .default([]),
     })
     .superRefine((data, ctx) => {
       if (Array.isArray(data.roleEntries) && data.roleEntries.length > 0) {

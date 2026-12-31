@@ -8,6 +8,7 @@ import {
   Download,
   FileArchive,
   Lock,
+  MessageCircle,
   MessagesSquare,
   ShieldCheck,
   Sparkles,
@@ -15,28 +16,13 @@ import {
   Trash2,
 } from 'lucide-react';
 import BackButton from '@/components/common/BackButton';
+import LiveChatModal from '@/components/account/LiveChatModal';
 import FinalCheckoutCard, {
   computeFinalCheckoutBreakdown,
 } from '@/components/account/FinalCheckoutCard';
 import RateFreelancerModal from '@/components/modals/RateFreelancerModal';
 import { FREELANCER_RESPONSE_OPTIONS } from '@/data/categories';
 import { triggerProjectZipDownload } from '@/utils/zipBuilder';
-
-function TelegramIcon({ className = 'w-4 h-4' }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
-      <path d="M9.78 18.65l.28-4.23 7.68-6.92c.34-.31-.07-.46-.52-.19L7.74 13.3 3.64 12c-.88-.25-.89-.86.2-1.3l15.97-6.16c.73-.33 1.43.18 1.15 1.3l-2.72 12.81c-.19.91-.74 1.13-1.5.71L12.6 16.3l-1.99 1.93c-.23.23-.42.42-.83.42z" />
-    </svg>
-  );
-}
-
-function LinkedInIcon({ className = 'w-4 h-4' }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
-      <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z" />
-    </svg>
-  );
-}
 
 function TimelineMilestone({
   stepNumber,
@@ -52,51 +38,51 @@ function TimelineMilestone({
       {!isLast && (
         <span
           aria-hidden="true"
-          className={`absolute left-[13px] top-7 bottom-0 w-[1.5px] ${
-            done ? 'bg-[#5cbdb9]' : 'bg-[#dceae8]'
+          className={`absolute left-[13px] top-8 bottom-0 w-[1.5px] ${
+            done ? 'bg-[#1f4f4d]' : 'bg-slate-200'
           }`}
         />
       )}
 
       <span
         aria-hidden="true"
-        className={`absolute left-0 top-0.5 w-7 h-7 rounded-full border flex items-center justify-center text-xs font-bold transition-colors ${
+        className={`absolute left-0 top-0.5 w-7 h-7 rounded-md border flex items-center justify-center text-xs font-semibold tabular-nums transition-colors ${
           done
-            ? 'bg-[#2f7572] border-[#2f7572] text-white'
+            ? 'bg-[#1f4f4d] border-[#183d3b] text-white'
             : active
-              ? 'bg-[#ebf6f5] border-[#2f7572] text-[#2f7572]'
-              : 'bg-white border-[#cde4e1] text-slate-400'
+              ? 'bg-white border-[#1f4f4d] text-[#1f4f4d] shadow-[0_0_0_3px_rgba(31,79,77,0.08)]'
+              : 'bg-slate-50 border-slate-200 text-slate-400'
         }`}
       >
         {done ? <Check className="w-3.5 h-3.5" strokeWidth={2.5} /> : stepNumber}
       </span>
 
       <div
-        className={`rounded-xl border p-4 sm:p-5 transition-colors ${
+        className={`rounded-md border p-4 sm:p-5 transition-colors ${
           done
-            ? 'bg-white border-[#cfe5e2]'
+            ? 'bg-white border-slate-200'
             : active
-              ? 'bg-[#fafdfd] border-[#5cbdb9]/70'
-              : 'bg-[#fcfefe] border-[#e7f0ef]'
+              ? 'bg-[#fbfcfc] border-slate-300'
+              : 'bg-slate-50/70 border-slate-200/80'
         }`}
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-bold text-slate-900">{title}</h3>
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+          <h3 className="text-sm font-bold text-slate-900 tracking-tight">{title}</h3>
           {badgeText && (
             <span
-              className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+              className={`px-2 py-0.5 rounded border text-[10px] font-semibold uppercase tracking-[0.06em] ${
                 done
-                  ? 'bg-[#ebf6f5] text-[#2f7572]'
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
                   : active
-                    ? 'bg-[#fbe3e8] text-[#2f7572]'
-                    : 'bg-slate-100 text-slate-500'
+                    ? 'bg-[#f4f8f7] border-[#b9d4d0] text-[#1f4f4d]'
+                    : 'bg-white border-slate-200 text-slate-500'
               }`}
             >
               {badgeText}
             </span>
           )}
         </div>
-        {children && <div className="mt-3">{children}</div>}
+        {children && <div className="mt-3.5">{children}</div>}
       </div>
     </div>
   );
@@ -186,6 +172,29 @@ export default function FreelancersChatView({
   const parsedAdvanceVal = Math.max(0, Math.round(Number(advanceInput) || 0));
   const clampedAdvanceVal = Math.min(totalPrice, parsedAdvanceVal);
   const allPhasesDone = activeReq?.requestAccepted && completedPhases >= totalPhases;
+  const isChatUnlocked = Boolean(activeReq?.requestAccepted);
+  const [chatThreadId, setChatThreadId] = useState(null);
+  const [localMessagesByThread, setLocalMessagesByThread] = useState({});
+
+  const chatTargetReq = useMemo(
+    () =>
+      chatThreadId
+        ? freelancerRequests.find((r) => r.id === chatThreadId) || null
+        : null,
+    [freelancerRequests, chatThreadId]
+  );
+
+  const activeChatMessages = chatTargetReq
+    ? localMessagesByThread[chatTargetReq.id] || []
+    : [];
+
+  const handleSendLocalChatMessage = (targetId, msg) => {
+    if (!targetId) return;
+    setLocalMessagesByThread((prev) => ({
+      ...prev,
+      [targetId]: [...(prev[targetId] || []), msg],
+    }));
+  };
 
   const handleUploadZip = (e) => {
     const file = e.target.files?.[0];
@@ -203,9 +212,9 @@ export default function FreelancersChatView({
   };
 
   return (
-    <main className="flex-1 bg-[#f7faf9] pb-16">
-      {/* Flush Editorial Top Header */}
-      <div className="bg-white border-b border-[#e2ecea]">
+    <main className="flex-1 bg-[#f5f6f6] pb-16">
+      {/* Classic Editorial Top Header */}
+      <div className="bg-white border-b border-slate-200">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-7 flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-3">
             <BackButton
@@ -214,29 +223,29 @@ export default function FreelancersChatView({
               variant="box"
             />
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#5cbdb9]">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#1f4f4d]">
                 {isFreelancerView ? 'Freelancer Workspace' : 'Project Workspace'}
               </p>
-              <h1 className="text-xl sm:text-2xl font-bold text-slate-900 mt-0.5">
+              <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight mt-0.5">
                 {isFreelancerView ? 'Client Chat' : 'Freelancers (Chat)'}
               </h1>
               <p className="text-xs sm:text-sm text-slate-500 mt-1">
                 {isFreelancerView
-                  ? 'Manage incoming client requests, set project cost and phases, toggle advance payment, and deliver final ZIP archives.'
-                  : 'Track project acceptance, Telegram or LinkedIn communication, phases, payments, and final ZIP delivery.'}
+                  ? 'Manage incoming client requests, chat inside Fyvora, set cost and phases, and deliver final ZIP archives.'
+                  : 'Track project acceptance, real-time in-app chat, phases, payments, and final ZIP delivery.'}
               </p>
             </div>
           </div>
 
           <div className="flex flex-col items-start sm:items-end gap-2.5">
             {isFreelancerView && (
-              <div className="flex flex-wrap items-center gap-1.5 bg-[#f4fbfa] border border-[#dceae8] rounded-xl p-1.5 shadow-[0_2px_10px_-6px_rgba(47,117,114,0.2)]">
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white text-[#2f7572] border border-[#cfe2df] text-[11px] font-semibold">
+              <div className="flex flex-wrap items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-md p-1">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-white text-slate-800 border border-slate-200 text-[11px] font-medium">
                   <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-emerald-500" />
                   <span>On Campus</span>
                 </div>
-                <div className="inline-flex items-center gap-1 pl-2 pr-1.5 py-1 rounded-lg bg-white border border-[#dceae8] text-[11px] font-semibold text-[#2f7572]">
-                  <Clock className="w-3 h-3 shrink-0 text-[#2f7572]" />
+                <div className="inline-flex items-center gap-1 pl-2 pr-1.5 py-1 rounded bg-white border border-slate-200 text-[11px] font-medium text-slate-700">
+                  <Clock className="w-3 h-3 shrink-0 text-[#1f4f4d]" />
                   <span>Replies</span>
                   <select
                     aria-label="Typical reply time"
@@ -247,7 +256,7 @@ export default function FreelancersChatView({
                         responseTime: e.target.value,
                       })
                     }
-                    className="bg-transparent text-[#2f7572] font-semibold focus:outline-none cursor-pointer"
+                    className="bg-transparent text-slate-900 font-semibold focus:outline-none cursor-pointer"
                   >
                     {FREELANCER_RESPONSE_OPTIONS.map((opt) => (
                       <option key={opt} value={opt}>
@@ -260,8 +269,8 @@ export default function FreelancersChatView({
             )}
 
             {freelancerRequests.length > 0 && (
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#ebf6f5] border border-[#dceae8] text-xs font-semibold text-[#2f7572]">
-                <MessagesSquare className="w-3.5 h-3.5" />
+              <div className="h-9 inline-flex items-center gap-2 px-3 rounded-md bg-slate-50 border border-slate-200 text-xs font-medium text-slate-700 tabular-nums">
+                <MessagesSquare className="w-3.5 h-3.5 text-[#1f4f4d]" />
                 <span>
                   {freelancerRequests.length}{' '}
                   {freelancerRequests.length === 1 ? 'Active Thread' : 'Active Threads'}
@@ -274,11 +283,11 @@ export default function FreelancersChatView({
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-7 sm:py-9">
         {freelancerRequests.length === 0 || !activeReq ? (
-          <div className="bg-white border border-[#dceae8] rounded-2xl p-10 sm:p-14 text-center max-w-2xl mx-auto shadow-[0_10px_30px_-24px_rgba(47,117,114,0.2)]">
-            <div className="w-12 h-12 rounded-2xl bg-[#ebf6f5] border border-[#dceae8] text-[#2f7572] flex items-center justify-center mx-auto">
-              <MessagesSquare className="w-5 h-5" />
+          <div className="bg-white border border-slate-200 rounded-md p-10 sm:p-14 text-center max-w-2xl mx-auto shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+            <div className="w-11 h-11 rounded-md bg-slate-100 border border-slate-200 text-[#1f4f4d] flex items-center justify-center mx-auto">
+              <MessagesSquare className="w-5 h-5" strokeWidth={1.7} />
             </div>
-            <h2 className="mt-4 text-base sm:text-lg font-bold text-slate-900">
+            <h2 className="mt-4 text-base sm:text-lg font-bold text-slate-900 tracking-tight">
               {isFreelancerView
                 ? 'No Client Requests Yet'
                 : 'No Project Requests Yet'}
@@ -286,21 +295,22 @@ export default function FreelancersChatView({
             <p className="mt-1.5 text-xs sm:text-sm text-slate-500 max-w-md mx-auto leading-relaxed">
               {isFreelancerView
                 ? 'Incoming project requests sent by students will appear here so you can quote costs, manage phases, and upload final ZIP deliverables.'
-                : 'Send a custom request from any freelancer card to track request acceptance, Telegram or LinkedIn chat, milestone phases, payments, and project download here.'}
+                : 'Send a custom request from any freelancer card to track request acceptance, in-app real-time chat, milestone phases, payments, and project download here.'}
             </p>
           </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Left Thread Sidebar */}
-            <aside className="lg:col-span-4 space-y-3">
-              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 px-1">
+            <aside className="lg:col-span-4 space-y-2.5">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500 px-0.5">
                 {isFreelancerView
                   ? `Client Requests (${freelancerRequests.length})`
                   : `Requests (${freelancerRequests.length})`}
               </p>
-              <div className="space-y-2.5">
+              <div className="space-y-3">
                 {freelancerRequests.map((req) => {
                   const isSelected = req.id === activeReq.id;
+                  const cardChatUnlocked = Boolean(req.requestAccepted);
                   const statusLabel = req.finalPaid
                     ? 'Ready to Download'
                     : req.requestAccepted
@@ -311,76 +321,138 @@ export default function FreelancersChatView({
                     : req.freelancerName || 'Freelancer';
                   const initial = (counterpartyName[0] || 'F').toUpperCase();
                   return (
-                    <button
+                    <article
                       key={req.id}
-                      type="button"
-                      onClick={() => setSelectedReqId(req.id)}
-                      className={`w-full text-left rounded-xl border p-3.5 transition-all cursor-pointer ${
+                      className={`relative rounded-md border overflow-hidden transition-colors shadow-[0_1px_2px_rgba(15,23,42,0.03)] ${
                         isSelected
-                          ? 'bg-white border-[#2f7572] ring-2 ring-[#2f7572]/10 shadow-sm'
-                          : 'bg-white border-[#dceae8] hover:border-[#5cbdb9]'
+                          ? 'bg-white border-[#1f4f4d]'
+                          : 'bg-white border-slate-200 hover:border-slate-300'
                       }`}
                     >
-                      <div className="flex items-start gap-3">
-                        <div className="w-10 h-10 rounded-full bg-[#ebf6f5] border border-[#dceae8] text-[#2f7572] font-bold text-sm flex items-center justify-center shrink-0">
-                          {initial}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center justify-between gap-2">
-                            <p className="text-sm font-bold text-slate-900 truncate">
-                              {req.projectTitle}
+                      {isSelected && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute left-0 top-0 bottom-0 w-[3px] bg-[#1f4f4d] z-10"
+                        />
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => setSelectedReqId(req.id)}
+                        className={`w-full text-left p-4 transition-colors cursor-pointer ${
+                          isSelected
+                            ? 'bg-[#f4f8f7]'
+                            : 'bg-white hover:bg-slate-50/80'
+                        }`}
+                      >
+                        <div className="flex items-start gap-3">
+                          <div
+                            className={`w-9 h-9 rounded-md border font-semibold text-sm flex items-center justify-center shrink-0 ${
+                              isSelected
+                                ? 'bg-[#1f4f4d] border-[#183d3b] text-white'
+                                : 'bg-slate-100 border-slate-200 text-slate-700'
+                            }`}
+                          >
+                            {initial}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="text-sm font-bold text-slate-900 truncate tracking-tight">
+                                {req.projectTitle}
+                              </p>
+                              <span className="text-xs font-semibold text-[#1f4f4d] shrink-0 tabular-nums">
+                                {req.requestAccepted
+                                  ? `₹${req.totalPrice}`
+                                  : `From ₹${req.startingPrice ?? req.totalPrice}`}
+                              </span>
+                            </div>
+                            <p className="text-xs text-slate-500 truncate mt-0.5">
+                              {isFreelancerView
+                                ? `Client: ${counterpartyName}`
+                                : `${req.freelancerName} · ${req.freelancerDomain}`}
                             </p>
-                            <span className="text-xs font-bold text-[#2f7572] shrink-0 tabular-nums">
-                              {req.requestAccepted
-                                ? `₹${req.totalPrice}`
-                                : `From ₹${req.startingPrice ?? req.totalPrice}`}
-                            </span>
-                          </div>
-                          <p className="text-xs text-slate-500 truncate mt-0.5">
-                            {isFreelancerView
-                              ? `Client: ${counterpartyName}`
-                              : `${req.freelancerName} · ${req.freelancerDomain}`}
-                          </p>
-                          <div className="mt-2 flex items-center justify-between gap-2">
-                            <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                                req.finalPaid
-                                  ? 'bg-[#ebf6f5] text-[#2f7572]'
-                                  : req.requestAccepted
-                                    ? 'bg-[#fbe3e8] text-[#2f7572]'
-                                    : 'bg-slate-100 text-slate-600'
-                              }`}
-                            >
-                              {statusLabel}
-                            </span>
-                            <span className="text-[11px] text-slate-400">
-                              {req.createdAt}
-                            </span>
+                            <div className="mt-2.5 flex items-center justify-between gap-2">
+                              <span
+                                className={`px-2 py-0.5 rounded border text-[10px] font-semibold uppercase tracking-[0.04em] ${
+                                  req.finalPaid
+                                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                                    : req.requestAccepted
+                                      ? 'bg-white border-[#b9d4d0] text-[#1f4f4d]'
+                                      : 'bg-slate-50 border-slate-200 text-slate-600'
+                                }`}
+                              >
+                                {statusLabel}
+                              </span>
+                              <span className="text-[11px] text-slate-400 tabular-nums">
+                                {req.createdAt}
+                              </span>
+                            </div>
                           </div>
                         </div>
+                      </button>
+
+                      {/* Per-card Chat Action Bar */}
+                      <div className="px-4 py-2.5 border-t border-slate-200 bg-slate-50/70 flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-medium text-slate-500 truncate">
+                          {cardChatUnlocked
+                            ? `Ready to chat with ${counterpartyName}`
+                            : 'Chat unlocks after acceptance'}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={!cardChatUnlocked}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedReqId(req.id);
+                            setChatThreadId(req.id);
+                          }}
+                          title={
+                            cardChatUnlocked
+                              ? `Open chat with ${counterpartyName}`
+                              : 'Accept the project request to unlock chat'
+                          }
+                          className={`h-8 px-3 rounded-md border text-xs font-medium inline-flex items-center gap-1.5 transition-colors shrink-0 ${
+                            cardChatUnlocked
+                              ? 'bg-[#1f4f4d] hover:bg-[#173d3b] border-[#183d3b] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_1px_2px_rgba(15,23,42,0.14)] cursor-pointer'
+                              : 'bg-white border-slate-200 text-slate-400 cursor-not-allowed'
+                          }`}
+                        >
+                          {cardChatUnlocked ? (
+                            <>
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+                              <MessageCircle className="w-3.5 h-3.5 shrink-0" />
+                              <span>Chat</span>
+                            </>
+                          ) : (
+                            <>
+                              <Lock className="w-3 h-3 shrink-0" />
+                              <span>Chat</span>
+                            </>
+                          )}
+                        </button>
                       </div>
-                    </button>
+                    </article>
                   );
                 })}
               </div>
             </aside>
 
             {/* Right Workspace & Classic Timeline */}
-            <section className="lg:col-span-8 space-y-6">
+            <section className="lg:col-span-8 space-y-5">
               {/* Project Overview Header Card */}
-              <div className="bg-white border border-[#dceae8] rounded-2xl p-5 sm:p-6 shadow-[0_12px_32px_-26px_rgba(47,117,114,0.22)]">
-                <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[#edf4f3]">
+              <div className="bg-white border border-slate-200 rounded-md p-5 sm:p-6 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+                <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-200">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#ebf6f5] text-[#2f7572] text-[11px] font-semibold">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-medium">
                         {activeReq.freelancerDomain}
                       </span>
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#fafdfd] border border-[#dceae8] text-slate-800 text-[11px] font-semibold tabular-nums">
-                        <Star className="w-3 h-3 fill-[#2f7572] text-[#2f7572]" />
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-800 text-[11px] font-medium tabular-nums">
+                        <Star className="w-3 h-3 fill-[#1f4f4d] text-[#1f4f4d]" />
                         <span>{getFreelancerAvgRating(activeReq)} Avg Rating</span>
                       </span>
                     </div>
-                    <h2 className="text-lg sm:text-xl font-bold text-slate-900 mt-1.5">
+                    <h2 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight mt-2">
                       {activeReq.projectTitle}
                     </h2>
                     <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
@@ -407,12 +479,12 @@ export default function FreelancersChatView({
                   </div>
 
                   <span
-                    className={`px-3 py-1 rounded-full text-xs font-semibold shrink-0 ${
+                    className={`px-2.5 py-1 rounded-md border text-[11px] font-semibold uppercase tracking-[0.06em] shrink-0 ${
                       activeReq.finalPaid
-                        ? 'bg-[#2f7572] text-white'
+                        ? 'bg-[#1f4f4d] border-[#183d3b] text-white'
                         : activeReq.requestAccepted
-                          ? 'bg-[#ebf6f5] text-[#2f7572] border border-[#cde4e1]'
-                          : 'bg-slate-100 text-slate-600'
+                          ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                          : 'bg-slate-100 border-slate-200 text-slate-600'
                     }`}
                   >
                     {activeReq.finalPaid
@@ -424,56 +496,56 @@ export default function FreelancersChatView({
                 </div>
 
                 {activeReq.requirement && (
-                  <p className="mt-3.5 text-xs sm:text-sm text-slate-600 bg-[#fafdfd] border border-[#edf4f3] rounded-xl px-4 py-3 leading-relaxed">
-                    <span className="font-semibold text-slate-800">Brief:</span>{' '}
+                  <p className="mt-4 text-xs sm:text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-md px-4 py-3 leading-relaxed">
+                    <span className="font-semibold text-slate-900">Brief:</span>{' '}
                     {activeReq.requirement}
                   </p>
                 )}
 
-                <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-                  <div className="rounded-xl border border-[#edf4f3] bg-[#fafdfd] p-3">
-                    <p className="text-[11px] font-medium text-slate-500">
+                <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 border border-slate-200 rounded-md overflow-hidden bg-white">
+                  <div className="p-3.5 border-b lg:border-b-0 border-r border-slate-200">
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-500">
                       Starting Price
                     </p>
-                    <p className="text-base font-bold text-slate-900 mt-0.5 tabular-nums">
+                    <p className="text-sm sm:text-base font-bold text-slate-900 mt-1 tabular-nums">
                       ₹{startingPrice}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-[#edf4f3] bg-[#fafdfd] p-3">
-                    <p className="text-[11px] font-medium text-slate-500">
+                  <div className="p-3.5 border-b lg:border-b-0 sm:border-r border-slate-200">
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-500">
                       Project Cost
                     </p>
-                    <p className="text-base font-bold text-slate-900 mt-0.5 tabular-nums">
+                    <p className="text-sm sm:text-base font-bold text-slate-900 mt-1 tabular-nums">
                       {activeReq.requestAccepted ? `₹${totalPrice}` : 'Pending'}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-[#edf4f3] bg-[#fafdfd] p-3">
-                    <p className="text-[11px] font-medium text-slate-500">
+                  <div className="p-3.5 border-b lg:border-b-0 border-r sm:border-r-0 lg:border-r border-slate-200">
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-500">
                       Phases
                     </p>
-                    <p className="text-base font-bold text-[#2f7572] mt-0.5 tabular-nums">
+                    <p className="text-sm sm:text-base font-bold text-[#1f4f4d] mt-1 tabular-nums">
                       {activeReq.requestAccepted
                         ? `${completedPhases} / ${totalPhases}`
                         : 'Pending'}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-[#edf4f3] bg-[#fafdfd] p-3">
-                    <p className="text-[11px] font-medium text-slate-500">
+                  <div className="p-3.5 border-b sm:border-b-0 sm:border-r border-slate-200">
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-500">
                       Advance Paid
                     </p>
-                    <p className="text-base font-bold text-slate-900 mt-0.5 tabular-nums">
+                    <p className="text-sm sm:text-base font-bold text-slate-900 mt-1 tabular-nums">
                       {activeReq.advancePaid
                         ? `₹${deductedAdvance}`
                         : activeReq.advanceEnabled
                           ? 'Pending'
-                          : 'Optional Off'}
+                          : 'Off'}
                     </p>
                   </div>
-                  <div className="col-span-2 sm:col-span-1 rounded-xl border border-[#edf4f3] bg-[#ebf6f5]/60 p-3">
-                    <p className="text-[11px] font-medium text-[#2f7572]">
+                  <div className="col-span-2 sm:col-span-2 lg:col-span-1 p-3.5 bg-[#f4f8f7]">
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[#1f4f4d]">
                       Final Payable
                     </p>
-                    <p className="text-base font-bold text-[#2f7572] mt-0.5 tabular-nums">
+                    <p className="text-sm sm:text-base font-bold text-[#1f4f4d] mt-1 tabular-nums">
                       {activeReq.finalPaid
                         ? 'Paid'
                         : activeReq.requestAccepted
@@ -485,9 +557,9 @@ export default function FreelancersChatView({
               </div>
 
               {/* Classic Connected Vertical Project Timeline */}
-              <div className="bg-white border border-[#dceae8] rounded-2xl p-5 sm:p-7 shadow-[0_12px_32px_-26px_rgba(47,117,114,0.2)]">
-                <div className="flex items-center justify-between gap-2 pb-4 mb-6 border-b border-[#edf4f3]">
-                  <h2 className="text-base font-bold text-slate-900">
+              <div className="bg-white border border-slate-200 rounded-md p-5 sm:p-6 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-4 mb-6 border-b border-slate-200">
+                  <h2 className="text-base font-bold text-slate-900 tracking-tight">
                     Project Timeline
                   </h2>
                   <span className="text-xs text-slate-500">
@@ -533,7 +605,7 @@ export default function FreelancersChatView({
                               min={1}
                               value={draftPrice}
                               onChange={(e) => setDraftPrice(e.target.value)}
-                              className="w-full px-3 py-2 rounded-lg border border-[#cfe2df] bg-white text-sm text-slate-900 focus:outline-none focus:border-[#2f7572]"
+                              className="w-full h-[40px] px-3 rounded-md border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:border-[#1f4f4d] focus:ring-2 focus:ring-[#1f4f4d]/10 tabular-nums"
                             />
                           </div>
                           <div>
@@ -543,7 +615,7 @@ export default function FreelancersChatView({
                             <select
                               value={draftPhases}
                               onChange={(e) => setDraftPhases(e.target.value)}
-                              className="w-full px-3 py-2 rounded-lg border border-[#cfe2df] bg-white text-sm text-slate-900 focus:outline-none focus:border-[#2f7572]"
+                              className="w-full h-[40px] px-3 rounded-md border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:border-[#1f4f4d] focus:ring-2 focus:ring-[#1f4f4d]/10"
                             >
                               {[1, 2, 3, 4, 5].map((n) => (
                                 <option key={n} value={n}>
@@ -559,10 +631,10 @@ export default function FreelancersChatView({
                             <button
                               type="button"
                               onClick={() => setDraftAdvanceEnabled((v) => !v)}
-                              className={`w-full px-3 py-2 rounded-lg border text-xs font-semibold flex items-center justify-between transition-colors cursor-pointer ${
+                              className={`w-full h-[40px] px-3 rounded-md border text-xs font-semibold flex items-center justify-between transition-colors cursor-pointer ${
                                 draftAdvanceEnabled
-                                  ? 'bg-[#ebf6f5] border-[#5cbdb9] text-[#2f7572]'
-                                  : 'bg-white border-[#cfe2df] text-slate-600'
+                                  ? 'bg-[#f4f8f7] border-[#1f4f4d]/50 text-[#1f4f4d]'
+                                  : 'bg-white border-slate-300 text-slate-600'
                               }`}
                             >
                               <span>
@@ -571,7 +643,7 @@ export default function FreelancersChatView({
                               <span
                                 className={`w-8 h-[18px] rounded-full p-0.5 flex items-center transition-colors ${
                                   draftAdvanceEnabled
-                                    ? 'bg-[#2f7572] justify-end'
+                                    ? 'bg-[#1f4f4d] justify-end'
                                     : 'bg-slate-300 justify-start'
                                 }`}
                               >
@@ -590,7 +662,7 @@ export default function FreelancersChatView({
                               advanceEnabled: draftAdvanceEnabled,
                             })
                           }
-                          className="px-5 py-2.5 rounded-full bg-[#2f7572] hover:bg-[#245e5b] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                          className="h-10 px-5 rounded-md bg-[#1f4f4d] hover:bg-[#173d3b] border border-[#183d3b] text-white text-xs sm:text-sm font-medium inline-flex items-center gap-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_1px_2px_rgba(15,23,42,0.16)] transition-colors cursor-pointer"
                         >
                           <Sparkles className="w-3.5 h-3.5" />
                           <span>Accept Project Request</span>
@@ -607,7 +679,7 @@ export default function FreelancersChatView({
                           {totalPhases === 1 ? 'phase' : 'phases'}.
                         </p>
                         {!activeReq.finalPaid && (
-                          <div className="flex flex-wrap items-end gap-2.5 pt-2 border-t border-[#eef5f4]">
+                          <div className="flex flex-wrap items-end gap-2.5 pt-3 border-t border-slate-200">
                             <div>
                               <label className="block text-[11px] font-semibold text-slate-600 mb-1">
                                 Project Cost (₹)
@@ -617,7 +689,7 @@ export default function FreelancersChatView({
                                 min={1}
                                 value={draftPrice}
                                 onChange={(e) => setDraftPrice(e.target.value)}
-                                className="w-28 px-2.5 py-1.5 rounded-lg border border-[#cfe2df] bg-white text-xs font-semibold text-slate-900 focus:outline-none focus:border-[#2f7572]"
+                                className="w-28 h-9 px-2.5 rounded-md border border-slate-300 bg-white text-xs font-semibold text-slate-900 focus:outline-none focus:border-[#1f4f4d] tabular-nums"
                               />
                             </div>
                             <div>
@@ -627,7 +699,7 @@ export default function FreelancersChatView({
                               <select
                                 value={draftPhases}
                                 onChange={(e) => setDraftPhases(e.target.value)}
-                                className="px-2.5 py-1.5 rounded-lg border border-[#cfe2df] bg-white text-xs font-semibold text-slate-900 focus:outline-none focus:border-[#2f7572]"
+                                className="h-9 px-2.5 rounded-md border border-slate-300 bg-white text-xs font-semibold text-slate-900 focus:outline-none focus:border-[#1f4f4d]"
                               >
                                 {[1, 2, 3, 4, 5].map((n) => (
                                   <option key={n} value={n}>
@@ -648,7 +720,7 @@ export default function FreelancersChatView({
                                 });
                                 showToast('Updated project cost & phases');
                               }}
-                              className="px-3.5 py-1.5 rounded-full border border-[#cfe2df] bg-white hover:border-[#2f7572] text-[#2f7572] text-xs font-semibold transition-colors cursor-pointer"
+                              className="h-9 px-3.5 rounded-md border border-slate-300 bg-white hover:border-[#1f4f4d] hover:bg-slate-50 text-slate-800 hover:text-[#1f4f4d] text-xs font-medium transition-colors cursor-pointer"
                             >
                               Save Cost / Phases
                             </button>
@@ -658,53 +730,40 @@ export default function FreelancersChatView({
                     )}
                   </TimelineMilestone>
 
-                  {/* 2. Message Box Open (Telegram & LinkedIn) */}
+                  {/* 2. In-App Real-Time Chat (Unlocked on Confirmation) */}
                   <TimelineMilestone
                     stepNumber={2}
                     title="Message Box Open"
                     badgeText={
-                      activeReq.requestAccepted ? 'Communication Unlocked' : 'Locked'
+                      isChatUnlocked ? 'Chat Unlocked' : 'Locked'
                     }
-                    done={activeReq.requestAccepted}
-                    active={activeReq.requestAccepted && completedPhases === 0}
+                    done={isChatUnlocked}
+                    active={isChatUnlocked && completedPhases === 0}
                   >
-                    {!activeReq.requestAccepted ? (
-                      <div className="inline-flex items-center gap-2 text-xs text-slate-500 bg-white border border-[#e7f0ef] rounded-lg px-3 py-2">
+                    {!isChatUnlocked ? (
+                      <div className="inline-flex items-center gap-2 text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-md px-3.5 py-2">
                         <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                         <span>
-                          Telegram and LinkedIn chat unlock when the freelancer accepts your request.
+                          In-app chat unlocks automatically when the project request is confirmed.
                         </span>
                       </div>
                     ) : (
-                      <div className="space-y-3.5">
-                        <div className="rounded-xl border border-[#cde4e1] bg-[#ebf6f5]/75 px-4 py-3 text-xs sm:text-sm font-semibold text-[#2f7572]">
+                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-slate-200 bg-slate-50 px-4 py-3">
+                        <p className="text-xs sm:text-sm text-slate-700 leading-relaxed max-w-md">
                           {isFreelancerView
-                            ? 'Communication is open — your client can now reach you via Telegram or LinkedIn.'
-                            : 'Now you can chat with your freelancer efficiently using both Telegram or LinkedIn.'}
-                        </div>
+                            ? 'Chat is unlocked — share updates, images, and project files with your client inside Fyvora.'
+                            : 'Chat is unlocked — discuss details, share images, and exchange project files inside Fyvora.'}
+                        </p>
 
-                        <div className="flex flex-wrap items-center gap-2.5">
-                          <a
-                            href={activeReq.telegramUrl || 'https://t.me'}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            aria-label="Chat on Telegram"
-                            className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-[#cde4e1] bg-white hover:border-[#2f7572] hover:bg-[#ebf6f5] text-xs font-semibold text-[#2f7572] transition-colors"
-                          >
-                            <TelegramIcon className="w-4 h-4 text-[#229ED9]" />
-                            <span>Telegram</span>
-                          </a>
-                          <a
-                            href={activeReq.linkedinUrl || 'https://www.linkedin.com'}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            aria-label="Connect on LinkedIn"
-                            className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-[#cde4e1] bg-white hover:border-[#2f7572] hover:bg-[#ebf6f5] text-xs font-semibold text-[#2f7572] transition-colors"
-                          >
-                            <LinkedInIcon className="w-4 h-4 text-[#0A66C2]" />
-                            <span>LinkedIn</span>
-                          </a>
-                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setChatThreadId(activeReq.id)}
+                          className="h-9 inline-flex items-center gap-2 px-4 rounded-md bg-[#1f4f4d] hover:bg-[#173d3b] border border-[#183d3b] text-white text-xs sm:text-sm font-medium shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_1px_2px_rgba(15,23,42,0.16)] transition-colors cursor-pointer shrink-0"
+                        >
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+                          <MessageCircle className="w-4 h-4 shrink-0" />
+                          <span>Open Chat</span>
+                        </button>
                       </div>
                     )}
                   </TimelineMilestone>
@@ -741,19 +800,19 @@ export default function FreelancersChatView({
                           return (
                             <div
                               key={phaseNum}
-                              className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg border text-xs font-medium ${
+                              className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-md border text-xs font-medium ${
                                 isDone
-                                  ? 'bg-[#ebf6f5] border-[#5cbdb9] text-[#2f7572]'
+                                  ? 'bg-emerald-50/70 border-emerald-200 text-emerald-800'
                                   : isNext
-                                    ? 'bg-white border-[#2f7572]/40 text-slate-800'
-                                    : 'bg-white border-[#e7f0ef] text-slate-400'
+                                    ? 'bg-white border-[#1f4f4d]/45 text-slate-900'
+                                    : 'bg-slate-50 border-slate-200 text-slate-400'
                               }`}
                             >
                               <span>
                                 Phase {phaseNum}
                                 {phaseNum === 1 && isDone ? ' Completed' : ''}
                               </span>
-                              <span className="text-[11px] font-semibold">
+                              <span className="text-[10px] font-semibold uppercase tracking-[0.05em]">
                                 {isDone ? 'Done' : isNext ? 'Active' : 'Upcoming'}
                               </span>
                             </div>
@@ -767,7 +826,7 @@ export default function FreelancersChatView({
                           <button
                             type="button"
                             onClick={() => completeNextRequestPhase(activeReq.id)}
-                            className="px-4 py-2 rounded-full bg-[#fbe3e8] hover:bg-[#f5cdd7] text-[#2f7572] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                            className="h-9 px-4 rounded-md bg-[#1f4f4d] hover:bg-[#173d3b] border border-[#183d3b] text-white text-xs font-medium inline-flex items-center gap-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_1px_2px_rgba(15,23,42,0.16)] transition-colors cursor-pointer"
                           >
                             <Check className="w-3.5 h-3.5" />
                             <span>
@@ -808,12 +867,12 @@ export default function FreelancersChatView({
                       <div className="space-y-3">
                         <div className="flex flex-wrap items-center justify-between gap-2.5">
                           <span
-                            className={`px-3 py-1 rounded-full text-xs font-semibold ${
+                            className={`px-2.5 py-1 rounded-md border text-xs font-semibold ${
                               !activeReq.advanceEnabled
-                                ? 'bg-slate-100 text-slate-600'
+                                ? 'bg-slate-50 border-slate-200 text-slate-600'
                                 : activeReq.advancePaid
-                                  ? 'bg-[#ebf6f5] text-[#2f7572] border border-[#cde4e1]'
-                                  : 'bg-[#fbe3e8]/80 text-[#2f7572]'
+                                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                                  : 'bg-amber-50 border-amber-200 text-amber-800'
                             }`}
                           >
                             {!activeReq.advanceEnabled
@@ -838,10 +897,10 @@ export default function FreelancersChatView({
                                     : 'Advance payment disabled'
                                 );
                               }}
-                              className={`px-3 py-1.5 rounded-full border text-xs font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer ${
+                              className={`px-3 py-1.5 rounded-md border text-xs font-medium inline-flex items-center gap-2 transition-colors cursor-pointer ${
                                 draftAdvanceEnabled
-                                  ? 'bg-[#ebf6f5] border-[#5cbdb9] text-[#2f7572]'
-                                  : 'bg-white border-[#cfe2df] text-slate-600'
+                                  ? 'bg-[#f4f8f7] border-[#1f4f4d]/45 text-[#1f4f4d]'
+                                  : 'bg-white border-slate-300 text-slate-600'
                               }`}
                             >
                               <span>
@@ -850,7 +909,7 @@ export default function FreelancersChatView({
                               <span
                                 className={`w-7 h-4 rounded-full p-0.5 flex items-center transition-colors ${
                                   draftAdvanceEnabled
-                                    ? 'bg-[#2f7572] justify-end'
+                                    ? 'bg-[#1f4f4d] justify-end'
                                     : 'bg-slate-300 justify-start'
                                 }`}
                               >
@@ -860,12 +919,12 @@ export default function FreelancersChatView({
                           )}
                         </div>
 
-                        <div className="rounded-lg border border-[#e5efed] bg-[#fafdfd] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div className="rounded-md border border-slate-200 bg-slate-50 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
                           <span className="inline-flex items-center gap-1.5 text-slate-600 font-medium">
-                            <ShieldCheck className="w-3.5 h-3.5 text-[#2f7572] shrink-0" />
+                            <ShieldCheck className="w-3.5 h-3.5 text-[#1f4f4d] shrink-0" />
                             <span>Backend Razorpay Verification:</span>
                           </span>
-                          <span className="font-semibold text-[#2f7572]">
+                          <span className="font-semibold text-[#1f4f4d]">
                             {!activeReq.advanceEnabled
                               ? 'Skipped (Optional)'
                               : activeReq.advancePaid
@@ -881,15 +940,15 @@ export default function FreelancersChatView({
                         Advance payment is turned <span className="font-semibold text-slate-700">OFF</span> by the freelancer. Full project amount applies during final payment.
                       </p>
                     ) : completedPhases < 1 || !activeReq.requestAccepted ? (
-                      <div className="inline-flex items-center gap-2 text-xs text-slate-500 bg-white border border-[#e7f0ef] rounded-lg px-3 py-2">
+                      <div className="inline-flex items-center gap-2 text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-md px-3.5 py-2">
                         <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                         <span>
                           Advance payment opens once Phase 1 is completed.
                         </span>
                       </div>
                     ) : activeReq.advancePaid ? (
-                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#ebf6f5] border border-[#cde4e1] px-4 py-3 text-xs sm:text-sm">
-                        <span className="font-semibold text-[#2f7572]">
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-emerald-50 border border-emerald-200 px-4 py-3 text-xs sm:text-sm">
+                        <span className="font-semibold text-emerald-800">
                           Advance Paid: ₹{deductedAdvance}
                         </span>
                         <span className="text-slate-600">
@@ -902,8 +961,8 @@ export default function FreelancersChatView({
                           Set your advance payment amount. It will be deducted from the total price (₹{totalPrice}) at final payment.
                         </p>
                         <div className="flex flex-wrap items-center gap-2.5">
-                          <div className="flex items-center rounded-full border border-[#cfe2df] bg-white px-3.5 py-2 focus-within:border-[#2f7572]">
-                            <span className="text-xs font-bold text-[#2f7572] mr-1.5">
+                          <div className="h-10 flex items-center rounded-md border border-slate-300 bg-white px-3 focus-within:border-[#1f4f4d] focus-within:ring-2 focus-within:ring-[#1f4f4d]/10">
+                            <span className="text-xs font-semibold text-slate-500 mr-1.5">
                               ₹
                             </span>
                             <input
@@ -922,13 +981,13 @@ export default function FreelancersChatView({
                             onClick={() =>
                               payRequestAdvance(activeReq.id, clampedAdvanceVal)
                             }
-                            className="px-5 py-2 rounded-full bg-[#fbe3e8] hover:bg-[#f5cdd7] disabled:opacity-50 text-[#2f7572] text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                            className="h-10 px-4 rounded-md bg-[#1f4f4d] hover:bg-[#173d3b] border border-[#183d3b] disabled:opacity-50 text-white text-xs sm:text-sm font-medium inline-flex items-center gap-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_1px_2px_rgba(15,23,42,0.16)] transition-colors cursor-pointer"
                           >
                             <CreditCard className="w-4 h-4" />
                             <span>Pay Advance (₹{clampedAdvanceVal})</span>
                           </button>
                         </div>
-                        <p className="text-[11px] text-slate-500">
+                        <p className="text-[11px] text-slate-500 tabular-nums">
                           Remaining at final payment: ₹
                           {Math.max(0, totalPrice - clampedAdvanceVal)}
                         </p>
@@ -954,7 +1013,7 @@ export default function FreelancersChatView({
                     <div className="space-y-4">
                       {isFreelancerView ? (
                         <div className="space-y-3">
-                          <div className="rounded-xl border border-[#e5efed] bg-[#fafdfd] divide-y divide-[#edf4f3] text-xs sm:text-sm">
+                          <div className="rounded-md border border-slate-200 bg-white divide-y divide-slate-200 overflow-hidden text-xs sm:text-sm">
                             <div className="px-4 py-2.5 flex items-center justify-between">
                               <span className="text-slate-600">Project Cost</span>
                               <span className="font-semibold text-slate-900 tabular-nums">
@@ -963,7 +1022,7 @@ export default function FreelancersChatView({
                             </div>
                             <div className="px-4 py-2.5 flex items-center justify-between">
                               <span className="text-slate-600">Less Advance Paid</span>
-                              <span className="font-semibold text-[#2f7572] tabular-nums">
+                              <span className="font-semibold text-[#1f4f4d] tabular-nums">
                                 - ₹{deductedAdvance}
                               </span>
                             </div>
@@ -991,11 +1050,11 @@ export default function FreelancersChatView({
                                   : 'Pending'}
                               </span>
                             </div>
-                            <div className="px-4 py-2.5 flex items-center justify-between bg-[#ebf6f5]/50 font-bold">
-                              <span className="text-[#2f7572]">
+                            <div className="px-4 py-2.5 flex items-center justify-between bg-[#f4f8f7] font-bold">
+                              <span className="text-[#1f4f4d]">
                                 {activeReq.finalPaid ? 'Total Paid' : 'Total Due'}
                               </span>
-                              <span className="text-[#2f7572] tabular-nums">
+                              <span className="text-[#1f4f4d] tabular-nums">
                                 {activeReq.requestAccepted
                                   ? `₹${Number(activeReq.finalPaid ? displayFinalTotal : finalEstimate.total).toFixed(2)}`
                                   : 'Pending'}
@@ -1004,21 +1063,21 @@ export default function FreelancersChatView({
                           </div>
 
                           <div
-                            className={`rounded-lg border px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs ${
+                            className={`rounded-md border px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs ${
                               activeReq.finalPaid
-                                ? 'border-[#cde4e1] bg-[#ebf6f5]/75 text-[#2f7572]'
-                                : 'border-[#e5efed] bg-[#fafdfd] text-slate-600'
+                                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                                : 'border-slate-200 bg-slate-50 text-slate-600'
                             }`}
                           >
                             <span className="inline-flex items-center gap-1.5 font-semibold">
-                              <ShieldCheck className="w-3.5 h-3.5 text-[#2f7572] shrink-0" />
+                              <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
                               <span>
                                 {activeReq.finalPaid
                                   ? 'User Payment: Done'
                                   : 'User Payment: Not Done'}
                               </span>
                             </span>
-                            <span className="font-semibold text-[#2f7572]">
+                            <span className="font-semibold">
                               {activeReq.finalPaid
                                 ? 'Razorpay Verification Hook Ready'
                                 : 'Verify via Backend Razorpay (Pending Payment)'}
@@ -1027,7 +1086,7 @@ export default function FreelancersChatView({
                         </div>
                       ) : !allPhasesDone ? (
                         <>
-                          <div className="rounded-xl border border-[#e5efed] bg-[#fafdfd] divide-y divide-[#edf4f3] text-xs sm:text-sm">
+                          <div className="rounded-md border border-slate-200 bg-white divide-y divide-slate-200 overflow-hidden text-xs sm:text-sm">
                             <div className="px-4 py-2.5 flex items-center justify-between">
                               <span className="text-slate-600">Project Cost</span>
                               <span className="font-semibold text-slate-900 tabular-nums">
@@ -1038,7 +1097,7 @@ export default function FreelancersChatView({
                               <span className="text-slate-600">
                                 Less Advance Payment
                               </span>
-                              <span className="font-semibold text-[#2f7572] tabular-nums">
+                              <span className="font-semibold text-[#1f4f4d] tabular-nums">
                                 - ₹{deductedAdvance}
                               </span>
                             </div>
@@ -1066,9 +1125,9 @@ export default function FreelancersChatView({
                                   : 'Pending'}
                               </span>
                             </div>
-                            <div className="px-4 py-2.5 flex items-center justify-between bg-[#ebf6f5]/50 font-bold">
-                              <span className="text-[#2f7572]">Total</span>
-                              <span className="text-[#2f7572] tabular-nums">
+                            <div className="px-4 py-2.5 flex items-center justify-between bg-[#f4f8f7] font-bold">
+                              <span className="text-[#1f4f4d]">Total</span>
+                              <span className="text-[#1f4f4d] tabular-nums">
                                 {activeReq.requestAccepted
                                   ? `₹${finalEstimate.total.toFixed(2)}`
                                   : 'Pending'}
@@ -1086,7 +1145,7 @@ export default function FreelancersChatView({
                         </>
                       ) : activeReq.finalPaid ? (
                         <div className="space-y-3">
-                          <div className="rounded-xl border border-[#e5efed] bg-[#fafdfd] divide-y divide-[#edf4f3] text-xs sm:text-sm">
+                          <div className="rounded-md border border-slate-200 bg-white divide-y divide-slate-200 overflow-hidden text-xs sm:text-sm">
                             <div className="px-4 py-2.5 flex items-center justify-between">
                               <span className="text-slate-600">Subtotal</span>
                               <span className="font-semibold text-slate-900 tabular-nums">
@@ -1105,14 +1164,14 @@ export default function FreelancersChatView({
                                 ₹{Number(activeReq.finalTax ?? finalEstimate.tax).toFixed(2)}
                               </span>
                             </div>
-                            <div className="px-4 py-2.5 flex items-center justify-between bg-[#ebf6f5]/50 font-bold">
-                              <span className="text-[#2f7572]">Total Paid</span>
-                              <span className="text-[#2f7572] tabular-nums">
+                            <div className="px-4 py-2.5 flex items-center justify-between bg-[#f4f8f7] font-bold">
+                              <span className="text-[#1f4f4d]">Total Paid</span>
+                              <span className="text-[#1f4f4d] tabular-nums">
                                 ₹{displayFinalTotal.toFixed(2)}
                               </span>
                             </div>
                           </div>
-                          <p className="text-xs font-semibold text-[#2f7572]">
+                          <p className="text-xs font-semibold text-emerald-800">
                             Final checkout of ₹{displayFinalTotal.toFixed(2)} completed. Your project ZIP download is unlocked below.
                           </p>
                         </div>
@@ -1143,10 +1202,10 @@ export default function FreelancersChatView({
                   >
                     {!activeReq.finalPaid ? (
                       <div className="space-y-3">
-                        <div className="rounded-xl border border-[#dceae8] bg-gradient-to-br from-[#fafdfd] via-white to-[#f4fbfa] p-4 flex flex-wrap items-center justify-between gap-4">
+                        <div className="rounded-md border border-slate-200 bg-slate-50 p-4 flex flex-wrap items-center justify-between gap-4">
                           <div className="flex items-center gap-3.5 min-w-0">
-                            <div className="fyvora-lock-shine w-10 h-10 rounded-xl bg-gradient-to-br from-[#ebf6f5] to-[#dff0ee] border border-[#b9dcd8] text-[#2f7572] flex items-center justify-center shrink-0 shadow-sm">
-                              <Lock className="w-4 h-4" strokeWidth={2.2} />
+                            <div className="w-10 h-10 rounded-md bg-white border border-slate-200 text-slate-600 flex items-center justify-center shrink-0">
+                              <Lock className="w-4 h-4" strokeWidth={2} />
                             </div>
                             <div className="min-w-0">
                               <p className="text-sm font-bold text-slate-800">
@@ -1160,8 +1219,8 @@ export default function FreelancersChatView({
                             </div>
                           </div>
 
-                          <span className="fyvora-lock-shine inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-gradient-to-r from-[#ebf6f5] via-white to-[#fbe3e8]/65 border border-[#b9dcd8] text-xs font-semibold text-[#2f7572] shadow-[0_2px_10px_-4px_rgba(47,117,114,0.35)] shrink-0">
-                            <Lock className="w-3.5 h-3.5 text-[#2f7572]" strokeWidth={2.2} />
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white border border-slate-200 text-[11px] font-semibold uppercase tracking-[0.05em] text-slate-600 shrink-0">
+                            <Lock className="w-3 h-3 text-slate-500" strokeWidth={2} />
                             <span>Locked</span>
                           </span>
                         </div>
@@ -1173,8 +1232,8 @@ export default function FreelancersChatView({
                                 ? `Attached file: ${activeReq.zipFileName}`
                                 : 'Default project archive will be packaged automatically unless you upload a custom ZIP.'}
                             </span>
-                            <label className="px-4 py-2 rounded-full border border-[#cfe2df] bg-white hover:border-[#2f7572] text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 cursor-pointer transition-colors">
-                              <FileArchive className="w-3.5 h-3.5 text-[#2f7572]" />
+                            <label className="h-9 px-3.5 rounded-md border border-slate-300 bg-white hover:border-[#1f4f4d] hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 cursor-pointer transition-colors">
+                              <FileArchive className="w-3.5 h-3.5 text-[#1f4f4d]" />
                               <span>
                                 {activeReq.zipFileName ? 'Replace ZIP' : 'Attach Custom ZIP'}
                               </span>
@@ -1189,11 +1248,11 @@ export default function FreelancersChatView({
                         )}
                       </div>
                     ) : (
-                      <div className="rounded-xl border border-[#cde4e1] bg-[#ebf6f5]/70 p-4 space-y-3.5">
+                      <div className="rounded-md border border-slate-200 bg-[#f4f8f7] p-4 space-y-3.5">
                         {/* Download ZIP Row */}
                         <div className="flex flex-wrap items-center justify-between gap-4">
                           <div className="flex items-center gap-3 min-w-0">
-                            <div className="w-10 h-10 rounded-xl bg-white border border-[#cde4e1] text-[#2f7572] flex items-center justify-center shrink-0">
+                            <div className="w-10 h-10 rounded-md bg-white border border-slate-200 text-[#1f4f4d] flex items-center justify-center shrink-0">
                               <FileArchive className="w-5 h-5" />
                             </div>
                             <div className="min-w-0">
@@ -1214,8 +1273,8 @@ export default function FreelancersChatView({
 
                           <div className="flex flex-wrap items-center gap-2 shrink-0">
                             {isFreelancerView && (
-                              <label className="px-3.5 py-2 rounded-full border border-[#cfe2df] bg-white hover:border-[#2f7572] text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 cursor-pointer transition-colors">
-                                <FileArchive className="w-3.5 h-3.5 text-[#2f7572]" />
+                              <label className="h-9 px-3.5 rounded-md border border-slate-300 bg-white hover:border-[#1f4f4d] text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 cursor-pointer transition-colors">
+                                <FileArchive className="w-3.5 h-3.5 text-[#1f4f4d]" />
                                 <span>Replace ZIP</span>
                                 <input
                                   type="file"
@@ -1239,7 +1298,7 @@ export default function FreelancersChatView({
                                   showToast('Downloading your project ZIP archive');
                                 }
                               }}
-                              className="px-5 py-2.5 rounded-full bg-[#2f7572] hover:bg-[#245e5b] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 shadow-sm transition-colors cursor-pointer shrink-0"
+                              className="h-10 px-4 rounded-md bg-[#1f4f4d] hover:bg-[#173d3b] border border-[#183d3b] text-white text-xs sm:text-sm font-medium inline-flex items-center gap-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_1px_2px_rgba(15,23,42,0.16)] transition-colors cursor-pointer shrink-0"
                             >
                               <Download className="w-4 h-4" />
                               <span>
@@ -1260,10 +1319,10 @@ export default function FreelancersChatView({
                             null;
                           const avgRating = getFreelancerAvgRating(activeReq);
                           return (
-                            <div className="pt-3.5 border-t border-[#d6e8e5] flex flex-wrap items-center justify-between gap-3">
+                            <div className="pt-3.5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
                               <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
-                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-[#cde4e1] font-semibold text-[#2f7572] tabular-nums">
-                                  <Star className="w-3.5 h-3.5 fill-[#2f7572] text-[#2f7572]" />
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-white border border-slate-200 font-semibold text-[#1f4f4d] tabular-nums">
+                                  <Star className="w-3.5 h-3.5 fill-[#1f4f4d] text-[#1f4f4d]" />
                                   <span>{avgRating} Avg Rating</span>
                                 </span>
                                 <span>
@@ -1274,17 +1333,17 @@ export default function FreelancersChatView({
                               </div>
 
                               {savedRating ? (
-                                <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-[#cfe2df] bg-white text-xs font-semibold text-[#2f7572] tabular-nums shrink-0">
-                                  <Star className="w-3.5 h-3.5 fill-[#2f7572] text-[#2f7572]" />
+                                <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-slate-200 bg-white text-xs font-semibold text-[#1f4f4d] tabular-nums shrink-0">
+                                  <Star className="w-3.5 h-3.5 fill-[#1f4f4d] text-[#1f4f4d]" />
                                   <span>Rated {savedRating}/5</span>
                                 </span>
                               ) : (
                                 <button
                                   type="button"
                                   onClick={() => setRatingModalOpen(true)}
-                                  className="px-4 py-2 rounded-md border border-[#cadad7] hover:border-[#2f7572] bg-white hover:bg-[#f4fbfa] text-slate-800 hover:text-[#2f7572] text-xs sm:text-sm font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                                  className="px-4 py-2 rounded-md border border-slate-300 hover:border-[#1f4f4d] bg-white hover:bg-slate-50 text-slate-800 hover:text-[#1f4f4d] text-xs sm:text-sm font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
                                 >
-                                  <Star className="w-3.5 h-3.5 text-[#2f7572]" />
+                                  <Star className="w-3.5 h-3.5 text-[#1f4f4d]" />
                                   <span>Rate This Freelancer</span>
                                 </button>
                               )}
@@ -1294,9 +1353,9 @@ export default function FreelancersChatView({
 
                         {/* Delete Chat Option — Shown After User Successfully Downloads ZIP */}
                         {!isFreelancerView && activeReq.zipDownloaded && (
-                          <div className="pt-3.5 border-t border-[#d6e8e5]">
+                          <div className="pt-3.5 border-t border-slate-200">
                             {confirmDeleteChatId === activeReq.id ? (
-                              <div className="rounded-lg border border-rose-200 bg-white p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                              <div className="rounded-md border border-rose-200 bg-white p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                                 <p className="text-xs text-slate-600 leading-relaxed">
                                   Your project ZIP stays saved inside{' '}
                                   <span className="font-semibold text-slate-800">
@@ -1308,7 +1367,7 @@ export default function FreelancersChatView({
                                   <button
                                     type="button"
                                     onClick={() => setConfirmDeleteChatId(null)}
-                                    className="px-3 py-1.5 rounded-md border border-[#d5e3e1] bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 transition-colors cursor-pointer"
+                                    className="px-3 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 transition-colors cursor-pointer"
                                   >
                                     Cancel
                                   </button>
@@ -1329,7 +1388,7 @@ export default function FreelancersChatView({
                               <div className="flex flex-wrap items-center justify-between gap-2.5">
                                 <p className="text-xs text-slate-600">
                                   ZIP downloaded — your deliverable is now saved in{' '}
-                                  <span className="font-semibold text-[#2f7572]">
+                                  <span className="font-semibold text-[#1f4f4d]">
                                     My Projects
                                   </span>
                                   .
@@ -1355,6 +1414,43 @@ export default function FreelancersChatView({
           </div>
         )}
       </div>
+
+      <LiveChatModal
+        isOpen={Boolean(chatTargetReq && chatTargetReq.requestAccepted)}
+        onClose={() => setChatThreadId(null)}
+        threadId={chatTargetReq?.id}
+        peerName={
+          isFreelancerView
+            ? chatTargetReq?.studentName || 'Client'
+            : chatTargetReq?.freelancerName || 'Freelancer'
+        }
+        peerAvatar={
+          isFreelancerView
+            ? chatTargetReq?.studentAvatar || ''
+            : freelancers.find((f) => f.id === chatTargetReq?.freelancerId)?.avatar ||
+              chatTargetReq?.freelancerAvatar ||
+              ''
+        }
+        peerRole={
+          isFreelancerView
+            ? 'Client'
+            : chatTargetReq?.freelancerRole || chatTargetReq?.freelancerDomain || ''
+        }
+        peerLastSeen={
+          isFreelancerView
+            ? chatTargetReq?.studentLastSeen || ''
+            : chatTargetReq?.freelancerLastSeen || ''
+        }
+        isOnline={
+          isFreelancerView
+            ? Boolean(chatTargetReq?.studentOnline)
+            : Boolean(chatTargetReq?.freelancerOnline)
+        }
+        projectTitle={chatTargetReq?.projectTitle || ''}
+        isFreelancerView={isFreelancerView}
+        messages={activeChatMessages}
+        onSendMessage={(msg) => handleSendLocalChatMessage(chatTargetReq?.id, msg)}
+      />
 
       <RateFreelancerModal
         isOpen={ratingModalOpen && Boolean(activeReq)}

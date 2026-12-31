@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { memo } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import SectionHeading from '@/components/common/SectionHeading';
 import { CATEGORIES } from '@/data/categories';
@@ -33,11 +33,13 @@ function CategoryMasonryCard({
       className={`group fyvora-card-sheen relative w-full ${aspectClass} text-left rounded-2xl border border-[#dceae8] hover:border-[#5cbdb9] bg-slate-900 overflow-hidden shadow-[0_10px_26px_-16px_rgba(15,23,42,0.28)] hover:shadow-[0_18px_36px_-14px_rgba(47,117,114,0.38)] hover:-translate-y-0.5 transition-all duration-300 cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#5cbdb9]`}
     >
       {/* Original category image + Ken Burns motion */}
-      <img
-        src={cat.image}
-        alt={cat.name}
-        className={`absolute inset-0 w-full h-full object-cover object-center ${kbClass}`}
-      />
+        <img
+          src={cat.image}
+          alt={cat.name}
+          loading="lazy"
+          decoding="async"
+          className={`absolute inset-0 w-full h-full object-cover object-center ${kbClass}`}
+        />
 
       {/* Classic bottom gradient scrim so overlaid title and count remain sharp */}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[58%] bg-gradient-to-t from-slate-950/90 via-slate-950/45 to-transparent" />
@@ -67,7 +69,7 @@ function CategoryMasonryCard({
   );
 }
 
-export default function CategorySection({ categoryCounts, onSelectCategory }) {
+function CategorySection({ categoryCounts, onSelectCategory }) {
   const leftColumn = [
     { cat: CATEGORIES[0], idx: 0 },
     { cat: CATEGORIES[2], idx: 2 },
@@ -131,3 +133,5 @@ export default function CategorySection({ categoryCounts, onSelectCategory }) {
     </section>
   );
 }
+
+export default memo(CategorySection);

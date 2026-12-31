@@ -6,6 +6,7 @@ import { ChevronRight, Search, Star, X } from 'lucide-react';
 import { useFyvora } from '@/context/FyvoraContext';
 import { findStoreCategory } from '@/data/categories';
 import { useEscapeKey } from '@/hooks/useOutsideDismiss';
+import { useDebounce } from '@/hooks/useDebounce';
 import { QUICK_SEARCH_TOPICS, searchCatalog } from '@/lib/catalogService';
 import { resolveFreelancerPortrait } from '@/utils/freelancer';
 
@@ -71,9 +72,11 @@ export default function LiveSearchBar({
     if (isMounted) closePopup();
   });
 
+  const debouncedQuery = useDebounce(heroQuery, 220);
+
   const results = useMemo(
-    () => searchCatalog(heroQuery, { products, freelancers }),
-    [heroQuery, products, freelancers]
+    () => searchCatalog(debouncedQuery, { products, freelancers }),
+    [debouncedQuery, products, freelancers]
   );
 
   const categoryServiceCards = useMemo(() => {

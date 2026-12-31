@@ -8,12 +8,16 @@ export default function ProtectedImage({
   alt,
   className = '',
   shieldZIndexClass = 'z-[2]',
+  loading = 'lazy',
+  decoding = 'async',
 }) {
   return (
     <span className="relative block w-full h-full">
       <img
         src={src}
         alt={alt}
+        loading={loading}
+        decoding={decoding}
         draggable={false}
         onDragStart={(e) => e.preventDefault()}
         className={`pointer-events-none select-none ${className}`}

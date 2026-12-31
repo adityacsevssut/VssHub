@@ -144,6 +144,8 @@ const productBodySchema = z.object({
 export const listProductsQuerySchema = {
   query: z.object({
     category: z.enum(ALLOWED_STORE_CATEGORIES).optional(),
+    limit: z.coerce.number().int().min(1).max(50).optional().default(10),
+    offset: z.coerce.number().int().min(0).max(10000).optional().default(0),
   }),
 };
 

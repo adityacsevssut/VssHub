@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { memo, useEffect, useState } from 'react';
 import { ChevronRight, Lock, Star } from 'lucide-react';
 import VerifiedBadge from '@/components/common/VerifiedBadge';
 import {
@@ -9,7 +9,7 @@ import {
   resolveFreelancerThumbnail,
 } from '@/utils/freelancer';
 
-export default function FreelancerCard({
+function FreelancerCard({
   freelancer,
   isFreelancerAccount = false,
   variant = 'portrait',
@@ -95,6 +95,7 @@ export default function FreelancerCard({
         <img
           src={displayAvatar}
           alt={freelancer.name}
+          loading="lazy"
           decoding="async"
           onError={() => {
             if (displayAvatar !== '/images/freelancers/aarav-behera.jpg') {
@@ -146,6 +147,7 @@ export default function FreelancerCard({
         <img
           src={displayThumb}
           alt={`${freelancer.name} — ${freelancer.role}`}
+          loading="lazy"
           decoding="async"
           onError={() => {
             if (displayThumb !== '/images/categories/cat-custom-gd.jpg') {
@@ -165,6 +167,7 @@ export default function FreelancerCard({
               <img
                 src={displayAvatar}
                 alt={freelancer.name}
+                loading="lazy"
                 decoding="async"
                 onError={() => {
                   if (displayAvatar !== '/images/freelancers/aarav-behera.jpg') {
@@ -270,3 +273,5 @@ export default function FreelancerCard({
     </article>
   );
 }
+
+export default memo(FreelancerCard);

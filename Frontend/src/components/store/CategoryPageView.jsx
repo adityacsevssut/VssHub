@@ -6,12 +6,14 @@ import {
   ExternalLink,
   Heart,
   Layers,
+  Loader2,
   Plus,
   SlidersHorizontal,
   Star,
 } from 'lucide-react';
 import BackButton from '@/components/common/BackButton';
 import ProtectedImage from '@/components/common/ProtectedImage';
+import { ProductGridCardSkeleton } from '@/components/common/SkeletonCards';
 import { DSA_FILTER_GROUPS, GD_TEMPLATE_TYPES } from '@/data/categories';
 
 const EMPTY_CATEGORY_TEXT = {
@@ -43,6 +45,11 @@ export default function CategoryPageView({
   setSortBy,
   totalCategoryItems = 0,
   displayedProducts,
+  isLoading = false,
+  isLoadingMore = false,
+  hasMore = false,
+  loadedCount = 0,
+  onLoadMore,
   cart = [],
   purchasedProductIds = [],
   wishlistedProducts,
@@ -359,7 +366,7 @@ export default function CategoryPageView({
         )}
 
         {/* 2-Column Mobile / 4-Column Desktop Product Cards */}
-        {totalCategoryItems === 0 ? (
+        {isLoading ? null : totalCategoryItems === 0 ? (
           <div className="bg-white border border-[#dceae8] rounded-2xl px-6 py-16 sm:py-20 text-center space-y-4">
             <div className="mx-auto w-12 h-12 rounded-full bg-[#f4f9f8] border border-[#dceae8] text-[#2f7572] flex items-center justify-center">
               <Layers className="w-5 h-5" strokeWidth={1.8} />
@@ -571,6 +578,37 @@ export default function CategoryPageView({
                 </div>
               );
             })}
+            {isLoadingMore &&
+              [0, 1, 2, 3].map((n) => <ProductGridCardSkeleton key={`more-skel-${n}`} />)}
+          </div>
+        )}
+
+        {isLoading && (
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            {[0, 1, 2, 3, 4, 5, 6, 7].map((n) => (
+              <ProductGridCardSkeleton key={`init-skel-${n}`} />
+            ))}
+          </div>
+        )}
+
+        {!isLoading && hasMore && (
+          <div className="mt-8 flex flex-col items-center gap-2">
+            <button
+              type="button"
+              disabled={isLoadingMore}
+              onClick={() => onLoadMore?.()}
+              className="px-6 py-2.5 rounded-md bg-[#1f4f4d] hover:bg-[#173d3b] border border-[#183d3b] text-white text-sm font-medium shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_1px_2px_rgba(15,23,42,0.16)] inline-flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-60"
+            >
+              {isLoadingMore && <Loader2 className="w-4 h-4 animate-spin" />}
+              <span>
+                {isLoadingMore
+                  ? 'Loading More Products...'
+                  : `Load More Products (${Math.max(0, totalCategoryItems - loadedCount)} remaining)`}
+              </span>
+            </button>
+            <p className="text-xs text-slate-500 tabular-nums">
+              Showing {loadedCount} of {totalCategoryItems} items
+            </p>
           </div>
         )}
       </div>

@@ -2,6 +2,7 @@ import app from './app.js';
 import { env } from './config/env.js';
 import { logger } from './config/logger.js';
 import { checkDatabaseHealth, closeDatabasePool } from './config/db.js';
+import { closeRedisConnection, getRedisClient, isRedisConfigured } from './config/redis.js';
 
 let server = null;
 let isShuttingDown = false;
@@ -22,6 +23,12 @@ async function startServer() {
     );
   } else {
     logger.error('Unable to reach PostgreSQL on startup. Check DATABASE_URL and network access.');
+  }
+
+  if (isRedisConfigured()) {
+    getRedisClient();
+  } else {
+    logger.info('REDIS_URL not configured — running without Redis cache (direct PostgreSQL mode).');
   }
 
   server = app.listen(env.PORT, env.HOST, () => {
@@ -57,6 +64,7 @@ async function shutdown(signal, exitCode = 0) {
       await new Promise((resolve) => server.close(resolve));
       logger.info('HTTP server closed');
     }
+    await closeRedisConnection();
     await closeDatabasePool();
     clearTimeout(forceTimer);
     process.exit(exitCode);

@@ -1,4 +1,5 @@
 import { checkDatabaseHealth } from '../config/db.js';
+import { checkRedisHealth } from '../config/redis.js';
 import { env } from '../config/env.js';
 
 export function getLivenessStatus() {
@@ -12,7 +13,10 @@ export function getLivenessStatus() {
 }
 
 export async function getReadinessStatus() {
-  const database = await checkDatabaseHealth();
+  const [database, redis] = await Promise.all([
+    checkDatabaseHealth(),
+    checkRedisHealth(),
+  ]);
   const isHealthy =
     database.status === 'connected' ||
     (!env.IS_PROD && database.status === 'not_configured');
@@ -24,6 +28,7 @@ export async function getReadinessStatus() {
       service: env.APP_NAME,
       environment: env.NODE_ENV,
       database,
+      redis,
       uptimeSeconds: Math.round(process.uptime()),
       timestamp: new Date().toISOString(),
     },

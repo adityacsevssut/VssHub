@@ -143,6 +143,13 @@ const envSchema = z
         (v && v.trim() ? v.trim() : 'https://collegedb.dev/api/public/v1').replace(/\/+$/, '')
       ),
 
+    // Optional Redis caching (gracefully falls back to PostgreSQL when unset or unavailable)
+    REDIS_URL: z
+      .string()
+      .optional()
+      .transform((v) => (v && v.trim() ? v.trim() : undefined)),
+    REDIS_PREFIX: z.string().trim().min(1).default('fyvora:'),
+
     RAZORPAY_KEY_ID: z.string().optional().transform((v) => v?.trim() || undefined),
     RAZORPAY_KEY_SECRET: z.string().optional().transform((v) => v?.trim() || undefined),
     RAZORPAY_WEBHOOK_SECRET: z.string().optional().transform((v) => v?.trim() || undefined),
@@ -248,6 +255,14 @@ const envSchema = z
         code: z.ZodIssueCode.custom,
         path: ['OTP_SECRET'],
         message: 'OTP_SECRET must be at least 32 characters',
+      });
+    }
+
+    if (data.REDIS_URL && !/^rediss?:\/\//i.test(data.REDIS_URL)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['REDIS_URL'],
+        message: 'REDIS_URL must start with redis:// or rediss://',
       });
     }
 

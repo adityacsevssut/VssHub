@@ -1,6 +1,7 @@
 import { query } from '../config/db.js';
 import { serializeFreelancer } from '../models/freelancer.model.js';
 import { createSignedStudentIdViewUrl } from '../services/storage.service.js';
+import { cacheInvalidatePrefix } from '../services/cache.service.js';
 import AppError from '../utils/AppError.js';
 import { sendSuccess } from '../utils/apiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
@@ -38,7 +39,7 @@ const AMBASSADOR_APP_SELECT = `
   fp.starting_price,
   fp.bio,
   fp.skills,
-  fp.achievements,
+  fp.work_experiences,
   fp.rating,
   (SELECT COUNT(*)::int FROM freelancer_ratings fr WHERE fr.freelancer_id = fp.id) AS rating_count,
   fp.projects_count,
@@ -334,25 +335,40 @@ export const getCollegeApplicationById = asyncHandler(async (req, res) => {
 export const reviewCollegeApplication = asyncHandler(async (req, res) => {
   const college = assertAmbassadorCollege(req);
   const { action, note } = req.body;
+  const nextStatus = action === 'verify' ? 'verified' : 'rejected';
+  const nextNote = action === 'reject' ? note.trim() || null : null;
 
-  const targetCheck = await query(
-    `SELECT fp.id, u.full_name, u.college
-     FROM freelancer_profiles fp
-     INNER JOIN users u ON u.id = fp.user_id
-     WHERE fp.id = $1 AND fp.is_active = TRUE AND u.is_active = TRUE
-     LIMIT 1`,
-    [req.params.freelancerId]
+  // Single atomic UPDATE ... FROM users ... RETURNING collapses 3 DB round-trips into 1
+  const { rows } = await query(
+    `UPDATE freelancer_profiles fp
+     SET verification_status = $2,
+         verified_by = $3,
+         verified_at = NOW(),
+         verification_note = $4
+     FROM users u
+     WHERE fp.id = $1
+       AND fp.user_id = u.id
+       AND fp.is_active = TRUE
+       AND u.is_active = TRUE
+       AND u.college IS NOT NULL
+       AND lower(btrim(u.college)) = lower(btrim($5))
+     RETURNING ${AMBASSADOR_APP_SELECT}`,
+    [req.params.freelancerId, nextStatus, req.user.id, nextNote, college]
   );
 
-  const target = targetCheck.rows[0];
-  if (!target) {
-    throw new AppError('Freelancer application not found.', 404, 'APPLICATION_NOT_FOUND');
-  }
-
-  if (
-    !target.college ||
-    target.college.trim().toLowerCase() !== college.trim().toLowerCase()
-  ) {
+  if (!rows[0]) {
+    // Only run secondary lookup on miss to return exact 404 vs 403 COLLEGE_MISMATCH
+    const existsRes = await query(
+      `SELECT fp.id
+       FROM freelancer_profiles fp
+       INNER JOIN users u ON u.id = fp.user_id
+       WHERE fp.id = $1 AND fp.is_active = TRUE AND u.is_active = TRUE
+       LIMIT 1`,
+      [req.params.freelancerId]
+    );
+    if (!existsRes.rows[0]) {
+      throw new AppError('Freelancer application not found.', 404, 'APPLICATION_NOT_FOUND');
+    }
     throw new AppError(
       'You can only verify freelancers belonging to your assigned college.',
       403,
@@ -360,31 +376,12 @@ export const reviewCollegeApplication = asyncHandler(async (req, res) => {
     );
   }
 
-  const nextStatus = action === 'verify' ? 'verified' : 'rejected';
-  const nextNote = action === 'reject' ? note.trim() || null : null;
+  await cacheInvalidatePrefix('freelancers:');
 
-  await query(
-    `UPDATE freelancer_profiles
-     SET verification_status = $2,
-         verified_by = $3,
-         verified_at = NOW(),
-         verification_note = $4
-     WHERE id = $1`,
-    [req.params.freelancerId, nextStatus, req.user.id, nextNote]
-  );
-
-  const { rows } = await query(
-    `SELECT ${AMBASSADOR_APP_SELECT}
-     FROM freelancer_profiles fp
-     INNER JOIN users u ON u.id = fp.user_id
-     WHERE fp.id = $1
-     LIMIT 1`,
-    [req.params.freelancerId]
-  );
-
-  const studentIdPreviewUrl = rows[0]?.student_id_storage_path
+  const updated = rows[0];
+  const studentIdPreviewUrl = updated.student_id_storage_path
     ? await createSignedStudentIdViewUrl({
-        storagePath: rows[0].student_id_storage_path,
+        storagePath: updated.student_id_storage_path,
         expiresIn: 900,
       })
     : '';
@@ -392,10 +389,10 @@ export const reviewCollegeApplication = asyncHandler(async (req, res) => {
   sendSuccess(res, {
     message:
       nextStatus === 'verified'
-        ? `${target.full_name} has been verified!`
-        : `${target.full_name}'s verification has been rejected.`,
+        ? `${updated.full_name} has been verified!`
+        : `${updated.full_name}'s verification has been rejected.`,
     data: {
-      application: serializeApplicationRow(rows[0], { studentIdPreviewUrl }),
+      application: serializeApplicationRow(updated, { studentIdPreviewUrl }),
     },
   });
 });

@@ -348,6 +348,25 @@ export async function resizeProfileImageFile(file, options = {}) {
   return result.dataUrl;
 }
 
+const MONTH_NAMES = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+export function formatMonthYear(value) {
+  const m = String(value || '').match(/^(\d{4})-(0[1-9]|1[0-2])$/);
+  if (!m) return String(value || '');
+  return `${MONTH_NAMES[Number(m[2]) - 1]} ${m[1]}`;
+}
+
+export function formatWorkExperiencePeriod(exp) {
+  if (!exp || !exp.startDate) return '';
+  const start = formatMonthYear(exp.startDate);
+  if (exp.isCurrent) return `${start} – Present`;
+  if (exp.endDate) return `${start} – ${formatMonthYear(exp.endDate)}`;
+  return start;
+}
+
 /** Build a normalized freelancer card entry from registration details (Completed count & ratings remain system-managed). */
 export function buildFreelancerProfile({
   id,
@@ -370,7 +389,7 @@ export function buildFreelancerProfile({
   startingPrice = '99',
   bio,
   skills = [],
-  achievements = [],
+  workExperiences = [],
   projects = 0,
   rating = 5.0,
   kudos = 0,
@@ -390,10 +409,18 @@ export function buildFreelancerProfile({
     const mappedCat = CUSTOM_SKILL_TO_CATEGORY[s];
     if (mappedCat) derivedCategories.add(mappedCat);
   });
-  const cleanAchievements = achievements
-    .map((a) => a.trim())
-    .filter(Boolean)
-    .slice(0, 5);
+  const cleanWorkExperiences = Array.isArray(workExperiences)
+    ? workExperiences
+        .filter((w) => w && String(w.role || '').trim())
+        .map((w) => ({
+          positionType: w.positionType === 'Job' ? 'Job' : 'Internship',
+          role: String(w.role).trim(),
+          company: String(w.company || '').trim(),
+          startDate: String(w.startDate || '').trim(),
+          isCurrent: Boolean(w.isCurrent),
+          endDate: w.isCurrent ? null : w.endDate ? String(w.endDate).trim() : null,
+        }))
+    : [];
   const costDigits = String(startingPrice || '99').replace(/\D/g, '') || '99';
   const domainLabel = domain?.trim() || roleLabel;
   const specialistLabel =
@@ -424,7 +451,7 @@ export function buildFreelancerProfile({
     projects,
     kudos,
     skills: cleanSkills.length > 0 ? cleanSkills : [roleLabel],
-    achievements: cleanAchievements,
+    workExperiences: cleanWorkExperiences,
     bio:
       bio?.trim() ||
       `Student creator from ${branchLabel} at ${collegeLabel}.`,

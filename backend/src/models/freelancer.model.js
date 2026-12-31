@@ -29,9 +29,9 @@ const FREELANCER_SELECT = `
   fp.starting_price,
   fp.bio,
   fp.skills,
-  fp.achievements,
+  fp.work_experiences,
   fp.rating,
-  (SELECT COUNT(*)::int FROM freelancer_ratings fr WHERE fr.freelancer_id = fp.id) AS rating_count,
+  COALESCE(fr_agg.rating_count, 0)::int AS rating_count,
   fp.projects_count,
   fp.kudos_count,
   fp.is_active,
@@ -40,6 +40,14 @@ const FREELANCER_SELECT = `
   fp.verification_note,
   fp.created_at,
   fp.updated_at
+`;
+
+const FREELANCER_RATING_JOIN = `
+  LEFT JOIN (
+    SELECT freelancer_id, COUNT(*)::int AS rating_count
+    FROM freelancer_ratings
+    GROUP BY freelancer_id
+  ) fr_agg ON fr_agg.freelancer_id = fp.id
 `;
 
 export function serializeFreelancer(row, { includePrivate = false, viewerUserId = null } = {}) {
@@ -117,7 +125,18 @@ export function serializeFreelancer(row, { includePrivate = false, viewerUserId 
     kudos: Number(row.kudos_count ?? 0),
     bio: row.bio || '',
     skills: Array.isArray(row.skills) ? row.skills : [],
-    achievements: Array.isArray(row.achievements) ? row.achievements : [],
+    workExperiences: Array.isArray(row.work_experiences)
+      ? row.work_experiences
+          .filter((w) => w && w.role && w.positionType)
+          .map((w) => ({
+            positionType: w.positionType === 'Job' ? 'Job' : 'Internship',
+            role: String(w.role).trim(),
+            company: String(w.company || '').trim(),
+            startDate: String(w.startDate || '').trim(),
+            isCurrent: Boolean(w.isCurrent),
+            endDate: w.isCurrent ? null : w.endDate ? String(w.endDate).trim() : null,
+          }))
+      : [],
     verificationStatus: row.verification_status || 'pending',
     isVerified: row.verification_status === 'verified',
     verifiedAt: row.verified_at || null,
@@ -134,32 +153,89 @@ export function serializeFreelancer(row, { includePrivate = false, viewerUserId 
 }
 
 const FreelancerModel = {
-  async listActive({ category = null } = {}) {
-    if (category) {
-      const { rows } = await query(
-        `SELECT ${FREELANCER_SELECT}
+  async listActive({ category = null, limit = 10, offset = 0 } = {}) {
+    const safeLimit = Math.max(1, Math.min(50, Math.floor(Number(limit) || 10)));
+    const safeOffset = Math.max(0, Math.floor(Number(offset) || 0));
+
+    // Eliminates the separate COUNT(*) round-trip via COUNT(*) OVER() window function
+    // and replaces per-row correlated rating subquery with a single LEFT JOIN aggregate.
+    const [rowsRes, countsByCatRes] = await Promise.all([
+      category
+        ? query(
+            `SELECT ${FREELANCER_SELECT}, COUNT(*) OVER()::int AS _full_count
+             FROM freelancer_profiles fp
+             INNER JOIN users u ON u.id = fp.user_id
+             ${FREELANCER_RATING_JOIN}
+             WHERE fp.is_active = TRUE
+               AND fp.verification_status = 'verified'
+               AND u.is_active = TRUE
+               AND $1 = ANY(fp.custom_categories)
+             ORDER BY fp.rating DESC, fp.projects_count DESC, fp.created_at DESC
+             LIMIT $2 OFFSET $3`,
+            [category, safeLimit, safeOffset]
+          )
+        : query(
+            `SELECT ${FREELANCER_SELECT}, COUNT(*) OVER()::int AS _full_count
+             FROM freelancer_profiles fp
+             INNER JOIN users u ON u.id = fp.user_id
+             ${FREELANCER_RATING_JOIN}
+             WHERE fp.is_active = TRUE
+               AND fp.verification_status = 'verified'
+               AND u.is_active = TRUE
+             ORDER BY fp.rating DESC, fp.projects_count DESC, fp.created_at DESC
+             LIMIT $1 OFFSET $2`,
+            [safeLimit, safeOffset]
+          ),
+      query(
+        `SELECT cat_id, COUNT(*)::int AS cnt
          FROM freelancer_profiles fp
-         INNER JOIN users u ON u.id = fp.user_id
+         INNER JOIN users u ON u.id = fp.user_id,
+              unnest(fp.custom_categories) AS cat_id
          WHERE fp.is_active = TRUE
            AND fp.verification_status = 'verified'
            AND u.is_active = TRUE
-           AND $1 = ANY(fp.custom_categories)
-         ORDER BY fp.rating DESC, fp.projects_count DESC, fp.created_at DESC`,
-        [category]
-      );
-      return rows;
+         GROUP BY cat_id`
+      ),
+    ]);
+
+    const counts = {};
+    for (const r of countsByCatRes.rows) {
+      counts[r.cat_id] = Number(r.cnt || 0);
     }
 
-    const { rows } = await query(
-      `SELECT ${FREELANCER_SELECT}
-       FROM freelancer_profiles fp
-       INNER JOIN users u ON u.id = fp.user_id
-       WHERE fp.is_active = TRUE
-         AND fp.verification_status = 'verified'
-         AND u.is_active = TRUE
-       ORDER BY fp.rating DESC, fp.projects_count DESC, fp.created_at DESC`
-    );
-    return rows;
+    let total = 0;
+    if (rowsRes.rows.length > 0) {
+      total = Number(rowsRes.rows[0]._full_count || 0);
+    } else if (safeOffset > 0) {
+      const fallbackCount = category
+        ? await query(
+            `SELECT COUNT(*)::int AS total
+             FROM freelancer_profiles fp
+             INNER JOIN users u ON u.id = fp.user_id
+             WHERE fp.is_active = TRUE
+               AND fp.verification_status = 'verified'
+               AND u.is_active = TRUE
+               AND $1 = ANY(fp.custom_categories)`,
+            [category]
+          )
+        : await query(
+            `SELECT COUNT(*)::int AS total
+             FROM freelancer_profiles fp
+             INNER JOIN users u ON u.id = fp.user_id
+             WHERE fp.is_active = TRUE
+               AND fp.verification_status = 'verified'
+               AND u.is_active = TRUE`
+          );
+      total = Number(fallbackCount.rows[0]?.total || 0);
+    }
+
+    return {
+      rows: rowsRes.rows,
+      total,
+      counts,
+      limit: safeLimit,
+      offset: safeOffset,
+    };
   },
 
   async findById(id) {
@@ -167,6 +243,7 @@ const FreelancerModel = {
       `SELECT ${FREELANCER_SELECT}
        FROM freelancer_profiles fp
        INNER JOIN users u ON u.id = fp.user_id
+       ${FREELANCER_RATING_JOIN}
        WHERE fp.id = $1
          AND fp.is_active = TRUE
          AND fp.verification_status = 'verified'
@@ -182,6 +259,7 @@ const FreelancerModel = {
       `SELECT ${FREELANCER_SELECT}
        FROM freelancer_profiles fp
        INNER JOIN users u ON u.id = fp.user_id
+       ${FREELANCER_RATING_JOIN}
        WHERE fp.user_id = $1
        LIMIT 1`,
       [userId]
@@ -250,6 +328,17 @@ const FreelancerModel = {
     const primarySpecialistText =
       primary.services.map((s) => s.name).join(', ') || payload.specialistIn || '';
 
+    const normalizedWorkExperiences = Array.isArray(payload.workExperiences)
+      ? payload.workExperiences.map((w) => ({
+          positionType: w.positionType === 'Job' ? 'Job' : 'Internship',
+          role: String(w.role).trim(),
+          company: String(w.company || '').trim(),
+          startDate: String(w.startDate).trim(),
+          isCurrent: Boolean(w.isCurrent),
+          endDate: w.isCurrent ? null : w.endDate ? String(w.endDate).trim() : null,
+        }))
+      : [];
+
     return withTransaction(async (client) => {
       const upserted = await client.query(
         `INSERT INTO freelancer_profiles (
@@ -257,14 +346,14 @@ const FreelancerModel = {
            specialist_in, custom_categories, custom_core_skills,
            portfolio_url, telegram_url, linkedin_url,
            avatar_url, thumbnail_url, status, response_time, starting_price,
-           bio, skills, achievements, rating, is_active, verification_status
+           bio, skills, work_experiences, rating, is_active, verification_status
          )
          VALUES (
            $1, $2, $3, $4, $5::jsonb, $6::jsonb,
            $7, $8, $9,
            $10, $11, $12,
            $13, $14, 'On Campus', $15, $16,
-           $17, $18, $19, 5.0, TRUE, 'pending'
+           $17, $18, $19::jsonb, 5.0, TRUE, 'pending'
          )
          ON CONFLICT (user_id) DO UPDATE SET
            role_title = EXCLUDED.role_title,
@@ -285,7 +374,7 @@ const FreelancerModel = {
            starting_price = EXCLUDED.starting_price,
            bio = EXCLUDED.bio,
            skills = EXCLUDED.skills,
-           achievements = EXCLUDED.achievements,
+           work_experiences = EXCLUDED.work_experiences,
            is_active = TRUE,
            verification_status = CASE
              WHEN freelancer_profiles.verification_status = 'verified' THEN 'verified'
@@ -323,7 +412,7 @@ const FreelancerModel = {
           globalStartingPrice,
           payload.bio,
           payload.skills || [],
-          payload.achievements || [],
+          JSON.stringify(normalizedWorkExperiences),
         ]
       );
 
@@ -338,6 +427,7 @@ const FreelancerModel = {
         `SELECT ${FREELANCER_SELECT}
          FROM freelancer_profiles fp
          INNER JOIN users u ON u.id = fp.user_id
+         ${FREELANCER_RATING_JOIN}
          WHERE fp.id = $1
          LIMIT 1`,
         [upserted.rows[0].id]

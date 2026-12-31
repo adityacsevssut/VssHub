@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import {
+  Briefcase,
   CheckCircle2,
   Clock,
   ExternalLink,
@@ -16,7 +17,11 @@ import {
 } from 'lucide-react';
 import VerifiedBadge from '@/components/common/VerifiedBadge';
 import { apiRequest } from '@/lib/apiClient';
-import { resolveFreelancerPortrait, resolveFreelancerThumbnail } from '@/utils/freelancer';
+import {
+  formatWorkExperiencePeriod,
+  resolveFreelancerPortrait,
+  resolveFreelancerThumbnail,
+} from '@/utils/freelancer';
 
 const STATUS_BADGE = {
   pending: {
@@ -551,44 +556,43 @@ export default function AmbassadorPortalView({
                       </div>
                     )}
 
-                    {Array.isArray(detail.achievements) &&
-                      detail.achievements.length > 0 && (
+                    {Array.isArray(detail.workExperiences) &&
+                      detail.workExperiences.length > 0 && (
                         <div>
-                          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
-                            Achievements
+                          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+                            Work Experience
                           </h3>
-                          <ul className="list-disc list-inside text-xs sm:text-sm text-slate-700 space-y-1">
-                            {detail.achievements.map((ach, i) => (
-                              <li key={`${ach}-${i}`}>{ach}</li>
+                          <div className="space-y-2">
+                            {detail.workExperiences.map((exp, i) => (
+                              <div
+                                key={`${exp.role}-${i}`}
+                                className="rounded-lg border border-[#dceae8] bg-[#fafdfd] px-3 py-2.5 flex items-start gap-2.5"
+                              >
+                                <Briefcase className="w-4 h-4 text-[#2f7572] shrink-0 mt-0.5" />
+                                <div className="min-w-0 text-xs space-y-0.5">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className="font-bold text-slate-900">
+                                      {exp.role}
+                                    </span>
+                                    <span className="px-1.5 py-0.5 rounded bg-[#ebf6f5] text-[#2f7572] text-[10px] font-semibold">
+                                      {exp.positionType === 'Job' ? 'Job' : 'Internship'}
+                                    </span>
+                                  </div>
+                                  {exp.company && (
+                                    <p className="text-slate-600">{exp.company}</p>
+                                  )}
+                                  <p className="text-slate-500">
+                                    {formatWorkExperiencePeriod(exp)}
+                                  </p>
+                                </div>
+                              </div>
                             ))}
-                          </ul>
+                          </div>
                         </div>
                       )}
 
-                    <div className="flex flex-wrap gap-2.5 pt-1">
-                      {detail.linkedinUrl && (
-                        <a
-                          href={detail.linkedinUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#cfe2df] hover:border-[#2f7572] text-xs font-semibold text-[#2f7572]"
-                        >
-                          <ExternalLink className="w-3.5 h-3.5" />
-                          <span>LinkedIn</span>
-                        </a>
-                      )}
-                      {detail.telegramUrl && (
-                        <a
-                          href={detail.telegramUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#cfe2df] hover:border-[#2f7572] text-xs font-semibold text-[#2f7572]"
-                        >
-                          <ExternalLink className="w-3.5 h-3.5" />
-                          <span>Telegram</span>
-                        </a>
-                      )}
-                      {detail.portfolioUrl && (
+                    {detail.portfolioUrl && (
+                      <div className="flex flex-wrap gap-2.5 pt-1">
                         <a
                           href={detail.portfolioUrl}
                           target="_blank"
@@ -598,8 +602,8 @@ export default function AmbassadorPortalView({
                           <ExternalLink className="w-3.5 h-3.5" />
                           <span>Portfolio</span>
                         </a>
-                      )}
-                    </div>
+                      </div>
+                    )}
                   </div>
 
                   {/* Reject Reason Input (when Reject clicked) */}

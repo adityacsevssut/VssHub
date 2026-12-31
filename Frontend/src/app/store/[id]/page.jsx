@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import BackButton from '@/components/common/BackButton';
 import CategoryPageView from '@/components/store/CategoryPageView';
@@ -11,6 +11,9 @@ import {
   GD_TEMPLATE_TYPES,
 } from '@/data/categories';
 import { useEscapeKey, useOutsideDismiss } from '@/hooks/useOutsideDismiss';
+import { apiRequest } from '@/lib/apiClient';
+
+const PAGE_BATCH_SIZE = 10;
 
 export default function StoreCategoryPage() {
   const params = useParams();
@@ -19,7 +22,6 @@ export default function StoreCategoryPage() {
   const selectedCategoryId = activeCategoryObj?.id || null;
 
   const {
-    products,
     cart,
     purchasedProductIds,
     wishlistedProducts,
@@ -27,7 +29,90 @@ export default function StoreCategoryPage() {
     openProductPage,
     toggleWishlist,
     addToCart,
+    showToast,
   } = useFyvora();
+
+  // Server-side batch pagination (10 items per batch)
+  const [catProducts, setCatProducts] = useState([]);
+  const [catTotal, setCatTotal] = useState(0);
+  const [catHasMore, setCatHasMore] = useState(false);
+  const [catLoading, setCatLoading] = useState(true);
+  const [catLoadingMore, setCatLoadingMore] = useState(false);
+  const loadingMoreRef = useRef(false);
+
+  useEffect(() => {
+    if (!selectedCategoryId) {
+      setCatProducts([]);
+      setCatTotal(0);
+      setCatHasMore(false);
+      setCatLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setCatLoading(true);
+    setCatProducts([]);
+    apiRequest(
+      `/products?category=${encodeURIComponent(selectedCategoryId)}&limit=${PAGE_BATCH_SIZE}&offset=0`,
+      { skipAuthRefresh: true }
+    )
+      .then((res) => {
+        if (cancelled) return;
+        const batch = Array.isArray(res?.data?.products)
+          ? res.data.products
+          : [];
+        const pag = res?.data?.pagination;
+        setCatProducts(batch);
+        setCatTotal(Number(pag?.total ?? batch.length));
+        setCatHasMore(Boolean(pag?.hasMore));
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setCatProducts([]);
+          setCatTotal(0);
+          setCatHasMore(false);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setCatLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedCategoryId]);
+
+  const loadMoreProducts = useCallback(async () => {
+    if (!selectedCategoryId || loadingMoreRef.current || !catHasMore) return;
+    loadingMoreRef.current = true;
+    setCatLoadingMore(true);
+    try {
+      const res = await apiRequest(
+        `/products?category=${encodeURIComponent(selectedCategoryId)}&limit=${PAGE_BATCH_SIZE}&offset=${catProducts.length}`,
+        { skipAuthRefresh: true }
+      );
+      const batch = Array.isArray(res?.data?.products)
+        ? res.data.products
+        : [];
+      const pag = res?.data?.pagination;
+      setCatProducts((prev) => {
+        const seen = new Set(prev.map((p) => p.id));
+        const next = [...prev];
+        batch.forEach((p) => {
+          if (p && !seen.has(p.id)) {
+            seen.add(p.id);
+            next.push(p);
+          }
+        });
+        return next;
+      });
+      setCatTotal(Number(pag?.total ?? catTotal));
+      setCatHasMore(Boolean(pag?.hasMore));
+    } catch {
+      showToast?.('Could not load more products right now. Please try again.');
+    } finally {
+      loadingMoreRef.current = false;
+      setCatLoadingMore(false);
+    }
+  }, [selectedCategoryId, catHasMore, catProducts.length, catTotal, showToast]);
 
   const [categoryTypeFilter, setCategoryTypeFilter] = useState('all');
   const [categoryFreeOnly, setCategoryFreeOnly] = useState(false);
@@ -94,14 +179,11 @@ export default function StoreCategoryPage() {
     .filter(Boolean)
     .join(' · ');
 
-  const totalCategoryItems = useMemo(() => {
-    if (!selectedCategoryId) return 0;
-    return products.filter((p) => p.categoryId === selectedCategoryId).length;
-  }, [products, selectedCategoryId]);
+  const totalCategoryItems = catTotal;
 
   const displayedProducts = useMemo(() => {
     if (!selectedCategoryId) return [];
-    let list = products.filter((p) => p.categoryId === selectedCategoryId);
+    let list = [...catProducts];
 
     if (selectedCategoryId === 'resume-cv' && categoryTypeFilter !== 'all') {
       list = list.filter((p) => p.subType === categoryTypeFilter);
@@ -137,7 +219,7 @@ export default function StoreCategoryPage() {
 
     return list;
   }, [
-    products,
+    catProducts,
     selectedCategoryId,
     categoryTypeFilter,
     categoryFreeOnly,
@@ -187,6 +269,11 @@ export default function StoreCategoryPage() {
       setSortBy={setSortBy}
       totalCategoryItems={totalCategoryItems}
       displayedProducts={displayedProducts}
+      isLoading={catLoading}
+      isLoadingMore={catLoadingMore}
+      hasMore={catHasMore}
+      loadedCount={catProducts.length}
+      onLoadMore={loadMoreProducts}
       cart={cart}
       purchasedProductIds={purchasedProductIds}
       wishlistedProducts={wishlistedProducts}

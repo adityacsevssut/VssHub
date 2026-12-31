@@ -10,16 +10,23 @@ import React, {
   useState,
 } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
+import dynamic from 'next/dynamic';
 import ToastNotification from '@/components/common/ToastNotification';
-import Footer from '@/components/layout/Footer';
 import Navbar from '@/components/layout/Navbar';
 import FyvoraEntranceLoader from '@/components/loaders/FyvoraEntranceLoader';
 import FyvoraLoader from '@/components/loaders/FyvoraLoader';
-import AuthModal from '@/components/modals/AuthModal';
-import SetPasswordModal from '@/components/modals/SetPasswordModal';
-import MessageFreelancerModal from '@/components/modals/MessageFreelancerModal';
 import FloatingCartButton from '@/components/store/FloatingCartButton';
-import ShoppingBagDrawer from '@/components/store/ShoppingBagDrawer';
+
+// Code-split overlays, modals & footer so they only load JS when rendered
+const Footer = dynamic(() => import('@/components/layout/Footer'));
+const AuthModal = dynamic(() => import('@/components/modals/AuthModal'));
+const SetPasswordModal = dynamic(() => import('@/components/modals/SetPasswordModal'));
+const MessageFreelancerModal = dynamic(
+  () => import('@/components/modals/MessageFreelancerModal')
+);
+const ShoppingBagDrawer = dynamic(
+  () => import('@/components/store/ShoppingBagDrawer')
+);
 import {
   CATEGORIES,
   CUSTOM_TEMPLATE_CATEGORIES,
@@ -98,6 +105,13 @@ export function FyvoraProvider({ children }) {
 
   // Interactive Campus State & Modals
   const [freelancers, setFreelancers] = useState([]);
+  const [freelancersLoading, setFreelancersLoading] = useState(true);
+  const [freelancersLoadingMore, setFreelancersLoadingMore] = useState(false);
+  const [freelancersTotal, setFreelancersTotal] = useState(0);
+  const [freelancersHasMore, setFreelancersHasMore] = useState(false);
+  const [productCategoryCounts, setProductCategoryCounts] = useState(null);
+  const [freelancerCategoryCounts, setFreelancerCategoryCounts] = useState(null);
+  const freelancersLoadingMoreRef = useRef(false);
   const [reviews, setReviews] = useState([]);
   const [myRatingsByProject, setMyRatingsByProject] = useState({});
   const [myRatingsByFreelancer, setMyRatingsByFreelancer] = useState({});
@@ -155,7 +169,7 @@ export function FyvoraProvider({ children }) {
     startingPrice: '99',
     bio: '',
     skills: ['', '', '', '', ''],
-    achievements: ['', '', '', '', ''],
+    workExperiences: [],
   });
   const [domainSelectOpen, setDomainSelectOpen] = useState(false);
   const [specialistSelectOpen, setSpecialistSelectOpen] = useState(false);
@@ -182,11 +196,16 @@ export function FyvoraProvider({ children }) {
 
   const refreshStoreProducts = useCallback(async () => {
     try {
-      const res = await apiRequest('/products', { skipAuthRefresh: true });
+      const res = await apiRequest('/products?limit=10&offset=0', {
+        skipAuthRefresh: true,
+      });
       const dbList = Array.isArray(res?.data?.products)
         ? res.data.products
         : [];
       setProducts(dbList);
+      if (res?.data?.counts && typeof res.data.counts === 'object') {
+        setProductCategoryCounts(res.data.counts);
+      }
       return dbList;
     } catch {
       return null;
@@ -194,6 +213,48 @@ export function FyvoraProvider({ children }) {
       setProductsLoading(false);
     }
   }, []);
+
+  const loadMoreHomeFreelancers = useCallback(async () => {
+    if (freelancersLoadingMoreRef.current || !freelancersHasMore) return;
+    freelancersLoadingMoreRef.current = true;
+    setFreelancersLoadingMore(true);
+    try {
+      const nextOffset = freelancers.length;
+      const res = await apiRequest(
+        `/freelancers?limit=10&offset=${nextOffset}`,
+        { skipAuthRefresh: true }
+      );
+      const batch = Array.isArray(res?.data?.freelancers)
+        ? res.data.freelancers
+        : [];
+      const pag = res?.data?.pagination;
+      setFreelancers((prev) => {
+        const seen = new Set(prev.map((item) => item.id));
+        const merged = [...prev];
+        batch.forEach((item) => {
+          if (item && !seen.has(item.id)) {
+            seen.add(item.id);
+            merged.push(item);
+          }
+        });
+        return merged;
+      });
+      if (res?.data?.counts && typeof res.data.counts === 'object') {
+        setFreelancerCategoryCounts(res.data.counts);
+      }
+      if (pag) {
+        setFreelancersTotal(Number(pag.total || 0));
+        setFreelancersHasMore(Boolean(pag.hasMore));
+      } else {
+        setFreelancersHasMore(false);
+      }
+    } catch {
+      // Leave current list intact if next batch fails
+    } finally {
+      freelancersLoadingMoreRef.current = false;
+      setFreelancersLoadingMore(false);
+    }
+  }, [freelancers.length, freelancersHasMore]);
 
   useEffect(() => {
     if (!toastState) return;
@@ -251,7 +312,7 @@ export function FyvoraProvider({ children }) {
       startingPrice: '99',
       bio: '',
       skills: ['', '', '', '', ''],
-      achievements: ['', '', '', '', ''],
+      workExperiences: [],
     });
   };
 
@@ -294,13 +355,19 @@ export function FyvoraProvider({ children }) {
           const matchedFreelancer = Array.isArray(storedCustom)
             ? storedCustom.find((f) => f?.ownerEmail === normalizedEmail)
             : null;
-          const hydrated = {
-            ...apiUser,
-            authSource: 'backend',
-            ...(matchedFreelancer
-              ? { role: 'freelancer', freelancerProfile: matchedFreelancer }
-              : {}),
-          };
+          const hydrated =
+            apiUser.role === 'ambassador'
+              ? {
+                  ...apiUser,
+                  authSource: 'backend',
+                }
+              : {
+                  ...apiUser,
+                  authSource: 'backend',
+                  ...(matchedFreelancer
+                    ? { role: 'freelancer', freelancerProfile: matchedFreelancer }
+                    : {}),
+                };
           setCurrentUser(hydrated);
           saveJsonStorage('fyvora_current_user', hydrated);
         })
@@ -349,16 +416,28 @@ export function FyvoraProvider({ children }) {
     // Load live store catalog from PostgreSQL
     refreshStoreProducts();
 
-    // Load live database freelancers only (no dummy seed data)
-    apiRequest('/freelancers', { skipAuthRefresh: true })
+    // Load first batch (10) of live verified database freelancers
+    setFreelancersLoading(true);
+    apiRequest('/freelancers?limit=10&offset=0', { skipAuthRefresh: true })
       .then((res) => {
         const dbList = Array.isArray(res?.data?.freelancers)
           ? res.data.freelancers
           : [];
         setFreelancers(dbList);
+        if (res?.data?.counts && typeof res.data.counts === 'object') {
+          setFreelancerCategoryCounts(res.data.counts);
+        }
+        const pag = res?.data?.pagination;
+        setFreelancersTotal(Number(pag?.total ?? dbList.length));
+        setFreelancersHasMore(Boolean(pag?.hasMore));
       })
       .catch(() => {
         setFreelancers([]);
+        setFreelancersTotal(0);
+        setFreelancersHasMore(false);
+      })
+      .finally(() => {
+        setFreelancersLoading(false);
       });
 
     // Load live verified reviews & student feedback from PostgreSQL
@@ -452,7 +531,7 @@ export function FyvoraProvider({ children }) {
 
   // Hydrate persisted My Product library (claimed free items & verified purchases) strictly from PostgreSQL
   useEffect(() => {
-    if (!currentUser || currentUser.authSource !== 'backend') {
+    if (!currentUser || currentUser.authSource !== 'backend' || currentUser.role === 'ambassador') {
       setLibraryItems([]);
       return undefined;
     }
@@ -472,7 +551,7 @@ export function FyvoraProvider({ children }) {
   }, [currentUser?.id, currentUser?.authSource]);
   // Hydrate persisted wishlist strictly from PostgreSQL for the authenticated user (never merge anonymous/other-user items)
   useEffect(() => {
-    if (!currentUser || currentUser.authSource !== 'backend') {
+    if (!currentUser || currentUser.authSource !== 'backend' || currentUser.role === 'ambassador') {
       if (!currentUser) {
         setWishlistedProducts({});
         setWishlistItems([]);
@@ -509,7 +588,7 @@ export function FyvoraProvider({ children }) {
 
   // Hydrate authenticated user's submitted freelancer ratings, product ratings & Fyvora feedback from PostgreSQL
   useEffect(() => {
-    if (!currentUser || currentUser.authSource !== 'backend') {
+    if (!currentUser || currentUser.authSource !== 'backend' || currentUser.role === 'ambassador') {
       setMyRatingsByProject({});
       setMyRatingsByFreelancer({});
       setMyProductRatings({});
@@ -755,7 +834,7 @@ export function FyvoraProvider({ children }) {
 
   // Hydrate authenticated user's live freelancer profile & private Student ID status from PostgreSQL
   useEffect(() => {
-    if (!currentUser || currentUser.authSource !== 'backend') return;
+    if (!currentUser || currentUser.authSource !== 'backend' || currentUser.role === 'ambassador') return;
     let cancelled = false;
     apiRequest('/freelancers/me')
       .then((res) => {
@@ -845,7 +924,16 @@ export function FyvoraProvider({ children }) {
           startingPrice: String(profile.lowestProjectCost || 99),
           bio: profile.bio || '',
           skills: pad5(profile.skills),
-          achievements: pad5(profile.achievements),
+          workExperiences: Array.isArray(profile.workExperiences)
+            ? profile.workExperiences.map((w) => ({
+                positionType: w.positionType === 'Job' ? 'Job' : 'Internship',
+                role: w.role || '',
+                company: w.company || '',
+                startDate: w.startDate || '',
+                isCurrent: Boolean(w.isCurrent),
+                endDate: w.isCurrent ? '' : w.endDate || '',
+              }))
+            : [],
         });
         setCurrentUser((prev) => {
           if (!prev) return prev;
@@ -1050,7 +1138,16 @@ export function FyvoraProvider({ children }) {
         startingPrice: rawPrice || '99',
         bio: existingFreelancer.bio || '',
         skills: pad5(existingFreelancer.skills),
-        achievements: pad5(existingFreelancer.achievements),
+        workExperiences: Array.isArray(existingFreelancer.workExperiences)
+          ? existingFreelancer.workExperiences.map((w) => ({
+              positionType: w.positionType === 'Job' ? 'Job' : 'Internship',
+              role: w.role || '',
+              company: w.company || '',
+              startDate: w.startDate || '',
+              isCurrent: Boolean(w.isCurrent),
+              endDate: w.isCurrent ? '' : w.endDate || '',
+            }))
+          : [],
       }));
     }
     // Only re-seed form state when switching accounts (never wipe unsaved edits/uploads on freelancers or avatar updates)
@@ -1611,24 +1708,31 @@ export function FyvoraProvider({ children }) {
     showToast(`Order ${orderId} confirmed — Check My Product to download`);
   };
 
-  // Counts
+  // Counts (prefer exact server-side totals so Homepage cards stay accurate across batches)
   const categoryCounts = useMemo(() => {
     const map = {};
     CATEGORIES.forEach((c) => {
-      map[c.id] = products.filter((p) => p.categoryId === c.id).length;
+      map[c.id] =
+        productCategoryCounts && typeof productCategoryCounts[c.id] === 'number'
+          ? productCategoryCounts[c.id]
+          : products.filter((p) => p.categoryId === c.id).length;
     });
     return map;
-  }, [products]);
+  }, [products, productCategoryCounts]);
 
   const customCategoryCounts = useMemo(() => {
     const map = {};
     CUSTOM_TEMPLATE_CATEGORIES.forEach((cat) => {
-      map[cat.id] = freelancers.filter((f) =>
-        getFreelancerCustomMeta(f).categories.includes(cat.id)
-      ).length;
+      map[cat.id] =
+        freelancerCategoryCounts &&
+        typeof freelancerCategoryCounts[cat.id] === 'number'
+          ? freelancerCategoryCounts[cat.id]
+          : freelancers.filter((f) =>
+              getFreelancerCustomMeta(f).categories.includes(cat.id)
+            ).length;
     });
     return map;
-  }, [freelancers]);
+  }, [freelancers, freelancerCategoryCounts]);
 
   const wishlistProducts = useMemo(() => {
     const resolved = [];
@@ -1863,6 +1967,7 @@ export function FyvoraProvider({ children }) {
       freelancerId: selectedFreelancer.id,
       freelancerOwnerEmail: selectedFreelancer.ownerEmail || '',
       freelancerName: selectedFreelancer.name,
+      freelancerAvatar: selectedFreelancer.avatar || '',
       freelancerRole: selectedFreelancer.role,
       freelancerDomain: selectedFreelancer.domain || selectedFreelancer.role,
       freelancerCollege:
@@ -1873,6 +1978,7 @@ export function FyvoraProvider({ children }) {
       linkedinUrl: selectedFreelancer.linkedinUrl || '',
       studentEmail: (currentUser.email || '').toLowerCase(),
       studentName: currentUser.name || 'User',
+      studentAvatar: currentUser.avatar || currentUser.freelancerProfile?.avatarUrl || '',
       projectTitle: cleanedTitle,
       requirement: hireMessage.trim(),
       createdAt: new Date().toLocaleDateString('en-IN', {
@@ -2742,34 +2848,55 @@ export function FyvoraProvider({ children }) {
     }
 
     const requiredSkills = freelancerForm.skills.slice(0, 3).map((s) => s.trim());
-    const requiredAchievements = freelancerForm.achievements
-      .slice(0, 3)
-      .map((a) => a.trim());
 
     if (
       !freelancerForm.bio.trim() ||
       freelancerForm.bio.trim().length < 10 ||
-      requiredSkills.some((s) => !s) ||
-      requiredAchievements.some((a) => !a)
+      requiredSkills.some((s) => !s)
     ) {
-      showToast(
-        'Please fill Description (min 10 chars), 3 compulsory Skills, and 3 compulsory Achievements'
-      );
+      showToast('Please fill Description (min 10 chars) and 3 compulsory Skills');
       return;
     }
 
-    if (!isValidTelegramUrl(freelancerForm.telegramUrl)) {
-      showToast(
-        'Enter a valid Telegram link or handle (e.g. https://t.me/username or @username)'
-      );
-      return;
-    }
+    const rawExperiences = Array.isArray(freelancerForm.workExperiences)
+      ? freelancerForm.workExperiences
+      : [];
+    const cleanWorkExperiences = [];
+    for (let i = 0; i < rawExperiences.length; i += 1) {
+      const exp = rawExperiences[i];
+      const roleTitle = String(exp?.role || '').trim();
+      const company = String(exp?.company || '').trim();
+      const positionType = exp?.positionType === 'Job' ? 'Job' : 'Internship';
+      const startDate = String(exp?.startDate || '').trim();
+      const isCurrent = Boolean(exp?.isCurrent);
+      const endDate = isCurrent ? '' : String(exp?.endDate || '').trim();
 
-    if (!isValidLinkedInUrl(freelancerForm.linkedinUrl)) {
-      showToast(
-        'Enter a valid LinkedIn profile URL (e.g. https://www.linkedin.com/in/username)'
-      );
-      return;
+      if (roleTitle.length < 2) {
+        showToast(`Work Experience ${i + 1}: Please enter a role title`);
+        return;
+      }
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(startDate)) {
+        showToast(`Work Experience ${i + 1}: Please select a valid start month`);
+        return;
+      }
+      if (!isCurrent) {
+        if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(endDate)) {
+          showToast(`Work Experience ${i + 1}: Select an end date or check "Present"`);
+          return;
+        }
+        if (endDate < startDate) {
+          showToast(`Work Experience ${i + 1}: End date cannot be before start date`);
+          return;
+        }
+      }
+      cleanWorkExperiences.push({
+        positionType,
+        role: roleTitle,
+        company,
+        startDate,
+        isCurrent,
+        endDate: isCurrent ? null : endDate,
+      });
     }
 
     const primaryEntry = cleanedEntries[0];
@@ -2785,10 +2912,6 @@ export function FyvoraProvider({ children }) {
     });
     const globalMinPrice = Math.min(...cleanedEntries.map((r) => r.startingPrice));
     const cleanSkills = freelancerForm.skills.map((s) => s.trim()).filter(Boolean).slice(0, 5);
-    const cleanAchievements = freelancerForm.achievements
-      .map((a) => a.trim())
-      .filter(Boolean)
-      .slice(0, 5);
     const resolvedSpecialistText = primaryEntry.services.map((s) => s.name).join(', ');
     const normalizedEmail = (currentUser.email || '').trim().toLowerCase();
     const safeAvatarUrl =
@@ -2834,7 +2957,7 @@ export function FyvoraProvider({ children }) {
             startingPrice: globalMinPrice,
             bio: freelancerForm.bio.trim(),
             skills: cleanSkills,
-            achievements: cleanAchievements,
+            workExperiences: cleanWorkExperiences,
           },
         });
         if (res?.data?.profile) {
@@ -2873,7 +2996,7 @@ export function FyvoraProvider({ children }) {
             startingPrice: String(globalMinPrice),
             bio: freelancerForm.bio,
             skills: freelancerForm.skills,
-            achievements: freelancerForm.achievements,
+            workExperiences: cleanWorkExperiences,
             projects: existingCard?.projects ?? 0,
             rating: existingCard?.rating ?? 5.0,
             kudos: existingCard?.kudos ?? 0,
@@ -3128,7 +3251,7 @@ export function FyvoraProvider({ children }) {
       }
 
       Promise.allSettled([
-        apiRequest('/freelancers', { skipAuthRefresh: true }),
+        apiRequest('/freelancers?limit=10&offset=0', { skipAuthRefresh: true }),
         apiRequest('/freelancers/reviews', { skipAuthRefresh: true }),
         apiRequest('/feedback', { skipAuthRefresh: true }),
       ]).then(([flResult, revResult, fbResult]) => {
@@ -3137,6 +3260,14 @@ export function FyvoraProvider({ children }) {
           Array.isArray(flResult.value?.data?.freelancers)
         ) {
           setFreelancers(flResult.value.data.freelancers);
+          if (flResult.value?.data?.counts) {
+            setFreelancerCategoryCounts(flResult.value.data.counts);
+          }
+          const pag = flResult.value?.data?.pagination;
+          setFreelancersTotal(
+            Number(pag?.total ?? flResult.value.data.freelancers.length)
+          );
+          setFreelancersHasMore(Boolean(pag?.hasMore));
         }
         const freelancerReviews =
           revResult.status === 'fulfilled' &&
@@ -3207,12 +3338,22 @@ export function FyvoraProvider({ children }) {
   const isMyProductRoute = pathname.startsWith('/my-product');
   const isMyProjectsRoute = pathname.startsWith('/my-projects');
   const isDevPortalRoute = pathname.startsWith('/dev-portal');
+  const isAmbassadorAccount = currentUser?.role === 'ambassador';
   const isAmbassadorRoute = pathname.startsWith('/ambassador');
+  const isAmbassadorBlockedRoute = isAmbassadorAccount && !isAmbassadorRoute;
   const isPreviewRoute = pathname.startsWith('/preview');
 
-  const showNavbar = isHomeRoute;
-  const showFooter = isHomeRoute;
+  // Lock Student Ambassadors strictly inside /ambassador across refreshes, revisits & manual URL changes
+  useEffect(() => {
+    if (isAmbassadorBlockedRoute) {
+      router.replace('/ambassador');
+    }
+  }, [isAmbassadorBlockedRoute, router]);
+
+  const showNavbar = isHomeRoute && !isAmbassadorAccount;
+  const showFooter = isHomeRoute && !isAmbassadorAccount;
   const showFloatingCart =
+    !isAmbassadorAccount &&
     !isLoginRoute &&
     !isAuthCallbackRoute &&
     !isAccountRoute &&
@@ -3298,6 +3439,11 @@ export function FyvoraProvider({ children }) {
     productsLoading,
     refreshStoreProducts,
     freelancers,
+    freelancersLoading,
+    freelancersLoadingMore,
+    freelancersTotal,
+    freelancersHasMore,
+    loadMoreHomeFreelancers,
     reviews,
     myRatingsByProject,
     myRatingsByFreelancer,
@@ -3407,6 +3553,7 @@ export function FyvoraProvider({ children }) {
           <Navbar
             activePage={activeNavKey}
             isTransparentNav={isTransparentNav}
+            isHeroGlass={isHomeRoute && !isScrolled}
             mobileMenuOpen={mobileMenuOpen}
             setMobileMenuOpen={setMobileMenuOpen}
             accountMenuOpen={accountMenuOpen}
@@ -3445,7 +3592,20 @@ export function FyvoraProvider({ children }) {
           />
         )}
 
-        {children}
+        {isAmbassadorBlockedRoute ? (
+          <main className="flex-1 min-h-screen bg-[#f5f6f6] flex items-center justify-center px-4">
+            <div className="text-center space-y-2">
+              <p className="text-sm font-semibold text-slate-800">
+                Redirecting to your Student Ambassador Dashboard...
+              </p>
+              <p className="text-xs text-slate-500">
+                Ambassador accounts stay locked to the verification portal.
+              </p>
+            </div>
+          </main>
+        ) : (
+          children
+        )}
 
         {showFooter && (
           <Footer
@@ -3463,63 +3623,71 @@ export function FyvoraProvider({ children }) {
           />
         )}
 
-        <ShoppingBagDrawer
-          bagOpen={bagOpen}
-          setBagOpen={setBagOpen}
-          cart={cart}
-          totalItems={totalItems}
-          subtotal={subtotal}
-          discount={discount}
-          grandTotal={grandTotal}
-          promoInput={promoInput}
-          setPromoInput={setPromoInput}
-          promoApplied={promoApplied}
-          checkoutOrder={checkoutOrder}
-          setCheckoutOrder={setCheckoutOrder}
-          currentUser={currentUser}
-          updateCartQty={updateCartQty}
-          removeFromCart={removeFromCart}
-          handleApplyPromo={handleApplyPromo}
-          handleCheckout={handleCheckout}
-          openMyProductPage={openMyProductPage}
-          goHome={goHome}
-          openManageAccountPage={openManageAccountPage}
-        />
+        {(bagOpen || Boolean(checkoutOrder)) && (
+          <ShoppingBagDrawer
+            bagOpen={bagOpen}
+            setBagOpen={setBagOpen}
+            cart={cart}
+            totalItems={totalItems}
+            subtotal={subtotal}
+            discount={discount}
+            grandTotal={grandTotal}
+            promoInput={promoInput}
+            setPromoInput={setPromoInput}
+            promoApplied={promoApplied}
+            checkoutOrder={checkoutOrder}
+            setCheckoutOrder={setCheckoutOrder}
+            currentUser={currentUser}
+            updateCartQty={updateCartQty}
+            removeFromCart={removeFromCart}
+            handleApplyPromo={handleApplyPromo}
+            handleCheckout={handleCheckout}
+            openMyProductPage={openMyProductPage}
+            goHome={goHome}
+            openManageAccountPage={openManageAccountPage}
+          />
+        )}
 
-        <MessageFreelancerModal
-          selectedFreelancer={selectedFreelancer}
-          hireTitle={hireTitle}
-          setHireTitle={setHireTitle}
-          hireMessage={hireMessage}
-          setHireMessage={setHireMessage}
-          onClose={() => {
-            setSelectedFreelancer(null);
-            setHireTitle('');
-          }}
-          onSubmit={handleSendHire}
-        />
+        {Boolean(selectedFreelancer) && (
+          <MessageFreelancerModal
+            selectedFreelancer={selectedFreelancer}
+            hireTitle={hireTitle}
+            setHireTitle={setHireTitle}
+            hireMessage={hireMessage}
+            setHireMessage={setHireMessage}
+            onClose={() => {
+              setSelectedFreelancer(null);
+              setHireTitle('');
+            }}
+            onSubmit={handleSendHire}
+          />
+        )}
 
-        <AuthModal
-          isOpen={authModalOpen}
-          transparent={isHomeRoute && !isScrolled}
-          authForm={authForm}
-          setAuthForm={setAuthForm}
-          isBusy={authBusy}
-          onClose={closeAuthModal}
-          onSubmit={handleAuthSubmit}
-          onGoogleLogin={handleGoogleDirectLogin}
-          onRequestResetOtp={handleRequestResetOtp}
-          onVerifyResetOtp={handleVerifyResetOtp}
-          onConfirmResetPassword={handleConfirmResetPassword}
-        />
+        {authModalOpen && (
+          <AuthModal
+            isOpen={authModalOpen}
+            transparent={isHomeRoute && !isScrolled}
+            authForm={authForm}
+            setAuthForm={setAuthForm}
+            isBusy={authBusy}
+            onClose={closeAuthModal}
+            onSubmit={handleAuthSubmit}
+            onGoogleLogin={handleGoogleDirectLogin}
+            onRequestResetOtp={handleRequestResetOtp}
+            onVerifyResetOtp={handleVerifyResetOtp}
+            onConfirmResetPassword={handleConfirmResetPassword}
+          />
+        )}
 
-        <SetPasswordModal
-          isOpen={setPasswordModalOpen && !isAuthCallbackRoute && Boolean(currentUser)}
-          userEmail={currentUser?.email}
-          isBusy={authBusy}
-          onSkip={skipSetPasswordModal}
-          onSubmit={handleSetInitialPassword}
-        />
+        {setPasswordModalOpen && !isAuthCallbackRoute && Boolean(currentUser) && (
+          <SetPasswordModal
+            isOpen={setPasswordModalOpen}
+            userEmail={currentUser?.email}
+            isBusy={authBusy}
+            onSkip={skipSetPasswordModal}
+            onSubmit={handleSetInitialPassword}
+          />
+        )}
 
         {showFloatingCart && (
           <FloatingCartButton

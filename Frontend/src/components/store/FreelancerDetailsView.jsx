@@ -2,7 +2,9 @@
 
 import React, { useEffect, useState } from 'react';
 import {
-  Award,
+  Briefcase,
+  Building2,
+  Calendar,
   ExternalLink,
   GraduationCap,
   Lock,
@@ -13,6 +15,7 @@ import {
 import BackButton from '@/components/common/BackButton';
 import VerifiedBadge from '@/components/common/VerifiedBadge';
 import {
+  formatWorkExperiencePeriod,
   normalizePortfolioUrl,
   parseHostelInfo,
   resolveFreelancerPortrait,
@@ -120,8 +123,8 @@ export default function FreelancerDetailsView({
   const skills = Array.isArray(freelancer.skills)
     ? freelancer.skills.filter(Boolean)
     : [];
-  const achievements = Array.isArray(freelancer.achievements)
-    ? freelancer.achievements.filter(Boolean).slice(0, 5)
+  const workExperiences = Array.isArray(freelancer.workExperiences)
+    ? freelancer.workExperiences.filter((w) => w && w.role)
     : [];
 
   const bioText = String(freelancer.bio || '').trim();
@@ -142,7 +145,7 @@ export default function FreelancerDetailsView({
       {/* Top Strip: Back button + optional Portfolio link */}
       <div className="bg-[#ebf6f5]/70 border-b border-[#e0ecea]">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
-          <BackButton onClick={goBack} label={backLabel} />
+          <BackButton onClick={goBack} label={backLabel} variant="box" />
 
           {detailPortfolioUrl && (
             <a
@@ -383,25 +386,140 @@ export default function FreelancerDetailsView({
               </section>
             )}
 
-            {/* Achievements (Only shown if entered by the freelancer) */}
-            {achievements.length > 0 && (
-              <section className="pt-2 space-y-3.5">
-                <h2 className="text-lg font-bold text-slate-900">
-                  Achievements
-                </h2>
-                <div className="divide-y divide-[#edf3f2] border border-[#dceae8] rounded-xl bg-white overflow-hidden">
-                  {achievements.map((item) => (
-                    <div
-                      key={item}
-                      className="px-4 py-3.5 flex items-start gap-3 text-sm text-slate-700 leading-snug"
-                    >
-                      <Award
-                        className="w-4 h-4 text-[#2f7572] mt-0.5 shrink-0"
-                        strokeWidth={1.9}
-                      />
-                      <span>{item}</span>
-                    </div>
-                  ))}
+            {/* Work Experience — Classic Career Timeline Cards */}
+            {workExperiences.length > 0 && (
+              <section className="pt-2 space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-lg font-bold text-slate-900">
+                    Work Experience
+                  </h2>
+                  <span className="text-xs font-medium text-slate-500 tabular-nums">
+                    {workExperiences.length}{' '}
+                    {workExperiences.length === 1 ? 'Role' : 'Roles'}
+                  </span>
+                </div>
+
+                <div className="relative space-y-3.5 pl-6">
+                  {/* Continuous subtle timeline rail */}
+                  <span
+                    aria-hidden="true"
+                    className="absolute left-[7px] top-3 bottom-3 w-[2px] rounded-full bg-gradient-to-b from-[#2f7572] via-[#b8dcd8] to-[#e5eeee]"
+                  />
+
+                  {workExperiences.map((exp, idx) => {
+                    const isJob = exp.positionType === 'Job';
+                    const isCurrent = Boolean(exp.isCurrent);
+                    const startM = String(exp.startDate || '').match(/^(\d{4})-(0[1-9]|1[0-2])$/);
+                    const now = new Date();
+                    const endM = isCurrent
+                      ? [null, String(now.getFullYear()), String(now.getMonth() + 1).padStart(2, '0')]
+                      : String(exp.endDate || '').match(/^(\d{4})-(0[1-9]|1[0-2])$/);
+                    let durationLabel = '';
+                    if (startM && endM) {
+                      const totalMonths = Math.max(
+                        1,
+                        (Number(endM[1]) - Number(startM[1])) * 12 +
+                          (Number(endM[2]) - Number(startM[2])) +
+                          1
+                      );
+                      const yrs = Math.floor(totalMonths / 12);
+                      const mos = totalMonths % 12;
+                      durationLabel = [
+                        yrs > 0 ? `${yrs} ${yrs === 1 ? 'yr' : 'yrs'}` : '',
+                        mos > 0 ? `${mos} ${mos === 1 ? 'mo' : 'mos'}` : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' ');
+                    }
+
+                    return (
+                      <div
+                        key={`${exp.role}-${exp.startDate}-${idx}`}
+                        className="relative"
+                      >
+                        {/* Timeline node dot aligned cleanly on the rail */}
+                        <span
+                          aria-hidden="true"
+                          className={`absolute -left-[22px] top-6 w-3.5 h-3.5 rounded-full ring-4 ring-white z-10 flex items-center justify-center ${
+                            isCurrent ? 'bg-emerald-500' : 'bg-[#2f7572]'
+                          }`}
+                        >
+                          {isCurrent && (
+                            <span className="w-1.5 h-1.5 rounded-full bg-white" />
+                          )}
+                        </span>
+
+                        <article className="group relative rounded-xl border border-[#dceae8] hover:border-[#8ec9c3] bg-white p-4 sm:p-5 shadow-[0_6px_20px_-16px_rgba(15,23,42,0.18)] hover:shadow-[0_14px_30px_-16px_rgba(47,117,114,0.28)] transition-all duration-200 overflow-hidden">
+                          {/* Left accent edge matching See My Services cards */}
+                          <span
+                            aria-hidden="true"
+                            className={`absolute inset-y-0 left-0 w-[3px] ${
+                              isCurrent
+                                ? 'bg-gradient-to-b from-emerald-500 to-[#5cbdb9]'
+                                : 'bg-gradient-to-b from-[#245e5b] to-[#cbe8e5]'
+                            }`}
+                          />
+
+                          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                            <div className="flex items-start gap-3.5 min-w-0">
+                              <div
+                                className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 transition-colors ${
+                                  isJob
+                                    ? 'bg-[#1f4f4d] border-[#194240] text-white'
+                                    : 'bg-[#ebf6f5] border-[#cde4e1] text-[#2f7572]'
+                                }`}
+                              >
+                                <Briefcase className="w-4 h-4" strokeWidth={1.9} />
+                              </div>
+
+                              <div className="min-w-0 space-y-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <h3 className="text-sm sm:text-[15px] font-bold text-slate-900 leading-snug">
+                                    {exp.role}
+                                  </h3>
+                                  <span
+                                    className={`px-2 py-0.5 rounded-full border text-[10px] font-semibold uppercase tracking-[0.06em] ${
+                                      isJob
+                                        ? 'bg-slate-900/5 border-slate-300 text-slate-700'
+                                        : 'bg-[#ebf6f5] border-[#cde4e1] text-[#2f7572]'
+                                    }`}
+                                  >
+                                    {isJob ? 'Job' : 'Internship'}
+                                  </span>
+                                  {isCurrent && (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-semibold text-emerald-700">
+                                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                                      Current
+                                    </span>
+                                  )}
+                                </div>
+
+                                {exp.company && (
+                                  <p className="inline-flex items-center gap-1.5 text-xs sm:text-[13px] font-medium text-slate-600">
+                                    <Building2 className="w-3.5 h-3.5 text-[#2f7572] shrink-0" />
+                                    <span className="truncate">{exp.company}</span>
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* Date & Duration Pill */}
+                            <div className="sm:text-right shrink-0 pl-[54px] sm:pl-0">
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#f5f9f8] border border-[#dceae8] text-[11px] font-semibold text-slate-700 tabular-nums whitespace-nowrap">
+                                <Calendar className="w-3 h-3 text-[#2f7572] shrink-0" />
+                                <span>{formatWorkExperiencePeriod(exp)}</span>
+                              </span>
+                              {durationLabel && (
+                                <p className="text-[11px] text-slate-500 mt-1 tabular-nums">
+                                  {durationLabel}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                        </article>
+                      </div>
+                    );
+                  })}
                 </div>
               </section>
             )}

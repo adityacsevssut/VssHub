@@ -23,10 +23,12 @@ import {
   CUSTOM_TEMPLATE_CATEGORIES,
 } from '@/data/categories';
 import { QUICK_SEARCH_TOPICS, searchCatalog } from '@/lib/catalogService';
+import { useDebounce } from '@/hooks/useDebounce';
 
 export default function Navbar({
   activePage,
   isTransparentNav,
+  isHeroGlass,
   mobileMenuOpen,
   setMobileMenuOpen,
   accountMenuOpen,
@@ -251,9 +253,10 @@ export default function Navbar({
   }, [mobileMenuOpen]);
 
   const hasLiveFreelancers = Array.isArray(freelancers) && freelancers.length > 0;
+  const debouncedHeroQuery = useDebounce(heroQuery, 220);
   const searchResults = useMemo(
-    () => searchCatalog(heroQuery, { products, freelancers }),
-    [heroQuery, products, freelancers]
+    () => searchCatalog(debouncedHeroQuery, { products, freelancers }),
+    [debouncedHeroQuery, products, freelancers]
   );
   const trimmedQuery = String(heroQuery || '').trim();
 
@@ -348,8 +351,16 @@ export default function Navbar({
     },
   ];
 
-  const menuItemClass =
-    'w-full flex items-center justify-between gap-3 px-3.5 py-2 text-[13px] font-medium text-slate-700 hover:bg-[#f4fbfa] hover:text-[#2f7572] transition-colors text-left cursor-pointer';
+  const isGlassOnHero = isHeroGlass ?? isTransparentNav;
+  const menuItemClass = isGlassOnHero
+    ? 'w-full flex items-center justify-between gap-3 px-3.5 py-2 text-[13px] font-semibold text-slate-900 hover:bg-white/35 hover:text-[#1f4f4d] transition-colors text-left cursor-pointer'
+    : 'w-full flex items-center justify-between gap-3 px-3.5 py-2 text-[13px] font-medium text-slate-700 hover:bg-[#f4fbfa] hover:text-[#2f7572] transition-colors text-left cursor-pointer';
+  const dropdownHeadingClass = isGlassOnHero
+    ? 'px-3.5 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-800/80'
+    : 'px-3.5 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400';
+  const dropdownDividerClass = isGlassOnHero
+    ? 'my-1.5 border-t border-white/35'
+    : 'my-1.5 border-t border-slate-100';
 
   const renderDropdownContent = (key) => {
     if (key === 'home') {
@@ -372,7 +383,7 @@ export default function Navbar({
     if (key === 'services') {
       return (
         <div className="py-1.5 max-h-[70vh] overflow-y-auto thin-scrollbar">
-          <p className="px-3.5 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+          <p className={dropdownHeadingClass}>
             Digital Store
           </p>
           {CATEGORIES.map((cat) => {
@@ -396,9 +407,9 @@ export default function Navbar({
             );
           })}
 
-          <div className="my-1.5 border-t border-slate-100" />
+          <div className={dropdownDividerClass} />
 
-          <p className="px-3.5 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+          <p className={dropdownHeadingClass}>
             Custom Services
           </p>
           {CUSTOM_TEMPLATE_CATEGORIES.map((cat) => {
@@ -431,7 +442,7 @@ export default function Navbar({
         : [];
       return (
         <div className="py-1.5 max-h-[70vh] overflow-y-auto thin-scrollbar">
-          <p className="px-3.5 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+          <p className={dropdownHeadingClass}>
             Browse by Domain
           </p>
           {CUSTOM_TEMPLATE_CATEGORIES.map((cat) => {
@@ -457,8 +468,8 @@ export default function Navbar({
 
           {previewFreelancers.length > 0 && (
             <>
-              <div className="my-1.5 border-t border-slate-100" />
-              <p className="px-3.5 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+              <div className={dropdownDividerClass} />
+              <p className={dropdownHeadingClass}>
                 Active Freelancers
               </p>
               {previewFreelancers.map((f) => (
@@ -471,7 +482,11 @@ export default function Navbar({
                   className={menuItemClass}
                 >
                   <span className="truncate">{f.name}</span>
-                  <span className="text-[11px] text-slate-400 truncate max-w-[90px] shrink-0">
+                  <span
+                    className={`text-[11px] truncate max-w-[90px] shrink-0 ${
+                      isGlassOnHero ? 'text-slate-700' : 'text-slate-400'
+                    }`}
+                  >
                     {f.role}
                   </span>
                 </button>
@@ -481,7 +496,11 @@ export default function Navbar({
                 onClick={() =>
                   runNavAction(() => goHome('freelancers-section'), 'freelancers')
                 }
-                className="w-full px-3.5 py-2 mt-0.5 text-[12px] font-semibold text-[#2f7572] hover:bg-[#f4fbfa] transition-colors text-left border-t border-slate-100 cursor-pointer"
+                className={`w-full px-3.5 py-2 mt-0.5 text-[12px] font-semibold transition-colors text-left border-t cursor-pointer ${
+                  isGlassOnHero
+                    ? 'text-[#1f4f4d] hover:bg-white/35 border-white/35'
+                    : 'text-[#2f7572] hover:bg-[#f4fbfa] border-slate-100'
+                }`}
               >
                 View All ({freelancers.length})
               </button>
@@ -637,7 +656,9 @@ export default function Navbar({
       <header
         className={`fixed top-0 left-0 right-0 z-50 transition-colors duration-200 ${
           mobileMenuOpen
-            ? 'bg-white border-b border-[#e5eeee]'
+            ? isGlassOnHero
+              ? 'bg-transparent backdrop-blur-[2px] border-b border-white/30'
+              : 'bg-white border-b border-[#e5eeee]'
             : isTransparentNav
               ? 'bg-transparent border-b border-transparent'
               : 'bg-white/95 backdrop-blur-md border-b border-[#e5eeee]'
@@ -805,8 +826,8 @@ export default function Navbar({
                 ? 'opacity-0 scale-95 pointer-events-none absolute left-1/2 -translate-x-1/2'
                 : 'opacity-100 scale-100'
             } ${
-              isTransparentNav
-                ? 'bg-white/75 backdrop-blur-md border-white/90 shadow-[0_8px_24px_-12px_rgba(15,23,42,0.22)]'
+              isGlassOnHero
+                ? 'bg-white/5 backdrop-blur-[2px] border-white/60 shadow-[0_10px_28px_-14px_rgba(15,23,42,0.22)]'
                 : 'bg-[#f4f9f8] border-[#dceae8] shadow-[0_2px_10px_-6px_rgba(47,117,114,0.18)]'
             }`}
           >
@@ -845,9 +866,13 @@ export default function Navbar({
                     className={`relative z-10 px-4 py-1.5 rounded-full text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors duration-200 cursor-pointer whitespace-nowrap ${
                       isSelected
                         ? 'text-white'
-                        : isOpen
-                          ? 'bg-[#e3f2f0]/80 text-[#2f7572]'
-                          : 'text-slate-700 hover:bg-[#e8f4f3]/70 hover:text-[#2f7572]'
+                        : isGlassOnHero
+                          ? isOpen
+                            ? 'bg-white/40 text-[#1f4f4d]'
+                            : 'text-slate-900 hover:bg-white/35 hover:text-[#1f4f4d]'
+                          : isOpen
+                            ? 'bg-[#e3f2f0]/80 text-[#2f7572]'
+                            : 'text-slate-700 hover:bg-[#e8f4f3]/70 hover:text-[#2f7572]'
                     }`}
                   >
                     <span>{item.label}</span>
@@ -857,9 +882,13 @@ export default function Navbar({
                       } ${
                         isSelected
                           ? 'text-white/90'
-                          : isOpen
-                            ? 'text-[#2f7572]'
-                            : 'text-slate-400'
+                          : isGlassOnHero
+                            ? isOpen
+                              ? 'text-[#1f4f4d]'
+                              : 'text-slate-700'
+                            : isOpen
+                              ? 'text-[#2f7572]'
+                              : 'text-slate-400'
                       }`}
                     />
                   </button>
@@ -879,7 +908,13 @@ export default function Navbar({
                     }`}
                     aria-hidden={!isOpen}
                   >
-                    <div className="rounded-xl bg-white border border-[#dceae8] shadow-[0_14px_34px_-12px_rgba(15,23,42,0.18)] overflow-hidden">
+                    <div
+                      className={`rounded-xl overflow-hidden transition-all ${
+                        isGlassOnHero
+                          ? 'bg-white/10 backdrop-blur-[2px] border border-white/60 shadow-[0_20px_50px_-16px_rgba(15,23,42,0.28)]'
+                          : 'bg-white border border-[#dceae8] shadow-[0_14px_34px_-12px_rgba(15,23,42,0.18)]'
+                      }`}
+                    >
                       {renderDropdownContent(item.key)}
                     </div>
                   </div>
@@ -1168,10 +1203,20 @@ export default function Navbar({
         <>
           <div
             onClick={() => setMobileMenuOpen(false)}
-            className="md:hidden fixed inset-0 top-16 sm:top-20 bg-slate-900/20 backdrop-blur-[1px] z-30"
+            className={`md:hidden fixed inset-0 top-16 sm:top-20 z-30 transition-colors ${
+              isGlassOnHero
+                ? 'bg-slate-900/10'
+                : 'bg-slate-900/20 backdrop-blur-[1px]'
+            }`}
             aria-hidden="true"
           />
-          <aside className="md:hidden fixed top-16 sm:top-20 left-0 bottom-0 w-72 max-w-[82vw] bg-white border-r border-[#e5eeee] px-4 py-5 flex flex-col justify-between overflow-y-auto shadow-[8px_8px_24px_-16px_rgba(47,117,114,0.16)] z-40">
+          <aside
+            className={`md:hidden fixed top-16 sm:top-20 left-0 bottom-0 w-72 max-w-[82vw] border-r px-4 py-5 flex flex-col justify-between overflow-y-auto z-40 transition-all ${
+              isGlassOnHero
+                ? 'bg-white/10 backdrop-blur-[2px] border-white/60 shadow-[0_20px_50px_-16px_rgba(15,23,42,0.28)]'
+                : 'bg-white border-[#e5eeee] shadow-[8px_8px_24px_-16px_rgba(47,117,114,0.16)]'
+            }`}
+          >
             <div className="space-y-1.5">
               {/* Home Accordion */}
               <div>
@@ -1181,8 +1226,12 @@ export default function Navbar({
                     onClick={() => runNavAction(() => goHome())}
                     className={`flex-1 text-left px-3 py-2.5 rounded-lg text-sm transition-colors ${
                       activePage === 'home'
-                        ? 'bg-[#ebf6f5] text-[#2f7572] font-semibold'
-                        : 'font-medium text-slate-700 hover:bg-[#ebf6f5] hover:text-[#2f7572]'
+                        ? isGlassOnHero
+                          ? 'bg-white/45 text-[#1f4f4d] font-semibold'
+                          : 'bg-[#ebf6f5] text-[#2f7572] font-semibold'
+                        : isGlassOnHero
+                          ? 'font-semibold text-slate-900 hover:bg-white/35 hover:text-[#1f4f4d]'
+                          : 'font-medium text-slate-700 hover:bg-[#ebf6f5] hover:text-[#2f7572]'
                     }`}
                   >
                     Home
@@ -1193,7 +1242,11 @@ export default function Navbar({
                       setMobileSection((s) => (s === 'home' ? null : 'home'))
                     }
                     aria-label="Toggle Home sections"
-                    className="p-2 rounded-lg text-slate-400 hover:text-[#2f7572] hover:bg-[#f4fbfa]"
+                    className={`p-2 rounded-lg transition-colors ${
+                      isGlassOnHero
+                        ? 'text-slate-800 hover:text-[#1f4f4d] hover:bg-white/35'
+                        : 'text-slate-400 hover:text-[#2f7572] hover:bg-[#f4fbfa]'
+                    }`}
                   >
                     <ChevronDown
                       className={`w-4 h-4 transition-transform ${
@@ -1203,13 +1256,21 @@ export default function Navbar({
                   </button>
                 </div>
                 {mobileSection === 'home' && (
-                  <div className="pl-3 mt-1 space-y-1 border-l-2 border-[#dceae8] ml-3">
+                  <div
+                    className={`pl-3 mt-1 space-y-1 border-l-2 ml-3 ${
+                      isGlassOnHero ? 'border-white/45' : 'border-[#dceae8]'
+                    }`}
+                  >
                     {homeSections.map((sec) => (
                       <button
                         key={sec.id}
                         type="button"
                         onClick={() => runNavAction(sec.action, 'home')}
-                        className="block w-full text-left px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:bg-[#f4fbfa] hover:text-[#2f7572]"
+                        className={`block w-full text-left px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+                          isGlassOnHero
+                            ? 'text-slate-900 hover:bg-white/35 hover:text-[#1f4f4d]'
+                            : 'text-slate-600 hover:bg-[#f4fbfa] hover:text-[#2f7572]'
+                        }`}
                       >
                         {sec.label}
                       </button>
@@ -1226,8 +1287,12 @@ export default function Navbar({
                     onClick={() => runNavAction(() => goHome('services-section'))}
                     className={`flex-1 text-left px-3 py-2.5 rounded-lg text-sm transition-colors ${
                       activePage === 'shop'
-                        ? 'bg-[#ebf6f5] text-[#2f7572] font-semibold'
-                        : 'font-medium text-slate-700 hover:bg-[#ebf6f5] hover:text-[#2f7572]'
+                        ? isGlassOnHero
+                          ? 'bg-white/45 text-[#1f4f4d] font-semibold'
+                          : 'bg-[#ebf6f5] text-[#2f7572] font-semibold'
+                        : isGlassOnHero
+                          ? 'font-semibold text-slate-900 hover:bg-white/35 hover:text-[#1f4f4d]'
+                          : 'font-medium text-slate-700 hover:bg-[#ebf6f5] hover:text-[#2f7572]'
                     }`}
                   >
                     Our Services
@@ -1240,7 +1305,11 @@ export default function Navbar({
                       )
                     }
                     aria-label="Toggle Services categories"
-                    className="p-2 rounded-lg text-slate-400 hover:text-[#2f7572] hover:bg-[#f4fbfa]"
+                    className={`p-2 rounded-lg transition-colors ${
+                      isGlassOnHero
+                        ? 'text-slate-800 hover:text-[#1f4f4d] hover:bg-white/35'
+                        : 'text-slate-400 hover:text-[#2f7572] hover:bg-[#f4fbfa]'
+                    }`}
                   >
                     <ChevronDown
                       className={`w-4 h-4 transition-transform ${
@@ -1252,7 +1321,11 @@ export default function Navbar({
                   </button>
                 </div>
                 {mobileSection === 'services' && (
-                  <div className="pl-3 mt-1 space-y-1 border-l-2 border-[#dceae8] ml-3">
+                  <div
+                    className={`pl-3 mt-1 space-y-1 border-l-2 ml-3 ${
+                      isGlassOnHero ? 'border-white/45' : 'border-[#dceae8]'
+                    }`}
+                  >
                     {CATEGORIES.map((cat) => (
                       <button
                         key={cat.id}
@@ -1260,12 +1333,20 @@ export default function Navbar({
                         onClick={() =>
                           runNavAction(() => openCategoryPage?.(cat.id))
                         }
-                        className="block w-full text-left px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:bg-[#f4fbfa] hover:text-[#2f7572]"
+                        className={`block w-full text-left px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+                          isGlassOnHero
+                            ? 'text-slate-900 hover:bg-white/35 hover:text-[#1f4f4d]'
+                            : 'text-slate-600 hover:bg-[#f4fbfa] hover:text-[#2f7572]'
+                        }`}
                       >
                         {cat.name}
                       </button>
                     ))}
-                    <div className="pt-1 border-t border-[#eef5f4] mt-1">
+                    <div
+                      className={`pt-1 border-t mt-1 ${
+                        isGlassOnHero ? 'border-white/35' : 'border-[#eef5f4]'
+                      }`}
+                    >
                       {CUSTOM_TEMPLATE_CATEGORIES.map((cat) => (
                         <button
                           key={cat.id}
@@ -1273,7 +1354,11 @@ export default function Navbar({
                           onClick={() =>
                             runNavAction(() => openCustomTemplatePage?.(cat.id))
                           }
-                          className="block w-full text-left px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:bg-[#f4fbfa] hover:text-[#2f7572]"
+                          className={`block w-full text-left px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+                            isGlassOnHero
+                              ? 'text-slate-900 hover:bg-white/35 hover:text-[#1f4f4d]'
+                              : 'text-slate-600 hover:bg-[#f4fbfa] hover:text-[#2f7572]'
+                          }`}
                         >
                           {cat.name}
                         </button>
@@ -1297,7 +1382,11 @@ export default function Navbar({
                         )
                       )
                     }
-                    className="flex-1 text-left px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-[#ebf6f5] hover:text-[#2f7572] transition-colors"
+                    className={`flex-1 text-left px-3 py-2.5 rounded-lg text-sm transition-colors ${
+                      isGlassOnHero
+                        ? 'font-semibold text-slate-900 hover:bg-white/35 hover:text-[#1f4f4d]'
+                        : 'font-medium text-slate-700 hover:bg-[#ebf6f5] hover:text-[#2f7572]'
+                    }`}
                   >
                     Know Our Freelancers
                   </button>
@@ -1309,7 +1398,11 @@ export default function Navbar({
                       )
                     }
                     aria-label="Toggle Freelancer domains"
-                    className="p-2 rounded-lg text-slate-400 hover:text-[#2f7572] hover:bg-[#f4fbfa]"
+                    className={`p-2 rounded-lg transition-colors ${
+                      isGlassOnHero
+                        ? 'text-slate-800 hover:text-[#1f4f4d] hover:bg-white/35'
+                        : 'text-slate-400 hover:text-[#2f7572] hover:bg-[#f4fbfa]'
+                    }`}
                   >
                     <ChevronDown
                       className={`w-4 h-4 transition-transform ${
@@ -1321,7 +1414,11 @@ export default function Navbar({
                   </button>
                 </div>
                 {mobileSection === 'freelancers' && (
-                  <div className="pl-3 mt-1 space-y-1 border-l-2 border-[#dceae8] ml-3">
+                  <div
+                    className={`pl-3 mt-1 space-y-1 border-l-2 ml-3 ${
+                      isGlassOnHero ? 'border-white/45' : 'border-[#dceae8]'
+                    }`}
+                  >
                     {CUSTOM_TEMPLATE_CATEGORIES.map((cat) => (
                       <button
                         key={cat.id}
@@ -1329,7 +1426,11 @@ export default function Navbar({
                         onClick={() =>
                           runNavAction(() => openCustomTemplatePage?.(cat.id))
                         }
-                        className="block w-full text-left px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:bg-[#f4fbfa] hover:text-[#2f7572]"
+                        className={`block w-full text-left px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+                          isGlassOnHero
+                            ? 'text-slate-900 hover:bg-white/35 hover:text-[#1f4f4d]'
+                            : 'text-slate-600 hover:bg-[#f4fbfa] hover:text-[#2f7572]'
+                        }`}
                       >
                         {cat.name}
                       </button>
@@ -1346,8 +1447,12 @@ export default function Navbar({
                     onClick={() => runNavAction(() => openAboutPage())}
                     className={`flex-1 text-left px-3 py-2.5 rounded-lg text-sm transition-colors ${
                       activePage === 'about'
-                        ? 'bg-[#ebf6f5] text-[#2f7572] font-semibold'
-                        : 'font-medium text-slate-700 hover:bg-[#ebf6f5] hover:text-[#2f7572]'
+                        ? isGlassOnHero
+                          ? 'bg-white/45 text-[#1f4f4d] font-semibold'
+                          : 'bg-[#ebf6f5] text-[#2f7572] font-semibold'
+                        : isGlassOnHero
+                          ? 'font-semibold text-slate-900 hover:bg-white/35 hover:text-[#1f4f4d]'
+                          : 'font-medium text-slate-700 hover:bg-[#ebf6f5] hover:text-[#2f7572]'
                     }`}
                   >
                     About Fyvora
@@ -1358,7 +1463,11 @@ export default function Navbar({
                       setMobileSection((s) => (s === 'about' ? null : 'about'))
                     }
                     aria-label="Toggle About links"
-                    className="p-2 rounded-lg text-slate-400 hover:text-[#2f7572] hover:bg-[#f4fbfa]"
+                    className={`p-2 rounded-lg transition-colors ${
+                      isGlassOnHero
+                        ? 'text-slate-800 hover:text-[#1f4f4d] hover:bg-white/35'
+                        : 'text-slate-400 hover:text-[#2f7572] hover:bg-[#f4fbfa]'
+                    }`}
                   >
                     <ChevronDown
                       className={`w-4 h-4 transition-transform ${
@@ -1368,13 +1477,21 @@ export default function Navbar({
                   </button>
                 </div>
                 {mobileSection === 'about' && (
-                  <div className="pl-3 mt-1 space-y-1 border-l-2 border-[#dceae8] ml-3">
+                  <div
+                    className={`pl-3 mt-1 space-y-1 border-l-2 ml-3 ${
+                      isGlassOnHero ? 'border-white/45' : 'border-[#dceae8]'
+                    }`}
+                  >
                     {aboutItems.map((item) => (
                       <button
                         key={item.id}
                         type="button"
                         onClick={() => runNavAction(item.action)}
-                        className="block w-full text-left px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:bg-[#f4fbfa] hover:text-[#2f7572]"
+                        className={`block w-full text-left px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+                          isGlassOnHero
+                            ? 'text-slate-900 hover:bg-white/35 hover:text-[#1f4f4d]'
+                            : 'text-slate-600 hover:bg-[#f4fbfa] hover:text-[#2f7572]'
+                        }`}
                       >
                         {item.label}
                       </button>

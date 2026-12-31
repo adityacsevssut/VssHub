@@ -116,6 +116,9 @@ if (env.DATABASE_URL) {
     connectionTimeoutMillis: env.PG_CONNECTION_TIMEOUT_MS,
     keepAlive: true,
     keepAliveInitialDelayMillis: 10000,
+    allowExitOnIdle: false,
+    maxUses: 7500,
+    query_timeout: env.PG_STATEMENT_TIMEOUT_MS,
     // Transaction poolers (e.g. PgBouncer on port 6543) can reject startup parameters
     ...(isTxPooler ? {} : { statement_timeout: env.PG_STATEMENT_TIMEOUT_MS }),
     application_name: env.APP_NAME,
@@ -124,6 +127,17 @@ if (env.DATABASE_URL) {
   pool.on('error', (err) => {
     logger.error({ err }, 'Unexpected error on idle PostgreSQL client');
   });
+}
+
+export function getPoolStats() {
+  if (!pool) return null;
+  return {
+    max: env.PG_POOL_MAX,
+    min: env.PG_POOL_MIN,
+    totalCount: pool.totalCount,
+    idleCount: pool.idleCount,
+    waitingCount: pool.waitingCount,
+  };
 }
 
 export function isDatabaseConfigured() {
@@ -159,18 +173,25 @@ function isTransientConnectionDrop(err) {
  * Retries read-only SELECT queries once on transient idle pooler/NAT socket drops.
  */
 export async function query(text, params = []) {
+  const activePool = getPool();
+  if (activePool.waitingCount > 0) {
+    logger.warn(
+      { totalCount: activePool.totalCount, idleCount: activePool.idleCount, waitingCount: activePool.waitingCount },
+      'PostgreSQL connection pool queue pressure detected'
+    );
+  }
   const start = process.hrtime.bigint();
   const isReadOnlySelect = /^\s*SELECT\b/i.test(String(text || ''));
   let result;
   try {
-    result = await getPool().query(text, params);
+    result = await activePool.query(text, params);
   } catch (err) {
     if (isReadOnlySelect && isTransientConnectionDrop(err)) {
       logger.warn(
         { code: err?.code, message: err?.message },
         'Transient PostgreSQL socket drop on read query; retrying once'
       );
-      result = await getPool().query(text, params);
+      result = await activePool.query(text, params);
     } else {
       throw err;
     }
@@ -213,12 +234,14 @@ export async function checkDatabaseHealth() {
     return {
       status: 'connected',
       latencyMs: Number(latencyMs.toFixed(2)),
+      pool: getPoolStats(),
     };
   } catch (err) {
     logger.error({ code: err?.code, message: err?.message }, 'PostgreSQL health check failed');
     return {
       status: 'disconnected',
       latencyMs: null,
+      pool: getPoolStats(),
     };
   }
 }

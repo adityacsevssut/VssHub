@@ -1,20 +1,34 @@
 'use client';
 
 import React, { useEffect } from 'react';
+import dynamic from 'next/dynamic';
 import CategorySection from '@/components/home/CategorySection';
 import CustomTemplateSection from '@/components/home/CustomTemplateSection';
-import FaqSection from '@/components/home/FaqSection';
-import FreelancersSection from '@/components/home/FreelancersSection';
 import HeroSection from '@/components/home/HeroSection';
-import ReviewsSection from '@/components/home/ReviewsSection';
-import WhyFyvoraSection from '@/components/home/WhyFyvoraSection';
 import { useFyvora } from '@/context/FyvoraContext';
+
+// Code-split below-the-fold sections into separate JS chunks for faster initial page load
+const FreelancersSection = dynamic(
+  () => import('@/components/home/FreelancersSection')
+);
+const ReviewsSection = dynamic(
+  () => import('@/components/home/ReviewsSection')
+);
+const WhyFyvoraSection = dynamic(
+  () => import('@/components/home/WhyFyvoraSection')
+);
+const FaqSection = dynamic(() => import('@/components/home/FaqSection'));
 
 export default function HomePage() {
   const {
     categoryCounts,
     customCategoryCounts,
     freelancers,
+    freelancersLoading,
+    freelancersLoadingMore,
+    freelancersTotal,
+    freelancersHasMore,
+    loadMoreHomeFreelancers,
     reviews,
     isFreelancerModalOpen,
     isFreelancerAccount,
@@ -49,6 +63,11 @@ export default function HomePage() {
       />
       <FreelancersSection
         freelancers={freelancers}
+        loading={freelancersLoading}
+        loadingMore={freelancersLoadingMore}
+        hasMore={freelancersHasMore}
+        totalCount={freelancersTotal}
+        onLoadMore={loadMoreHomeFreelancers}
         isPaused={isFreelancerModalOpen}
         isFreelancerAccount={isFreelancerAccount}
         freelancerChatBlockedMsg={freelancerChatBlockedMsg}

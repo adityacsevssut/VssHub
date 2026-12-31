@@ -6,7 +6,7 @@ export const WHY_CHOOSE_FYVORA = [
     description:
       'Work only with real, verified student creators across campuses—every freelancer is backed by their official Student ID card.',
     points: [
-      { label: 'Official ID Verification', text: 'Every freelancer is verified through their official college or university Student ID card.' },
+      { label: 'Official ID Verification', text: 'Every freelancer is verified by their college Student Ambassador using their official Student ID card.' },
       { label: 'Genuine Campus Trust', text: 'Authentic, original projects are delivered directly by verified campus freelancers.' },
       { label: 'Private & Transparent', text: 'ID cards stay locked in a private vault, while profiles show real college, branch, and year.' },
     ],
@@ -32,11 +32,11 @@ export const WHY_CHOOSE_FYVORA = [
     eyebrow: '03 · INSTANT ACCESS',
     title: 'Everything at One Place',
     description:
-      'Find ready-to-edit resumes, presentation decks, portfolios, and coding kits in one place—no jumping between sites or starting from scratch.',
+      'Find templates, coding kits, verified freelancers, and real-time project chat all in one place—no jumping between external apps.',
     points: [
       { label: 'Ready-to-Edit Files', text: 'Editable graphic templates, PPT decks, portfolios, and DSA guides built for students.' },
       { label: 'One-Click Free Downloads', text: 'Download free items in just one click—no extra steps or checkout wait.' },
-      { label: 'Saved in Your Account', text: 'Revisit all your saved products, downloads, wishlist, and projects anytime in your account section.' },
+      { label: 'Built-In Real-Time Chat', text: 'Chat with freelancers, share images and files, and revisit saved items all inside your account.' },
     ],
     image: '/images/features/why-03-deadlines.webp',
     imageAlt: 'Ready-to-edit presentation decks, resumes, and clean workspace',

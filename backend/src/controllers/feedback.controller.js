@@ -1,10 +1,20 @@
 import { StudentFeedbackModel } from '../models/index.js';
+import {
+  CACHE_TTL,
+  cacheGetOrSet,
+  cacheInvalidatePrefix,
+} from '../services/cache.service.js';
 import AppError from '../utils/AppError.js';
 import { sendSuccess } from '../utils/apiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 
 export const listFeedback = asyncHandler(async (_req, res) => {
-  const feedback = await StudentFeedbackModel.listPublic(30);
+  const { value: feedback, status } = await cacheGetOrSet(
+    'feedback:public',
+    CACHE_TTL.FEEDBACK,
+    () => StudentFeedbackModel.listPublic(30)
+  );
+  res.set('X-Cache', status);
   sendSuccess(res, {
     message: 'Student feedback loaded',
     data: { feedback },
@@ -30,6 +40,10 @@ export const createFeedback = asyncHandler(async (req, res) => {
         message: req.body.message,
       });
       if (updated) {
+        await Promise.all([
+          cacheInvalidatePrefix('feedback:'),
+          cacheInvalidatePrefix('stats:'),
+        ]);
         return sendSuccess(res, {
           statusCode: 200,
           message: 'Thank you for sharing your feedback!',
@@ -46,6 +60,10 @@ export const createFeedback = asyncHandler(async (req, res) => {
       rating: req.body.rating,
       message: req.body.message || null,
     });
+    await Promise.all([
+      cacheInvalidatePrefix('feedback:'),
+      cacheInvalidatePrefix('stats:'),
+    ]);
 
     sendSuccess(res, {
       statusCode: 201,

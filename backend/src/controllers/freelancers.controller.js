@@ -1,6 +1,11 @@
 import { FreelancerModel, UserModel } from '../models/index.js';
 import { serializeFreelancer } from '../models/freelancer.model.js';
 import {
+  CACHE_TTL,
+  cacheGetOrSet,
+  cacheInvalidatePrefix,
+} from '../services/cache.service.js';
+import {
   createSignedStudentIdViewUrl,
   deleteFreelancerAvatarObject,
   deletePrivateStudentIdObject,
@@ -13,24 +18,56 @@ import { sendSuccess } from '../utils/apiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 
 export const listFreelancers = asyncHandler(async (req, res) => {
-  const rows = await FreelancerModel.listActive({
-    category: req.query.category || null,
-  });
+  const category = req.query.category || null;
+  const limit = req.query.limit ?? 10;
+  const offset = req.query.offset ?? 0;
+  const cacheKey = `freelancers:list:${category || 'all'}:${limit}:${offset}`;
+
+  const { value: cached, status } = await cacheGetOrSet(
+    cacheKey,
+    CACHE_TTL.FREELANCERS_LIST,
+    async () => {
+      const { rows, total, counts, limit: safeLimit, offset: safeOffset } =
+        await FreelancerModel.listActive({ category, limit, offset });
+      return {
+        rows,
+        counts,
+        pagination: {
+          total,
+          limit: safeLimit,
+          offset: safeOffset,
+          hasMore: safeOffset + rows.length < total,
+        },
+      };
+    }
+  );
+
   const viewerId = req.user?.id || null;
+  res.set('X-Cache', status);
   sendSuccess(res, {
     message: 'Freelancers loaded',
     data: {
-      freelancers: rows.map((r) => serializeFreelancer(r, { viewerUserId: viewerId })),
+      freelancers: cached.rows.map((r) =>
+        serializeFreelancer(r, { viewerUserId: viewerId })
+      ),
+      counts: cached.counts,
+      pagination: cached.pagination,
     },
   });
 });
 
 export const getFreelancerById = asyncHandler(async (req, res) => {
-  const row = await FreelancerModel.findById(req.params.freelancerId);
+  const freelancerId = req.params.freelancerId;
+  const { value: row, status } = await cacheGetOrSet(
+    `freelancers:item:${freelancerId}`,
+    CACHE_TTL.FREELANCER_DETAIL,
+    async () => (await FreelancerModel.findById(freelancerId)) || null
+  );
   if (!row) {
     throw new AppError('Freelancer profile not found.', 404, 'FREELANCER_NOT_FOUND');
   }
   const viewerId = req.user?.id || null;
+  res.set('X-Cache', status);
   sendSuccess(res, {
     message: 'Freelancer loaded',
     data: {
@@ -40,7 +77,12 @@ export const getFreelancerById = asyncHandler(async (req, res) => {
 });
 
 export const listPublicReviews = asyncHandler(async (_req, res) => {
-  const reviews = await FreelancerModel.listPublicReviews(20);
+  const { value: reviews, status } = await cacheGetOrSet(
+    'freelancers:reviews',
+    CACHE_TTL.REVIEWS,
+    () => FreelancerModel.listPublicReviews(20)
+  );
+  res.set('X-Cache', status);
   sendSuccess(res, {
     message: 'Reviews loaded',
     data: { reviews },
@@ -82,6 +124,7 @@ export const submitFreelancerRating = asyncHandler(async (req, res) => {
       rating: req.body.rating,
       reviewText: req.body.reviewText,
     });
+    await cacheInvalidatePrefix('freelancers:');
 
     sendSuccess(res, {
       statusCode: 201,
@@ -206,6 +249,7 @@ export const upsertMyFreelancerProfile = asyncHandler(async (req, res) => {
   }
 
   const saved = await FreelancerModel.upsertProfile(req.user.id, req.body);
+  await cacheInvalidatePrefix('freelancers:');
   sendSuccess(res, {
     message: 'Freelancer profile saved',
     data: {
@@ -238,6 +282,7 @@ export const uploadMyAvatar = asyncHandler(async (req, res) => {
     if (existing.avatar_storage_path) {
       deleteFreelancerAvatarObject(existing.avatar_storage_path);
     }
+    await cacheInvalidatePrefix('freelancers:');
   }
 
   sendSuccess(res, {
@@ -260,6 +305,7 @@ export const removeMyAvatar = asyncHandler(async (req, res) => {
       avatarUrl: null,
       storagePath: null,
     });
+    await cacheInvalidatePrefix('freelancers:');
   }
   sendSuccess(res, {
     message: 'Profile picture removed',
@@ -292,6 +338,7 @@ export const uploadMyThumbnail = asyncHandler(async (req, res) => {
     if (existing.thumbnail_storage_path) {
       deleteFreelancerAvatarObject(existing.thumbnail_storage_path);
     }
+    await cacheInvalidatePrefix('freelancers:');
   }
 
   sendSuccess(res, {
@@ -314,6 +361,7 @@ export const removeMyThumbnail = asyncHandler(async (req, res) => {
       thumbnailUrl: null,
       storagePath: null,
     });
+    await cacheInvalidatePrefix('freelancers:');
   }
   sendSuccess(res, {
     message: 'Service thumbnail removed',
@@ -329,6 +377,7 @@ export const updateMyResponseTime = asyncHandler(async (req, res) => {
   if (!updated) {
     throw new AppError('Freelancer profile not found.', 404, 'PROFILE_NOT_FOUND');
   }
+  await cacheInvalidatePrefix('freelancers:');
   sendSuccess(res, {
     message: 'Response time updated',
     data: {

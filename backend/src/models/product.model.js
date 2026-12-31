@@ -42,12 +42,19 @@ const PRODUCT_SELECT = `
   p.is_published,
   p.created_at,
   p.updated_at,
-  COALESCE((
-    SELECT ROUND(AVG(pr.rating)::numeric, 1)
-    FROM product_ratings pr
-    WHERE pr.product_id = p.id
-  ), 5.0) AS rating_avg,
-  (SELECT COUNT(*)::int FROM product_ratings pr WHERE pr.product_id = p.id) AS rating_count
+  COALESCE(pr_agg.rating_avg, 5.0) AS rating_avg,
+  COALESCE(pr_agg.rating_count, 0)::int AS rating_count
+`;
+
+const PRODUCT_RATING_JOIN = `
+  LEFT JOIN (
+    SELECT
+      product_id,
+      ROUND(AVG(rating)::numeric, 1) AS rating_avg,
+      COUNT(*)::int AS rating_count
+    FROM product_ratings
+    GROUP BY product_id
+  ) pr_agg ON pr_agg.product_id = p.id
 `;
 
 export function serializeProduct(row, { includePrivate = false } = {}) {
@@ -128,24 +135,55 @@ export function serializeProduct(row, { includePrivate = false } = {}) {
 }
 
 const ProductModel = {
-  async listPublished({ categoryId = null } = {}) {
-    if (categoryId) {
-      const { rows } = await query(
-        `SELECT ${PRODUCT_SELECT}
-         FROM products p
-         WHERE p.is_published = TRUE AND p.category_id = $1
-         ORDER BY p.created_at DESC`,
-        [categoryId]
-      );
-      return rows;
+  async listPublished({ categoryId = null, limit = 10, offset = 0 } = {}) {
+    const safeLimit = Math.max(1, Math.min(50, Math.floor(Number(limit) || 10)));
+    const safeOffset = Math.max(0, Math.floor(Number(offset) || 0));
+
+    // 2 parallel round-trips instead of 3: grouped category counts already give exact `total`
+    // for both filtered and unfiltered calls; LEFT JOIN aggregate eliminates 2N correlated subqueries.
+    const [rowsRes, countsByCatRes] = await Promise.all([
+      categoryId
+        ? query(
+            `SELECT ${PRODUCT_SELECT}
+             FROM products p
+             ${PRODUCT_RATING_JOIN}
+             WHERE p.is_published = TRUE AND p.category_id = $1
+             ORDER BY p.created_at DESC
+             LIMIT $2 OFFSET $3`,
+            [categoryId, safeLimit, safeOffset]
+          )
+        : query(
+            `SELECT ${PRODUCT_SELECT}
+             FROM products p
+             ${PRODUCT_RATING_JOIN}
+             WHERE p.is_published = TRUE
+             ORDER BY p.created_at DESC
+             LIMIT $1 OFFSET $2`,
+            [safeLimit, safeOffset]
+          ),
+      query(
+        `SELECT category_id, COUNT(*)::int AS cnt
+         FROM products
+         WHERE is_published = TRUE
+         GROUP BY category_id`
+      ),
+    ]);
+
+    const counts = {};
+    let allTotal = 0;
+    for (const r of countsByCatRes.rows) {
+      const n = Number(r.cnt || 0);
+      counts[r.category_id] = n;
+      allTotal += n;
     }
-    const { rows } = await query(
-      `SELECT ${PRODUCT_SELECT}
-       FROM products p
-       WHERE p.is_published = TRUE
-       ORDER BY p.created_at DESC`
-    );
-    return rows;
+
+    return {
+      rows: rowsRes.rows,
+      total: categoryId ? (counts[categoryId] || 0) : allTotal,
+      counts,
+      limit: safeLimit,
+      offset: safeOffset,
+    };
   },
 
   async listAll({ categoryId = null } = {}) {
@@ -153,6 +191,7 @@ const ProductModel = {
       const { rows } = await query(
         `SELECT ${PRODUCT_SELECT}
          FROM products p
+         ${PRODUCT_RATING_JOIN}
          WHERE p.category_id = $1
          ORDER BY p.updated_at DESC, p.created_at DESC`,
         [categoryId]
@@ -162,6 +201,7 @@ const ProductModel = {
     const { rows } = await query(
       `SELECT ${PRODUCT_SELECT}
        FROM products p
+       ${PRODUCT_RATING_JOIN}
        ORDER BY p.updated_at DESC, p.created_at DESC`
     );
     return rows;
@@ -171,6 +211,7 @@ const ProductModel = {
     const { rows } = await query(
       `SELECT ${PRODUCT_SELECT}
        FROM products p
+       ${PRODUCT_RATING_JOIN}
        WHERE p.id = $1 ${includeDrafts ? '' : 'AND p.is_published = TRUE'}
        LIMIT 1`,
       [id]

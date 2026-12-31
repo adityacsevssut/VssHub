@@ -1,9 +1,11 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Loader2, Star } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowUpRight, Loader2, Star } from 'lucide-react';
 import ProtectedImage from '@/components/common/ProtectedImage';
 import { CATEGORIES, CUSTOM_TEMPLATE_CATEGORIES } from '@/data/categories';
+import { POLICY_PAGES } from '@/data/policies';
 
 export default function Footer({
   currentUser,
@@ -25,8 +27,12 @@ export default function Footer({
   const [rateOnlyBusy, setRateOnlyBusy] = useState(false);
 
   const linkClass =
-    'text-left text-[13px] text-slate-600 hover:text-[#2f7572] hover:underline underline-offset-4 transition-colors cursor-pointer leading-snug';
-  const colTitleClass = 'text-sm font-bold text-slate-900 mb-3.5';
+    'group/fl inline-flex items-center gap-1 text-left text-[13px] font-medium text-slate-600 hover:text-[#1f4f4d] transition-colors duration-150 cursor-pointer leading-snug';
+  const arrowHoverClass =
+    'w-3 h-3 text-[#2f7572] opacity-0 -translate-x-1 group-hover/fl:opacity-100 group-hover/fl:translate-x-0 transition-all duration-150 shrink-0';
+  const colTitleWrapClass = 'mb-4';
+  const colTitleClass =
+    'text-[11px] font-semibold uppercase tracking-[0.16em] text-[#2f7572]';
 
   const hasRated = Boolean(myFeedback);
   const hasFeedbackText = Boolean(myFeedback?.quote && String(myFeedback.quote).trim());
@@ -93,14 +99,26 @@ export default function Footer({
   };
 
   return (
-    <footer className="border-t border-[#e5eeee] bg-white">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-7">
-        {/* 5-Column Editorial Footer Navigation */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-x-6 gap-y-9 pb-10">
+    <footer className="border-t border-[#e4eeec] bg-gradient-to-b from-[#f6fafa] via-[#fbfdfd] to-white">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-8">
+        {/* 6-Column Classic Aesthetic Footer Navigation Sheet */}
+        <div className="mb-8 rounded-2xl border border-[#e3eeec] bg-white px-6 py-8 sm:px-8 sm:py-9 lg:px-10 lg:py-10 shadow-[0_12px_36px_-26px_rgba(31,79,77,0.28)]">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-6 mb-7 border-b border-[#edf4f3]">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#2f7572]">
+              Explore Fyvora
+            </p>
+            <p className="text-xs text-slate-500">
+              Digital Store & Verified Campus Talent
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-x-7 gap-y-9">
           {/* 1. Categories */}
-          <div>
-            <h3 className={colTitleClass}>Categories</h3>
-            <ul className="space-y-2.5">
+          <div className="min-w-0">
+            <div className={colTitleWrapClass}>
+              <h3 className={colTitleClass}>Categories</h3>
+            </div>
+            <ul className="space-y-3">
               {CATEGORIES.map((cat) => (
                 <li key={cat.id}>
                   <button
@@ -108,7 +126,8 @@ export default function Footer({
                     onClick={() => openCategoryPage(cat.id)}
                     className={linkClass}
                   >
-                    {cat.name}
+                    <span>{cat.name}</span>
+                    <ArrowUpRight className={arrowHoverClass} aria-hidden="true" />
                   </button>
                 </li>
               ))}
@@ -116,9 +135,11 @@ export default function Footer({
           </div>
 
           {/* 2. Custom Services */}
-          <div>
-            <h3 className={colTitleClass}>Custom Services</h3>
-            <ul className="space-y-2.5">
+          <div className="min-w-0">
+            <div className={colTitleWrapClass}>
+              <h3 className={colTitleClass}>Custom Services</h3>
+            </div>
+            <ul className="space-y-3">
               {CUSTOM_TEMPLATE_CATEGORIES.map((service) => (
                 <li key={service.id}>
                   <button
@@ -126,7 +147,8 @@ export default function Footer({
                     onClick={() => openCustomTemplatePage?.(service.id)}
                     className={linkClass}
                   >
-                    {service.name}
+                    <span>{service.name}</span>
+                    <ArrowUpRight className={arrowHoverClass} aria-hidden="true" />
                   </button>
                 </li>
               ))}
@@ -134,16 +156,19 @@ export default function Footer({
           </div>
 
           {/* 3. For Students */}
-          <div>
-            <h3 className={colTitleClass}>For Students</h3>
-            <ul className="space-y-2.5">
+          <div className="min-w-0">
+            <div className={colTitleWrapClass}>
+              <h3 className={colTitleClass}>For Students</h3>
+            </div>
+            <ul className="space-y-3">
               <li>
                 <button
                   type="button"
                   onClick={() => openAboutPage?.()}
                   className={linkClass}
                 >
-                  How Fyvora Works
+                  <span>How Fyvora Works</span>
+                  <ArrowUpRight className={arrowHoverClass} aria-hidden="true" />
                 </button>
               </li>
               <li>
@@ -152,7 +177,8 @@ export default function Footer({
                   onClick={() => goHome('freelancers-section')}
                   className={linkClass}
                 >
-                  Browse Freelancers
+                  <span>Browse Freelancers</span>
+                  <ArrowUpRight className={arrowHoverClass} aria-hidden="true" />
                 </button>
               </li>
               <li>
@@ -165,7 +191,8 @@ export default function Footer({
                   }
                   className={linkClass}
                 >
-                  Freelancers (Chat)
+                  <span>Freelancers (Chat)</span>
+                  <ArrowUpRight className={arrowHoverClass} aria-hidden="true" />
                 </button>
               </li>
               <li>
@@ -174,16 +201,19 @@ export default function Footer({
                   onClick={() => goHome('about-fyvora-section')}
                   className={linkClass}
                 >
-                  Why to Choose Fyvora
+                  <span>Why to Choose Fyvora</span>
+                  <ArrowUpRight className={arrowHoverClass} aria-hidden="true" />
                 </button>
               </li>
             </ul>
           </div>
 
           {/* 4. For Freelancers */}
-          <div>
-            <h3 className={colTitleClass}>For Freelancers</h3>
-            <ul className="space-y-2.5">
+          <div className="min-w-0">
+            <div className={colTitleWrapClass}>
+              <h3 className={colTitleClass}>For Freelancers</h3>
+            </div>
+            <ul className="space-y-3">
               <li>
                 <button
                   type="button"
@@ -194,7 +224,8 @@ export default function Footer({
                   }
                   className={linkClass}
                 >
-                  Become a Freelancer
+                  <span>Become a Freelancer</span>
+                  <ArrowUpRight className={arrowHoverClass} aria-hidden="true" />
                 </button>
               </li>
               <li>
@@ -207,7 +238,8 @@ export default function Footer({
                   }
                   className={linkClass}
                 >
-                  Client Chat Workspace
+                  <span>Client Chat Workspace</span>
+                  <ArrowUpRight className={arrowHoverClass} aria-hidden="true" />
                 </button>
               </li>
               <li>
@@ -220,23 +252,27 @@ export default function Footer({
                   }
                   className={linkClass}
                 >
-                  Manage Your Account
+                  <span>Manage Your Account</span>
+                  <ArrowUpRight className={arrowHoverClass} aria-hidden="true" />
                 </button>
               </li>
             </ul>
           </div>
 
           {/* 5. Company */}
-          <div>
-            <h3 className={colTitleClass}>Company</h3>
-            <ul className="space-y-2.5">
+          <div className="min-w-0">
+            <div className={colTitleWrapClass}>
+              <h3 className={colTitleClass}>Company</h3>
+            </div>
+            <ul className="space-y-3">
               <li>
                 <button
                   type="button"
                   onClick={() => openAboutPage?.()}
                   className={linkClass}
                 >
-                  About Fyvora
+                  <span>About Fyvora</span>
+                  <ArrowUpRight className={arrowHoverClass} aria-hidden="true" />
                 </button>
               </li>
               <li>
@@ -245,7 +281,8 @@ export default function Footer({
                   onClick={() => goHome('about-fyvora-section')}
                   className={linkClass}
                 >
-                  Campus Standards
+                  <span>Campus Standards</span>
+                  <ArrowUpRight className={arrowHoverClass} aria-hidden="true" />
                 </button>
               </li>
               <li>
@@ -254,7 +291,8 @@ export default function Footer({
                   onClick={() => openAboutPage?.()}
                   className={linkClass}
                 >
-                  What Fyvora Brings Together
+                  <span>What Fyvora Brings Together</span>
+                  <ArrowUpRight className={arrowHoverClass} aria-hidden="true" />
                 </button>
               </li>
               <li>
@@ -263,10 +301,32 @@ export default function Footer({
                   onClick={() => openLoginPage('login')}
                   className={linkClass}
                 >
-                  Login
+                  <span>Login</span>
+                  <ArrowUpRight className={arrowHoverClass} aria-hidden="true" />
                 </button>
               </li>
             </ul>
+          </div>
+
+          {/* 6. Terms & Policies */}
+          <div className="min-w-0">
+            <div className={colTitleWrapClass}>
+              <h3 className={colTitleClass}>Terms & Policies</h3>
+            </div>
+            <ul className="space-y-3">
+              {POLICY_PAGES.map((policy) => (
+                <li key={policy.slug}>
+                  <Link
+                    href={`/policies/${policy.slug}`}
+                    className={linkClass}
+                  >
+                    <span>{policy.title}</span>
+                    <ArrowUpRight className={arrowHoverClass} aria-hidden="true" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
           </div>
         </div>
 

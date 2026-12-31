@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { memo } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import ProtectedImage from '@/components/common/ProtectedImage';
 import SectionHeading from '@/components/common/SectionHeading';
@@ -74,7 +74,7 @@ function CustomProjectMasonryCard({
   );
 }
 
-export default function CustomTemplateSection({
+function CustomTemplateSection({
   customCategoryCounts,
   onSelectCustomCategory,
 }) {
@@ -141,3 +141,5 @@ export default function CustomTemplateSection({
     </section>
   );
 }
+
+export default memo(CustomTemplateSection);

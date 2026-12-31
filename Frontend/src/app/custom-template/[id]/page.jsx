@@ -1,13 +1,16 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import BackButton from '@/components/common/BackButton';
 import CustomTemplatePageView from '@/components/store/CustomTemplatePageView';
 import { useFyvora } from '@/context/FyvoraContext';
 import { CUSTOM_TEMPLATE_CATEGORIES } from '@/data/categories';
 import { useEscapeKey, useOutsideDismiss } from '@/hooks/useOutsideDismiss';
+import { apiRequest } from '@/lib/apiClient';
 import { getFreelancerCustomMeta } from '@/utils/freelancer';
+
+const PAGE_BATCH_SIZE = 10;
 
 export default function CustomTemplateCategoryPage() {
   const params = useParams();
@@ -16,7 +19,6 @@ export default function CustomTemplateCategoryPage() {
     CUSTOM_TEMPLATE_CATEGORIES.find((c) => c.id === customCatId) || null;
 
   const {
-    freelancers,
     isFreelancerAccount,
     freelancerChatBlockedMsg,
     showToast,
@@ -24,6 +26,96 @@ export default function CustomTemplateCategoryPage() {
     openFreelancerDetailsPage,
     openMessageFreelancer,
   } = useFyvora();
+
+  // Server-side batch pagination (10 freelancers per batch)
+  const [catFreelancers, setCatFreelancers] = useState([]);
+  const [catTotal, setCatTotal] = useState(0);
+  const [catHasMore, setCatHasMore] = useState(false);
+  const [catLoading, setCatLoading] = useState(true);
+  const [catLoadingMore, setCatLoadingMore] = useState(false);
+  const loadingMoreRef = useRef(false);
+
+  useEffect(() => {
+    if (!activeCustomCategoryObj?.id) {
+      setCatFreelancers([]);
+      setCatTotal(0);
+      setCatHasMore(false);
+      setCatLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setCatLoading(true);
+    setCatFreelancers([]);
+    apiRequest(
+      `/freelancers?category=${encodeURIComponent(activeCustomCategoryObj.id)}&limit=${PAGE_BATCH_SIZE}&offset=0`,
+      { skipAuthRefresh: true }
+    )
+      .then((res) => {
+        if (cancelled) return;
+        const batch = Array.isArray(res?.data?.freelancers)
+          ? res.data.freelancers
+          : [];
+        const pag = res?.data?.pagination;
+        setCatFreelancers(batch);
+        setCatTotal(Number(pag?.total ?? batch.length));
+        setCatHasMore(Boolean(pag?.hasMore));
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setCatFreelancers([]);
+          setCatTotal(0);
+          setCatHasMore(false);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setCatLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeCustomCategoryObj?.id]);
+
+  const loadMoreFreelancers = useCallback(async () => {
+    if (!activeCustomCategoryObj?.id || loadingMoreRef.current || !catHasMore) {
+      return;
+    }
+    loadingMoreRef.current = true;
+    setCatLoadingMore(true);
+    try {
+      const res = await apiRequest(
+        `/freelancers?category=${encodeURIComponent(activeCustomCategoryObj.id)}&limit=${PAGE_BATCH_SIZE}&offset=${catFreelancers.length}`,
+        { skipAuthRefresh: true }
+      );
+      const batch = Array.isArray(res?.data?.freelancers)
+        ? res.data.freelancers
+        : [];
+      const pag = res?.data?.pagination;
+      setCatFreelancers((prev) => {
+        const seen = new Set(prev.map((f) => f.id));
+        const next = [...prev];
+        batch.forEach((f) => {
+          if (f && !seen.has(f.id)) {
+            seen.add(f.id);
+            next.push(f);
+          }
+        });
+        return next;
+      });
+      setCatTotal(Number(pag?.total ?? catTotal));
+      setCatHasMore(Boolean(pag?.hasMore));
+    } catch {
+      showToast?.('Could not load more freelancers right now. Please try again.');
+    } finally {
+      loadingMoreRef.current = false;
+      setCatLoadingMore(false);
+    }
+  }, [
+    activeCustomCategoryObj?.id,
+    catHasMore,
+    catFreelancers.length,
+    catTotal,
+    showToast,
+  ]);
 
   const [customTemplateFilters, setCustomTemplateFilters] = useState([]);
   const [customTemplateSort, setCustomTemplateSort] = useState('default');
@@ -50,16 +142,11 @@ export default function CustomTemplateCategoryPage() {
     );
   };
 
-  const totalServiceFreelancers = useMemo(() => {
-    if (!activeCustomCategoryObj) return 0;
-    return freelancers.filter((f) =>
-      getFreelancerCustomMeta(f).categories.includes(activeCustomCategoryObj.id)
-    ).length;
-  }, [freelancers, activeCustomCategoryObj]);
+  const totalServiceFreelancers = catTotal;
 
   const displayedCustomFreelancers = useMemo(() => {
     if (!activeCustomCategoryObj) return [];
-    const list = freelancers.filter((f) => {
+    const list = catFreelancers.filter((f) => {
       const meta = getFreelancerCustomMeta(f);
       if (!meta.categories.includes(activeCustomCategoryObj.id)) {
         return false;
@@ -91,7 +178,7 @@ export default function CustomTemplateCategoryPage() {
       );
     });
   }, [
-    freelancers,
+    catFreelancers,
     activeCustomCategoryObj,
     customTemplateFilters,
     customTemplateSort,
@@ -149,6 +236,11 @@ export default function CustomTemplateCategoryPage() {
       toggleCustomTemplateFilter={toggleCustomTemplateFilter}
       totalServiceFreelancers={totalServiceFreelancers}
       displayedCustomFreelancers={displayedCustomFreelancers}
+      isLoading={catLoading}
+      isLoadingMore={catLoadingMore}
+      hasMore={catHasMore}
+      loadedCount={catFreelancers.length}
+      onLoadMore={loadMoreFreelancers}
       isFreelancerAccount={isFreelancerAccount}
       freelancerChatBlockedMsg={freelancerChatBlockedMsg}
       showToast={showToast}

@@ -1,6 +1,11 @@
 import { ProductModel, UserProductModel } from '../models/index.js';
 import { serializeProduct } from '../models/product.model.js';
 import {
+  CACHE_TTL,
+  cacheGetOrSet,
+  cacheInvalidatePrefix,
+} from '../services/cache.service.js';
+import {
   createSignedProductZipDownloadUrl,
   createSignedProductZipUploadUrl,
   deleteFreelancerAvatarObject,
@@ -12,29 +17,61 @@ import { sendSuccess } from '../utils/apiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 
 export const listPublishedProducts = asyncHandler(async (req, res) => {
-  const rows = await ProductModel.listPublished({
-    categoryId: req.query.category || null,
-  });
+  const category = req.query.category || null;
+  const limit = req.query.limit ?? 10;
+  const offset = req.query.offset ?? 0;
+  const cacheKey = `products:list:${category || 'all'}:${limit}:${offset}`;
+
+  const { value: data, status } = await cacheGetOrSet(
+    cacheKey,
+    CACHE_TTL.PRODUCTS_LIST,
+    async () => {
+      const { rows, total, counts, limit: safeLimit, offset: safeOffset } =
+        await ProductModel.listPublished({
+          categoryId: category,
+          limit,
+          offset,
+        });
+      return {
+        products: rows.map((r) => serializeProduct(r)),
+        counts,
+        pagination: {
+          total,
+          limit: safeLimit,
+          offset: safeOffset,
+          hasMore: safeOffset + rows.length < total,
+        },
+      };
+    }
+  );
+
+  res.set('X-Cache', status);
   sendSuccess(res, {
     message: 'Products loaded',
-    data: {
-      products: rows.map((r) => serializeProduct(r)),
-    },
+    data,
   });
 });
 
 export const getPublishedProductById = asyncHandler(async (req, res) => {
-  const row = await ProductModel.findById(req.params.productId, {
-    includeDrafts: false,
-  });
-  if (!row) {
+  const productId = req.params.productId;
+  const { value: product, status } = await cacheGetOrSet(
+    `products:item:${productId}`,
+    CACHE_TTL.PRODUCT_DETAIL,
+    async () => {
+      const row = await ProductModel.findById(productId, {
+        includeDrafts: false,
+      });
+      return row ? serializeProduct(row) : null;
+    }
+  );
+
+  if (!product) {
     throw new AppError('Template not found.', 404, 'PRODUCT_NOT_FOUND');
   }
+  res.set('X-Cache', status);
   sendSuccess(res, {
     message: 'Product loaded',
-    data: {
-      product: serializeProduct(row),
-    },
+    data: { product },
   });
 });
 
@@ -52,6 +89,7 @@ export const listDevProducts = asyncHandler(async (req, res) => {
 
 export const createDevProduct = asyncHandler(async (req, res) => {
   const created = await ProductModel.create(req.user.id, req.body);
+  await cacheInvalidatePrefix('products:');
   sendSuccess(res, {
     statusCode: 201,
     message: 'Template added successfully',
@@ -79,6 +117,7 @@ export const updateDevProduct = asyncHandler(async (req, res) => {
   if (oldZip && oldZip !== newZip) {
     await deletePrivateStorageObject(oldZip);
   }
+  await cacheInvalidatePrefix('products:');
 
   sendSuccess(res, {
     message: 'Template updated successfully',
@@ -102,6 +141,7 @@ export const deleteDevProduct = asyncHandler(async (req, res) => {
   if (deleted.zip_storage_path) {
     await deletePrivateStorageObject(deleted.zip_storage_path);
   }
+  await cacheInvalidatePrefix('products:');
   sendSuccess(res, {
     message: 'Template deleted successfully',
     data: { id: deleted.id },
