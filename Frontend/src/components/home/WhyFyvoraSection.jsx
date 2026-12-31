@@ -49,7 +49,7 @@ export default function WhyFyvoraSection() {
                         {item.title}
                       </h3>
 
-                      <p className="text-[13px] sm:text-sm text-slate-600 leading-[1.6] mt-2 text-left [text-wrap:pretty]">
+                      <p className="text-[13px] sm:text-sm text-slate-600 leading-[1.6] mt-2 text-justify [hyphens:auto]">
                         {item.description}
                       </p>
 
@@ -66,7 +66,7 @@ export default function WhyFyvoraSection() {
                               >
                                 <ArrowRight className="w-2.5 h-2.5 stroke-[2.5]" />
                               </span>
-                              <span className="min-w-0 [text-wrap:pretty]">
+                              <span className="min-w-0 text-justify [hyphens:auto]">
                                 <strong className="font-semibold text-slate-800">
                                   {pt.label}:
                                 </strong>{' '}

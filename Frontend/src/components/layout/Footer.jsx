@@ -99,8 +99,8 @@ export default function Footer({
   };
 
   return (
-    <footer className="border-t border-[#e4eeec] bg-gradient-to-b from-[#f6fafa] via-[#fbfdfd] to-white">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-8">
+    <footer className="relative overflow-hidden border-t border-[#e4eeec] bg-gradient-to-b from-[#f6fafa] via-[#fbfdfd] to-white">
+      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-6 sm:pb-8">
         {/* 6-Column Classic Aesthetic Footer Navigation Sheet */}
         <div className="mb-8 rounded-2xl border border-[#e3eeec] bg-white px-6 py-8 sm:px-8 sm:py-9 lg:px-10 lg:py-10 shadow-[0_12px_36px_-26px_rgba(31,79,77,0.28)]">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-6 mb-7 border-b border-[#edf4f3]">
@@ -330,133 +330,132 @@ export default function Footer({
           </div>
         </div>
 
-        {/* Classic Student Feedback Card with Small Separate "Rate Fyvora" Button */}
-        <div className="mb-8 rounded-xl border border-[#dceae8] bg-[#fafdfd] p-5 sm:p-6">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-start">
-            <div className="lg:col-span-4 space-y-1.5">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#2f7572]">
-                Student Feedback
-              </p>
-              <h3 className="text-base sm:text-lg font-bold text-slate-900">
-                Share Your Experience
-              </h3>
-              <p className="text-xs sm:text-[13px] text-slate-500 leading-relaxed">
-                Your feedback appears in the Verified Student Feedback section with your name and initial avatar only.
-              </p>
-            </div>
-
-            {hasFeedbackText ? (
-              <div className="lg:col-span-8 rounded-lg border border-[#cde4e1] bg-white px-4 py-4 flex flex-wrap items-center justify-between gap-3">
-                <div className="space-y-1 min-w-0">
-                  <p className="text-sm font-semibold text-[#2f7572]">
-                    You have already rated.
-                  </p>
-                  <p className="text-xs text-slate-600 line-clamp-2">
-                    &ldquo;{myFeedback.quote}&rdquo;
-                  </p>
-                </div>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#cde4e1] bg-[#ebf6f5] text-xs font-semibold text-[#2f7572] tabular-nums shrink-0">
-                  <Star className="w-3.5 h-3.5 fill-[#2f7572] text-[#2f7572]" />
-                  <span>{lockedRating}</span>
-                </span>
+        {/* Classic Student Feedback Card */}
+        <div className="mb-8 rounded-2xl border border-[#e3eeec] bg-white px-5 py-6 sm:px-8 sm:py-7 shadow-[0_12px_36px_-26px_rgba(31,79,77,0.28)]">
+          {hasFeedbackText ? (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-1 min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#2f7572]">
+                  Student Feedback
+                </p>
+                <h3 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
+                  You have already rated.
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-600 line-clamp-2">
+                  &ldquo;{myFeedback.quote}&rdquo;
+                </p>
               </div>
-            ) : (
-              <form
-                onSubmit={handleFeedbackSubmit}
-                className="lg:col-span-8 space-y-3"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-3.5 sm:gap-4">
-                    <div
-                      className="flex items-center gap-1"
-                      role="group"
-                      aria-label="Select rating"
-                    >
-                      {[1, 2, 3, 4, 5].map((value) => (
-                        <button
-                          key={value}
-                          type="button"
-                          onMouseEnter={() => {
-                            if (!hasRated) setHoverRating(value);
-                          }}
-                          onMouseLeave={() => setHoverRating(0)}
-                          onClick={() => {
-                            if (hasRated) {
-                              showToast?.('You have already rated.');
-                              return;
-                            }
-                            setFeedbackRating(value);
-                          }}
-                          aria-label={`Rate ${value} out of 5`}
-                          aria-disabled={hasRated}
-                          className={`p-0.5 rounded transition-colors ${
-                            hasRated
-                              ? 'cursor-not-allowed'
-                              : 'hover:bg-[#ebf6f5] cursor-pointer'
-                          }`}
-                        >
-                          <Star
-                            className={`w-5 h-5 transition-colors ${
-                              value <= activeStar
-                                ? 'fill-[#2f7572] text-[#2f7572]'
-                                : 'text-slate-300'
-                            }`}
-                          />
-                        </button>
-                      ))}
-                    </div>
+              <span className="inline-flex self-start sm:self-center items-center gap-1.5 px-3.5 py-1.5 rounded-md border border-[#cde4e1] bg-[#ebf6f5] text-xs font-semibold text-[#1f4f4d] tabular-nums shrink-0">
+                <Star className="w-3.5 h-3.5 fill-[#1f4f4d] text-[#1f4f4d]" />
+                <span>{lockedRating}</span>
+              </span>
+            </div>
+          ) : (
+            <form onSubmit={handleFeedbackSubmit} className="space-y-5">
+              {/* Clean Header Row: Title + Rating Bar */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#edf4f3]">
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#2f7572]">
+                    Student Feedback
+                  </p>
+                  <h3 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight mt-0.5">
+                    Share Your Experience
+                  </h3>
+                </div>
 
-                    {hasRated ? (
-                      <span className="px-2.5 py-0.5 rounded-full bg-[#ebf6f5] border border-[#cde4e1] text-[11px] font-semibold text-[#2f7572]">
-                        You have rated
-                      </span>
-                    ) : (
+                <div className="w-full sm:w-auto flex items-center gap-2.5 sm:gap-3">
+                  <div
+                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-2 shrink-0"
+                    role="group"
+                    aria-label="Select rating"
+                  >
+                    {[1, 2, 3, 4, 5].map((value) => (
                       <button
+                        key={value}
                         type="button"
-                        disabled={feedbackBusy || rateOnlyBusy}
-                        onClick={handleRateOnly}
-                        className="px-2.5 py-1 rounded-full border border-[#2f7572] bg-white hover:bg-[#ebf6f5] text-[#2f7572] text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                        onMouseEnter={() => {
+                          if (!hasRated) setHoverRating(value);
+                        }}
+                        onMouseLeave={() => setHoverRating(0)}
+                        onClick={() => {
+                          if (hasRated) {
+                            showToast?.('You have already rated.');
+                            return;
+                          }
+                          setFeedbackRating(value);
+                        }}
+                        aria-label={`Rate ${value} out of 5`}
+                        aria-disabled={hasRated}
+                        className={`p-0.5 rounded transition-transform ${
+                          hasRated
+                            ? 'cursor-not-allowed'
+                            : 'hover:scale-110 cursor-pointer'
+                        }`}
                       >
-                        {rateOnlyBusy && (
-                          <Loader2 className="w-3 h-3 animate-spin" />
-                        )}
-                        <span>Rate Fyvora</span>
+                        <Star
+                          className={`w-[18px] h-[18px] transition-colors ${
+                            value <= activeStar
+                              ? 'fill-[#1f4f4d] text-[#1f4f4d]'
+                              : 'text-slate-300'
+                          }`}
+                        />
                       </button>
-                    )}
+                    ))}
                   </div>
 
-                  <span className="text-[11px] text-slate-400 tabular-nums">
-                    {feedbackMessage.length}/500
-                  </span>
+                  {hasRated ? (
+                    <span className="flex-1 sm:flex-none h-[38px] inline-flex items-center justify-center px-4 sm:px-5 rounded-md bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-800 whitespace-nowrap">
+                      You have rated
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={feedbackBusy || rateOnlyBusy}
+                      onClick={handleRateOnly}
+                      className="flex-1 sm:flex-none h-[38px] px-4 sm:px-5 rounded-md border border-slate-300 bg-white hover:border-[#1f4f4d] hover:bg-slate-50 text-slate-800 hover:text-[#1f4f4d] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                    >
+                      {rateOnlyBusy && (
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                      )}
+                      <span>Rate Fyvora</span>
+                    </button>
+                  )}
                 </div>
+              </div>
 
-                <div className="flex flex-col sm:flex-row sm:items-end gap-3">
-                  <textarea
-                    rows={2}
-                    maxLength={500}
-                    value={feedbackMessage}
-                    onChange={(e) => setFeedbackMessage(e.target.value)}
-                    placeholder={
-                      currentUser
-                        ? 'Write a short review about Fyvora...'
-                        : 'Log in to share your feedback with fellow students...'
-                    }
-                    aria-label="Student feedback message"
-                    className="flex-1 w-full rounded-lg border border-[#d5e3e1] bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#2f7572] focus:ring-2 focus:ring-[#2f7572]/10 resize-none"
-                  />
+              {/* Composer Row */}
+              <div className="space-y-2.5">
+                <textarea
+                  rows={2}
+                  maxLength={500}
+                  value={feedbackMessage}
+                  onChange={(e) => setFeedbackMessage(e.target.value)}
+                  placeholder={
+                    currentUser
+                      ? 'Write a short review about Fyvora...'
+                      : 'Log in to share your feedback with fellow students...'
+                  }
+                  aria-label="Student feedback message"
+                  className="w-full rounded-md border border-slate-300 bg-[#fbfcfc] focus:bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#1f4f4d] focus:ring-2 focus:ring-[#1f4f4d]/10 resize-none transition-all"
+                />
+
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[11px] font-medium text-slate-400 tabular-nums">
+                    {feedbackMessage.length} / 500
+                  </span>
 
                   <button
                     type="submit"
                     disabled={feedbackBusy || rateOnlyBusy}
-                    className="h-10 px-5 rounded-lg bg-[#2f7572] hover:bg-[#245e5b] active:scale-[0.99] text-white text-xs sm:text-sm font-medium inline-flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-60 shrink-0 whitespace-nowrap"
+                    className="h-10 px-6 rounded-md bg-white hover:bg-[#f4fbfa] border border-[#1f4f4d] active:scale-[0.99] text-[#1f4f4d] text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60 shrink-0 whitespace-nowrap"
                   >
                     {feedbackBusy && <Loader2 className="w-4 h-4 animate-spin" />}
                     <span>Submit Feedback</span>
                   </button>
                 </div>
-              </form>
-            )}
-          </div>
+              </div>
+            </form>
+          )}
         </div>
 
         {/* Bottom Baseline Bar */}
@@ -525,6 +524,54 @@ export default function Footer({
           </div>
 
           <div className="hidden lg:block lg:flex-1" aria-hidden="true" />
+        </div>
+
+        {/* Unique Infinite Horizontal Scrolling Watermark Marquee (aligned to card width) */}
+        <div
+          aria-hidden="true"
+          className="fyvora-footer-marquee relative w-full overflow-hidden select-none mt-6 sm:mt-8 pt-2 pb-1"
+        >
+          {/* Soft left & right edge fade masks */}
+          <span className="pointer-events-none absolute inset-y-0 left-0 w-8 sm:w-16 bg-gradient-to-r from-white to-transparent z-10" />
+          <span className="pointer-events-none absolute inset-y-0 right-0 w-8 sm:w-16 bg-gradient-to-l from-white to-transparent z-10" />
+
+          <div className="fyvora-footer-marquee-track">
+            {[0, 1].map((dup) => (
+              <div
+                key={dup}
+                className="flex items-center shrink-0 gap-6 sm:gap-10 pr-6 sm:pr-10"
+                style={{
+                  fontSize: 'clamp(2.9rem, 11.5vw, 9.5rem)',
+                  lineHeight: 0.88,
+                }}
+              >
+                <span className="font-extrabold uppercase tracking-[0.06em] bg-gradient-to-b from-[#1f4f4d]/[0.32] via-[#1f4f4d]/[0.20] to-[#1f4f4d]/[0.08] bg-clip-text text-transparent whitespace-nowrap">
+                  FYVORA
+                </span>
+                <span className="text-[#2f7572]/45 text-[0.38em] leading-none">
+                  ◆
+                </span>
+                <span className="font-bold uppercase tracking-[0.05em] text-transparent whitespace-nowrap [-webkit-text-stroke:1.4px_rgba(31,79,77,0.32)] sm:[-webkit-text-stroke:1.8px_rgba(31,79,77,0.36)]">
+                  Digital Store
+                </span>
+                <span className="text-[#2f7572]/45 text-[0.38em] leading-none">
+                  ◆
+                </span>
+                <span className="font-extrabold uppercase tracking-[0.06em] bg-gradient-to-b from-[#1f4f4d]/[0.32] via-[#1f4f4d]/[0.20] to-[#1f4f4d]/[0.08] bg-clip-text text-transparent whitespace-nowrap">
+                  FYVORA
+                </span>
+                <span className="text-[#2f7572]/45 text-[0.38em] leading-none">
+                  ◆
+                </span>
+                <span className="font-bold uppercase tracking-[0.05em] text-transparent whitespace-nowrap [-webkit-text-stroke:1.4px_rgba(31,79,77,0.32)] sm:[-webkit-text-stroke:1.8px_rgba(31,79,77,0.36)]">
+                  Campus Talent
+                </span>
+                <span className="text-[#2f7572]/45 text-[0.38em] leading-none">
+                  ◆
+                </span>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </footer>

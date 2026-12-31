@@ -2,7 +2,6 @@
 
 import React, { useEffect, useState } from 'react';
 import {
-  Briefcase,
   Building2,
   Calendar,
   ExternalLink,
@@ -254,7 +253,7 @@ export default function FreelancerDetailsView({
             {bioText && (
               <section className="space-y-2.5">
                 <h2 className="text-base font-bold text-slate-900">About me</h2>
-                <p className="text-sm text-slate-600 leading-relaxed">
+                <p className="text-sm text-slate-600 leading-relaxed text-justify [hyphens:auto]">
                   {visibleBio}{' '}
                   {isLongBio && (
                     <button
@@ -386,7 +385,7 @@ export default function FreelancerDetailsView({
               </section>
             )}
 
-            {/* Work Experience — Classic Career Timeline Cards */}
+            {/* Work Experience — Matching See My Services 2-Column Card Grid */}
             {workExperiences.length > 0 && (
               <section className="pt-2 space-y-4">
                 <div className="flex items-center justify-between gap-2">
@@ -399,13 +398,7 @@ export default function FreelancerDetailsView({
                   </span>
                 </div>
 
-                <div className="relative space-y-3.5 pl-6">
-                  {/* Continuous subtle timeline rail */}
-                  <span
-                    aria-hidden="true"
-                    className="absolute left-[7px] top-3 bottom-3 w-[2px] rounded-full bg-gradient-to-b from-[#2f7572] via-[#b8dcd8] to-[#e5eeee]"
-                  />
-
+                <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
                   {workExperiences.map((exp, idx) => {
                     const isJob = exp.positionType === 'Job';
                     const isCurrent = Boolean(exp.isCurrent);
@@ -433,91 +426,63 @@ export default function FreelancerDetailsView({
                     }
 
                     return (
-                      <div
+                      <article
                         key={`${exp.role}-${exp.startDate}-${idx}`}
-                        className="relative"
+                        className="relative rounded-xl border border-[#dceae8] hover:border-[#8ec9c3] bg-white p-3 sm:p-5 flex flex-col justify-between gap-3 sm:gap-5 shadow-[0_6px_20px_-16px_rgba(15,23,42,0.18)] hover:shadow-[0_12px_28px_-16px_rgba(47,117,114,0.28)] transition-all overflow-hidden min-w-0"
                       >
-                        {/* Timeline node dot aligned cleanly on the rail */}
+                        {/* Top accent bar matching See My Services cards */}
                         <span
                           aria-hidden="true"
-                          className={`absolute -left-[22px] top-6 w-3.5 h-3.5 rounded-full ring-4 ring-white z-10 flex items-center justify-center ${
-                            isCurrent ? 'bg-emerald-500' : 'bg-[#2f7572]'
+                          className={`absolute inset-x-0 top-0 h-[3px] ${
+                            isCurrent
+                              ? 'bg-gradient-to-r from-emerald-500 via-[#5cbdb9] to-[#cbe8e5]'
+                              : 'bg-gradient-to-r from-[#245e5b] via-[#5cbdb9] to-[#cbe8e5]'
                           }`}
-                        >
-                          {isCurrent && (
-                            <span className="w-1.5 h-1.5 rounded-full bg-white" />
-                          )}
-                        </span>
+                        />
 
-                        <article className="group relative rounded-xl border border-[#dceae8] hover:border-[#8ec9c3] bg-white p-4 sm:p-5 shadow-[0_6px_20px_-16px_rgba(15,23,42,0.18)] hover:shadow-[0_14px_30px_-16px_rgba(47,117,114,0.28)] transition-all duration-200 overflow-hidden">
-                          {/* Left accent edge matching See My Services cards */}
-                          <span
-                            aria-hidden="true"
-                            className={`absolute inset-y-0 left-0 w-[3px] ${
-                              isCurrent
-                                ? 'bg-gradient-to-b from-emerald-500 to-[#5cbdb9]'
-                                : 'bg-gradient-to-b from-[#245e5b] to-[#cbe8e5]'
-                            }`}
-                          />
-
-                          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                            <div className="flex items-start gap-3.5 min-w-0">
-                              <div
-                                className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 transition-colors ${
-                                  isJob
-                                    ? 'bg-[#1f4f4d] border-[#194240] text-white'
-                                    : 'bg-[#ebf6f5] border-[#cde4e1] text-[#2f7572]'
-                                }`}
-                              >
-                                <Briefcase className="w-4 h-4" strokeWidth={1.9} />
-                              </div>
-
-                              <div className="min-w-0 space-y-1">
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <h3 className="text-sm sm:text-[15px] font-bold text-slate-900 leading-snug">
-                                    {exp.role}
-                                  </h3>
-                                  <span
-                                    className={`px-2 py-0.5 rounded-full border text-[10px] font-semibold uppercase tracking-[0.06em] ${
-                                      isJob
-                                        ? 'bg-slate-900/5 border-slate-300 text-slate-700'
-                                        : 'bg-[#ebf6f5] border-[#cde4e1] text-[#2f7572]'
-                                    }`}
-                                  >
-                                    {isJob ? 'Job' : 'Internship'}
-                                  </span>
-                                  {isCurrent && (
-                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-semibold text-emerald-700">
-                                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                                      Current
-                                    </span>
-                                  )}
-                                </div>
-
-                                {exp.company && (
-                                  <p className="inline-flex items-center gap-1.5 text-xs sm:text-[13px] font-medium text-slate-600">
-                                    <Building2 className="w-3.5 h-3.5 text-[#2f7572] shrink-0" />
-                                    <span className="truncate">{exp.company}</span>
-                                  </p>
-                                )}
-                              </div>
-                            </div>
-
-                            {/* Date & Duration Pill */}
-                            <div className="sm:text-right shrink-0 pl-[54px] sm:pl-0">
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#f5f9f8] border border-[#dceae8] text-[11px] font-semibold text-slate-700 tabular-nums whitespace-nowrap">
-                                <Calendar className="w-3 h-3 text-[#2f7572] shrink-0" />
-                                <span>{formatWorkExperiencePeriod(exp)}</span>
+                        <div className="space-y-1 sm:space-y-2 pt-0.5 min-w-0">
+                          <div className="flex flex-wrap items-center justify-between gap-1.5 min-w-0">
+                            <p className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.1em] sm:tracking-[0.12em] text-[#2f7572] truncate">
+                              {isJob ? 'Job' : 'Internship'}
+                            </p>
+                            {isCurrent && (
+                              <span className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[9px] sm:text-[10px] font-semibold text-emerald-700 shrink-0">
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                                Current
                               </span>
-                              {durationLabel && (
-                                <p className="text-[11px] text-slate-500 mt-1 tabular-nums">
-                                  {durationLabel}
-                                </p>
-                              )}
-                            </div>
+                            )}
                           </div>
-                        </article>
-                      </div>
+
+                          <h3 className="text-[13px] sm:text-[15px] font-bold text-slate-900 leading-snug break-words">
+                            {exp.role}
+                          </h3>
+
+                          {exp.company && (
+                            <p className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs text-slate-500 leading-relaxed min-w-0 max-w-full">
+                              <Building2 className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#2f7572] shrink-0" />
+                              <span className="truncate">{exp.company}</span>
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="pt-2.5 sm:pt-3.5 border-t border-[#edf3f2] flex flex-col sm:flex-row sm:items-end sm:justify-between gap-1.5 sm:gap-3">
+                          <div className="leading-tight min-w-0">
+                            <p className="text-[10px] sm:text-[11px] font-medium text-slate-500">
+                              Period
+                            </p>
+                            <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] sm:text-xs font-bold text-slate-900 tabular-nums max-w-full">
+                              <Calendar className="w-3 h-3 text-[#2f7572] shrink-0 hidden sm:inline" />
+                              <span className="truncate">{formatWorkExperiencePeriod(exp)}</span>
+                            </p>
+                          </div>
+
+                          {durationLabel && (
+                            <span className="inline-flex self-start sm:self-auto items-center px-2 py-0.5 rounded-md bg-[#f5f9f8] border border-[#dceae8] text-[10px] sm:text-[11px] font-semibold text-[#2f7572] tabular-nums whitespace-nowrap shrink-0">
+                              {durationLabel}
+                            </span>
+                          )}
+                        </div>
+                      </article>
                     );
                   })}
                 </div>

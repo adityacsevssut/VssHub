@@ -259,7 +259,7 @@ export default function ProductDetailsView({
             </div>
 
             {/* Product Description */}
-            <p className="text-sm text-slate-600 leading-relaxed pt-1">
+            <p className="text-sm text-slate-600 leading-relaxed pt-1 text-justify [hyphens:auto]">
               {selectedProduct.description}
             </p>
 

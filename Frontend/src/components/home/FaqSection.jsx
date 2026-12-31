@@ -44,7 +44,7 @@ export default function FaqSection() {
                   </button>
 
                   {isOpen && (
-                    <div className="pb-5 pr-6 text-sm text-slate-600 leading-relaxed">
+                    <div className="pb-5 pr-6 text-sm text-slate-600 leading-relaxed text-justify [hyphens:auto]">
                       {item.answer}
                     </div>
                   )}

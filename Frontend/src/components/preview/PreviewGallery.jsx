@@ -54,7 +54,7 @@ export default function PreviewGallery({ projects }) {
               <h2 className="text-base font-bold text-slate-900 mt-2.5">
                 {proj.title}
               </h2>
-              <p className="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed">
+              <p className="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed text-justify [hyphens:auto]">
                 {proj.summary}
               </p>
             </div>

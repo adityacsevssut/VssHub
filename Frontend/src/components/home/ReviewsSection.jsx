@@ -69,7 +69,7 @@ export default function ReviewsSection({ reviews = STUDENT_REVIEWS }) {
                       );
                     })}
                   </div>
-                  <p className="text-sm sm:text-[15px] text-slate-700 leading-relaxed font-normal">
+                  <p className="text-sm sm:text-[15px] text-slate-700 leading-relaxed font-normal text-justify [hyphens:auto]">
                     &ldquo;{rev.quote}&rdquo;
                   </p>
                 </div>

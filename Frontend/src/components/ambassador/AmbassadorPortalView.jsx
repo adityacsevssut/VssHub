@@ -533,7 +533,7 @@ export default function AmbassadorPortalView({
                       <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
                         Bio
                       </h3>
-                      <p className="text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-line">
+                      <p className="text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-line text-justify [hyphens:auto]">
                         {detail.bio || 'No bio provided.'}
                       </p>
                     </div>

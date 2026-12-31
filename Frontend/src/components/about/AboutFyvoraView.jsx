@@ -199,7 +199,7 @@ function ClassicBulletPoints({ points }) {
           >
             <ArrowRight className="w-2.5 h-2.5 stroke-[2.5]" />
           </span>
-          <span className="min-w-0 [text-wrap:pretty]">
+          <span className="min-w-0 text-justify [hyphens:auto]">
             <strong className="font-semibold text-slate-800">{pt.label}:</strong>{' '}
             {pt.text}
           </span>
@@ -236,7 +236,7 @@ function AlternatingFeatureRows({ items }) {
                   {item.title}
                 </h3>
 
-                <p className="text-[13px] sm:text-sm text-slate-600 leading-relaxed mt-2">
+                <p className="text-[13px] sm:text-sm text-slate-600 leading-relaxed mt-2 text-justify [hyphens:auto]">
                   {item.note}
                 </p>
 
@@ -283,7 +283,7 @@ function AlternatingFeatureRows({ items }) {
                     {item.title}
                   </h3>
 
-                  <p className="text-[13px] sm:text-sm text-slate-600 leading-relaxed mt-2">
+                  <p className="text-[13px] sm:text-sm text-slate-600 leading-relaxed mt-2 text-justify [hyphens:auto]">
                     {item.note}
                   </p>
 

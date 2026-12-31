@@ -25,7 +25,7 @@ export default function PreviewDetails({ preview }) {
         <h1 className="text-2xl sm:text-4xl font-bold text-slate-900 mt-2 leading-tight">
           {preview.headline}
         </h1>
-        <p className="text-sm sm:text-base text-slate-600 mt-3 max-w-2xl leading-relaxed">
+        <p className="text-sm sm:text-base text-slate-600 mt-3 max-w-2xl leading-relaxed text-justify [hyphens:auto]">
           {preview.subline}
         </p>
 

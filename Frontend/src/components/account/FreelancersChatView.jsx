@@ -496,7 +496,7 @@ export default function FreelancersChatView({
                 </div>
 
                 {activeReq.requirement && (
-                  <p className="mt-4 text-xs sm:text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-md px-4 py-3 leading-relaxed">
+                  <p className="mt-4 text-xs sm:text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-md px-4 py-3 leading-relaxed text-justify [hyphens:auto]">
                     <span className="font-semibold text-slate-900">Brief:</span>{' '}
                     {activeReq.requirement}
                   </p>

@@ -857,7 +857,8 @@
   .fyvora-kenburns-3,
   .fyvora-kenburns-4,
   .fyvora-card-sheen::after,
-  .fyvora-orbit-card::before {
+  .fyvora-orbit-card::before,
+  .fyvora-footer-marquee-track {
     animation: none !important;
   }
   .fyvora-illus-steam,
@@ -868,4 +869,24 @@
   .fyvora-illus-signal-flow {
     opacity: 0 !important;
   }
+}
+
+@keyframes fyvora-footer-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.fyvora-footer-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: fyvora-footer-marquee 32s linear infinite;
+  will-change: transform;
+}
+
+.fyvora-footer-marquee:hover .fyvora-footer-marquee-track {
+  animation-play-state: paused;
 }
