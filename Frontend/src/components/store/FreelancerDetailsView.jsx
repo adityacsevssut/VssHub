@@ -313,63 +313,42 @@ export default function FreelancerDetailsView({
                         </div>
                       )}
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
                         {group.services.map((svc) => (
                           <article
                             key={`${group.domain}-${svc.name}`}
-                            className="relative rounded-xl border border-[#dceae8] hover:border-[#8ec9c3] bg-white p-5 flex flex-col justify-between gap-5 shadow-[0_6px_20px_-16px_rgba(15,23,42,0.18)] hover:shadow-[0_12px_28px_-16px_rgba(47,117,114,0.28)] transition-all overflow-hidden"
+                            className="relative rounded-xl border border-[#dceae8] hover:border-[#8ec9c3] bg-white p-3 sm:p-5 flex flex-col justify-between gap-3 sm:gap-5 shadow-[0_6px_20px_-16px_rgba(15,23,42,0.18)] hover:shadow-[0_12px_28px_-16px_rgba(47,117,114,0.28)] transition-all overflow-hidden min-w-0"
                           >
                             <span
                               aria-hidden="true"
                               className="absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-[#245e5b] via-[#5cbdb9] to-[#cbe8e5]"
                             />
 
-                            <div className="space-y-2 pt-0.5">
+                            <div className="space-y-1 sm:space-y-2 pt-0.5 min-w-0">
                               {group.domain && (
-                                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#2f7572]">
+                                <p className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.1em] sm:tracking-[0.12em] text-[#2f7572] truncate">
                                   {group.domain}
                                 </p>
                               )}
-                              <h3 className="text-[15px] font-bold text-slate-900 leading-snug">
+                              <h3 className="text-[13px] sm:text-[15px] font-bold text-slate-900 leading-snug break-words">
                                 {svc.name}
                               </h3>
                               {(group.role || collegeName) && (
-                                <p className="text-xs text-slate-500 leading-relaxed">
+                                <p className="text-[11px] sm:text-xs text-slate-500 leading-relaxed line-clamp-2">
                                   {group.role}
                                   {collegeName ? ` · ${collegeName}` : ''}
                                 </p>
                               )}
-
-                              <div className="pt-1 flex items-center gap-1 text-xs">
-                                {[1, 2, 3, 4, 5].map((n) => (
-                                  <Star
-                                    key={n}
-                                    className={`w-3.5 h-3.5 ${
-                                      n <= filledStars
-                                        ? 'fill-[#2f7572] text-[#2f7572]'
-                                        : 'text-slate-200'
-                                    }`}
-                                  />
-                                ))}
-                                <span className="ml-1 font-bold text-slate-900 tabular-nums">
-                                  {ratingLabel}
-                                </span>
-                                {ratingCount > 0 && (
-                                  <span className="text-slate-400 tabular-nums">
-                                    ({ratingCount})
-                                  </span>
-                                )}
-                              </div>
                             </div>
 
-                            <div className="pt-3.5 border-t border-[#edf3f2] flex items-center justify-between gap-3">
-                              <div className="leading-tight">
-                                <p className="text-[11px] font-medium text-slate-500">
+                            <div className="pt-2.5 sm:pt-3.5 border-t border-[#edf3f2] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3">
+                              <div className="leading-tight min-w-0">
+                                <p className="text-[10px] sm:text-[11px] font-medium text-slate-500">
                                   Service Price
                                 </p>
-                                <p className="text-sm font-bold text-slate-900 tabular-nums mt-0.5">
+                                <p className="text-xs sm:text-sm font-bold text-slate-900 tabular-nums mt-0.5">
                                   ₹{svc.price}{' '}
-                                  <span className="text-xs font-normal text-slate-500">
+                                  <span className="text-[10px] sm:text-xs font-normal text-slate-500">
                                     / project
                                   </span>
                                 </p>
@@ -380,7 +359,7 @@ export default function FreelancerDetailsView({
                                   type="button"
                                   aria-disabled="true"
                                   onClick={handleActionClick}
-                                  className="h-8 px-3 rounded-md border border-slate-200 bg-slate-50 text-slate-400 text-xs font-medium inline-flex items-center gap-1 cursor-not-allowed shrink-0"
+                                  className="w-full sm:w-auto h-8 px-2.5 sm:px-3 rounded-md border border-slate-200 bg-slate-50 text-slate-400 text-[11px] sm:text-xs font-medium inline-flex items-center justify-center gap-1 cursor-not-allowed shrink-0"
                                 >
                                   <Lock className="w-3 h-3 shrink-0" />
                                   <span>Blocked</span>
@@ -389,7 +368,7 @@ export default function FreelancerDetailsView({
                                 <button
                                   type="button"
                                   onClick={handleActionClick}
-                                  className="h-8 px-3.5 rounded-md border border-[#c7dbd8] hover:border-[#245e5b] bg-white hover:bg-[#f2f9f8] text-slate-800 hover:text-[#245e5b] text-xs font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                                  className="w-full sm:w-auto h-8 px-2.5 sm:px-3.5 rounded-md border border-[#c7dbd8] hover:border-[#245e5b] bg-white hover:bg-[#f2f9f8] text-slate-800 hover:text-[#245e5b] text-[11px] sm:text-xs font-semibold inline-flex items-center justify-center transition-colors cursor-pointer shrink-0 whitespace-nowrap"
                                 >
                                   Req for Project
                                 </button>

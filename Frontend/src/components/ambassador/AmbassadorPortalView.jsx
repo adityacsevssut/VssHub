@@ -332,13 +332,14 @@ export default function AmbassadorPortalView({
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between text-[11px] font-semibold text-[#2f7572]">
-                    <span className="inline-flex items-center gap-1">
-                      <IdCard className="w-3.5 h-3.5" />
+                  <div className="flex items-center justify-between gap-2 pt-0.5">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600">
+                      <IdCard className="w-3.5 h-3.5 text-[#1f4f4d]" />
                       <span>{app.hasStudentId ? 'ID Card Attached' : 'No ID Attached'}</span>
                     </span>
-                    <span className="group-hover:translate-x-0.5 transition-transform">
-                      Inspect & Verify →
+                    <span className="px-3 py-1.5 rounded-md bg-[#1f4f4d] group-hover:bg-[#173d3b] border border-[#183d3b] text-white text-[11px] font-medium shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_1px_2px_rgba(15,23,42,0.16)] inline-flex items-center gap-1 transition-colors shrink-0">
+                      <span>Inspect & Verify</span>
+                      <span className="group-hover:translate-x-0.5 transition-transform" aria-hidden="true">→</span>
                     </span>
                   </div>
                 </button>

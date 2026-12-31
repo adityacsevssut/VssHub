@@ -976,12 +976,23 @@ export default function ManageAccountView({
                 Complete <strong>Step 1 (Are you a Student? → Yes)</strong> and save your Student Details above first to register as a Freelancer.
               </span>
             </div>
+          ) : currentUser.freelancerProfile?.verificationStatus === 'pending' ? (
+            <div className="mt-6 rounded-md border border-amber-200 bg-amber-50/75 px-5 py-9 sm:py-11 text-center space-y-2.5">
+              <div className="w-11 h-11 rounded-md bg-white border border-amber-200 text-amber-600 flex items-center justify-center mx-auto">
+                <Clock className="w-5 h-5" />
+              </div>
+              <h3 className="text-base sm:text-lg font-bold text-slate-900">
+                Your account is under verification
+              </h3>
+              <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto leading-relaxed">
+                Your Student Ambassador at <strong>{currentUser.college}</strong> is reviewing your Student ID and submitted profile details. Once approved, your account will go live with a green verified badge.
+              </p>
+            </div>
           ) : (
             <form onSubmit={handleRegisterFreelancer} className="mt-6 space-y-8">
-              {/* Freelancer Verification Status Banner */}
+              {/* Freelancer Verification Status Banner (Verified / Rejected) */}
               {currentUser.freelancerProfile && (() => {
-                const vStatus =
-                  currentUser.freelancerProfile.verificationStatus || 'pending';
+                const vStatus = currentUser.freelancerProfile.verificationStatus;
                 const vNote = currentUser.freelancerProfile.verificationNote || '';
 
                 if (vStatus === 'verified') {
@@ -1002,7 +1013,7 @@ export default function ManageAccountView({
 
                 if (vStatus === 'rejected') {
                   return (
-                    <div className="p-4 sm:p-5 rounded-xl border border-rose-200 bg-rose-50/90 flex items-start gap-3">
+                    <div className="p-4 rounded-md border border-rose-200 bg-rose-50/85 flex items-start gap-3">
                       <XCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
                       <div className="min-w-0 space-y-1">
                         <h3 className="text-sm sm:text-base font-bold text-rose-900">
@@ -1018,19 +1029,7 @@ export default function ManageAccountView({
                   );
                 }
 
-                return (
-                  <div className="p-4 sm:p-5 rounded-xl border border-amber-200 bg-amber-50/90 flex items-start gap-3">
-                    <Clock className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-                    <div className="min-w-0">
-                      <h3 className="text-sm sm:text-base font-bold text-amber-900">
-                        Your account is under verification
-                      </h3>
-                      <p className="text-xs text-amber-800 mt-0.5">
-                        Your Student Ambassador at <strong>{currentUser.college}</strong> is reviewing your Student ID and profile details. Once approved, your profile will go live with a green verified badge.
-                      </p>
-                    </div>
-                  </div>
-                );
+                return null;
               })()}
 
               {/* Read-only Student Identity Ledger */}
