@@ -216,27 +216,6 @@ export default function LiveChatModal({
           </button>
         </div>
 
-        {/* Project Thread Context Strip */}
-        {(projectTitle || peerRole) && (
-          <div className="px-4 sm:px-5 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3 shrink-0">
-            <p className="text-[11px] sm:text-xs text-slate-600 truncate">
-              {projectTitle ? (
-                <>
-                  <span className="font-semibold uppercase tracking-[0.08em] text-[10px] text-slate-400 mr-2">
-                    Project
-                  </span>
-                  <span className="font-medium text-slate-800">{projectTitle}</span>
-                </>
-              ) : (
-                <span className="font-medium text-slate-700">{peerRole}</span>
-              )}
-            </p>
-            <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#1f4f4d] shrink-0">
-              {peerRole || (isFreelancerView ? 'Client' : 'Freelancer')}
-            </span>
-          </div>
-        )}
-
         {/* Message Stream */}
         <div className="flex-1 overflow-y-auto bg-[#f5f6f6] px-4 sm:px-5 py-5 space-y-3.5">
           {messages.length === 0 ? (
@@ -440,10 +419,6 @@ export default function LiveChatModal({
               <span className="hidden sm:inline">Send</span>
             </button>
           </div>
-
-          <p className="text-[10px] text-slate-400 text-center">
-            Static UI preview — real-time Socket.io sync will be connected in the next phase.
-          </p>
         </form>
       </div>
     </div>

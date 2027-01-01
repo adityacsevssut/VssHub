@@ -21,6 +21,14 @@ export const listFeedback = asyncHandler(async (_req, res) => {
   });
 });
 
+export const listDevFeedback = asyncHandler(async (_req, res) => {
+  const result = await StudentFeedbackModel.listAllForDev(200);
+  sendSuccess(res, {
+    message: 'User feedback loaded',
+    data: result,
+  });
+});
+
 export const getMyFeedback = asyncHandler(async (req, res) => {
   const feedback = await StudentFeedbackModel.findByUserId(req.user.id);
   sendSuccess(res, {

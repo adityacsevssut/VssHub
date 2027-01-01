@@ -11,9 +11,6 @@ import { useFyvora } from '@/context/FyvoraContext';
 const FreelancersSection = dynamic(
   () => import('@/components/home/FreelancersSection')
 );
-const ReviewsSection = dynamic(
-  () => import('@/components/home/ReviewsSection')
-);
 const WhyFyvoraSection = dynamic(
   () => import('@/components/home/WhyFyvoraSection')
 );
@@ -29,7 +26,6 @@ export default function HomePage() {
     freelancersTotal,
     freelancersHasMore,
     loadMoreHomeFreelancers,
-    reviews,
     isFreelancerModalOpen,
     isFreelancerAccount,
     freelancerChatBlockedMsg,
@@ -75,7 +71,6 @@ export default function HomePage() {
         onSelectMessage={(f) => openMessageFreelancer(f)}
         onSelectDetails={openFreelancerDetailsPage}
       />
-      <ReviewsSection reviews={reviews} />
       <WhyFyvoraSection />
       <FaqSection />
     </main>

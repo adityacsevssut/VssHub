@@ -11,6 +11,7 @@ import {
   ImagePlus,
   Layers,
   Loader2,
+  MessageSquareText,
   Pencil,
   Plus,
   Search,
@@ -22,6 +23,7 @@ import {
 } from 'lucide-react';
 import BackButton from '@/components/common/BackButton';
 import AmbassadorManagerTab from '@/components/dev/AmbassadorManagerTab';
+import UserFeedbacksTab from '@/components/dev/UserFeedbacksTab';
 import {
   AI_PRODUCT_TYPES,
   CATEGORIES,
@@ -827,6 +829,18 @@ export default function DevPortalView({
               <GraduationCap className="w-4 h-4" />
               <span>Add Student Ambassador</span>
             </button>
+            <button
+              type="button"
+              onClick={() => setPortalTab('feedbacks')}
+              className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center gap-2 border transition-all cursor-pointer ${
+                portalTab === 'feedbacks'
+                  ? 'bg-[#2f7572] border-[#2f7572] text-white shadow-sm'
+                  : 'bg-white border-[#dceae8] text-slate-700 hover:border-[#5cbdb9] hover:text-[#2f7572]'
+              }`}
+            >
+              <MessageSquareText className="w-4 h-4" />
+              <span>See Users Feedback</span>
+            </button>
           </div>
 
           {/* Summary Stat Strip */}
@@ -859,6 +873,8 @@ export default function DevPortalView({
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
         {portalTab === 'ambassadors' ? (
           <AmbassadorManagerTab showToast={showToast} />
+        ) : portalTab === 'feedbacks' ? (
+          <UserFeedbacksTab showToast={showToast} />
         ) : mode === 'list' ? (
           <div className="space-y-5">
             {/* Category Filter Tabs + Search */}

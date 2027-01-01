@@ -1003,12 +1003,26 @@ export default function Navbar({
                 </button>
 
                 {accountMenuOpen && (
-                  <div className="absolute right-0 top-full mt-2 w-60 max-w-[calc(100vw-2rem)] rounded-xl bg-white border border-[#dceae8] shadow-[0_14px_38px_-10px_rgba(15,23,42,0.16)] py-2 z-50">
-                    <div className="px-4 py-2.5 border-b border-slate-100">
+                  <div
+                    className={`absolute right-0 top-full mt-2 w-60 max-w-[calc(100vw-2rem)] rounded-xl py-2 z-50 transition-all ${
+                      isGlassOnHero
+                        ? 'bg-white/10 backdrop-blur-[2px] border border-white/60 shadow-[0_20px_50px_-16px_rgba(15,23,42,0.28)]'
+                        : 'bg-white border border-[#dceae8] shadow-[0_14px_38px_-10px_rgba(15,23,42,0.16)]'
+                    }`}
+                  >
+                    <div
+                      className={`px-4 py-2.5 border-b ${
+                        isGlassOnHero ? 'border-white/35' : 'border-slate-100'
+                      }`}
+                    >
                       <p className="text-sm font-semibold text-slate-900 break-words leading-snug">
                         {currentUser.name}
                       </p>
-                      <p className="text-xs text-[#2f7572] font-medium mt-0.5">
+                      <p
+                        className={`text-xs font-medium mt-0.5 ${
+                          isGlassOnHero ? 'text-[#1f4f4d]' : 'text-[#2f7572]'
+                        }`}
+                      >
                         Account Type :{' '}
                         {currentUser.role === 'freelancer'
                           ? 'Freelancer'
@@ -1020,7 +1034,11 @@ export default function Navbar({
                       <button
                         type="button"
                         onClick={openManageAccountPage}
-                        className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-[#f4fbfa] hover:text-[#2f7572] transition-colors text-left"
+                        className={`w-full flex items-center gap-3 px-4 py-2.5 text-sm transition-colors text-left ${
+                          isGlassOnHero
+                            ? 'font-semibold text-slate-900 hover:bg-white/35 hover:text-[#1f4f4d]'
+                            : 'font-medium text-slate-700 hover:bg-[#f4fbfa] hover:text-[#2f7572]'
+                        }`}
                       >
                         <SlidersHorizontal
                           className="w-4 h-4 text-[#2f7572] shrink-0"
@@ -1037,7 +1055,11 @@ export default function Navbar({
                           setBagOpen(true);
                         }}
                         aria-label="Open Cart"
-                        className="w-full flex items-center justify-between gap-2 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-[#f4fbfa] hover:text-[#2f7572] transition-colors text-left"
+                        className={`w-full flex items-center justify-between gap-2 px-4 py-2.5 text-sm transition-colors text-left ${
+                          isGlassOnHero
+                            ? 'font-semibold text-slate-900 hover:bg-white/35 hover:text-[#1f4f4d]'
+                            : 'font-medium text-slate-700 hover:bg-[#f4fbfa] hover:text-[#2f7572]'
+                        }`}
                       >
                         <span className="inline-flex items-center gap-3 min-w-0">
                           <ShoppingBag
@@ -1056,7 +1078,11 @@ export default function Navbar({
                       <button
                         type="button"
                         onClick={openWishlistPage}
-                        className="w-full flex items-center justify-between gap-2 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-[#f4fbfa] hover:text-[#2f7572] transition-colors text-left"
+                        className={`w-full flex items-center justify-between gap-2 px-4 py-2.5 text-sm transition-colors text-left ${
+                          isGlassOnHero
+                            ? 'font-semibold text-slate-900 hover:bg-white/35 hover:text-[#1f4f4d]'
+                            : 'font-medium text-slate-700 hover:bg-[#f4fbfa] hover:text-[#2f7572]'
+                        }`}
                       >
                         <span className="inline-flex items-center gap-3 min-w-0">
                           <Heart
@@ -1075,7 +1101,11 @@ export default function Navbar({
                       <button
                         type="button"
                         onClick={openMyProductPage}
-                        className="w-full flex items-center justify-between gap-2 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-[#f4fbfa] hover:text-[#2f7572] transition-colors text-left"
+                        className={`w-full flex items-center justify-between gap-2 px-4 py-2.5 text-sm transition-colors text-left ${
+                          isGlassOnHero
+                            ? 'font-semibold text-slate-900 hover:bg-white/35 hover:text-[#1f4f4d]'
+                            : 'font-medium text-slate-700 hover:bg-[#f4fbfa] hover:text-[#2f7572]'
+                        }`}
                       >
                         <span className="inline-flex items-center gap-3 min-w-0">
                           <Package
@@ -1094,7 +1124,11 @@ export default function Navbar({
                       <button
                         type="button"
                         onClick={openMyProjectsPage}
-                        className="w-full flex items-center justify-between gap-2 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-[#f4fbfa] hover:text-[#2f7572] transition-colors text-left"
+                        className={`w-full flex items-center justify-between gap-2 px-4 py-2.5 text-sm transition-colors text-left ${
+                          isGlassOnHero
+                            ? 'font-semibold text-slate-900 hover:bg-white/35 hover:text-[#1f4f4d]'
+                            : 'font-medium text-slate-700 hover:bg-[#f4fbfa] hover:text-[#2f7572]'
+                        }`}
                       >
                         <span className="inline-flex items-center gap-3 min-w-0">
                           <FolderKanban
@@ -1113,7 +1147,11 @@ export default function Navbar({
                       <button
                         type="button"
                         onClick={openFreelancersChatPage}
-                        className="w-full flex items-center justify-between gap-2 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-[#f4fbfa] hover:text-[#2f7572] transition-colors text-left"
+                        className={`w-full flex items-center justify-between gap-2 px-4 py-2.5 text-sm transition-colors text-left ${
+                          isGlassOnHero
+                            ? 'font-semibold text-slate-900 hover:bg-white/35 hover:text-[#1f4f4d]'
+                            : 'font-medium text-slate-700 hover:bg-[#f4fbfa] hover:text-[#2f7572]'
+                        }`}
                       >
                         <span className="inline-flex items-center gap-3 min-w-0">
                           <MessagesSquare
@@ -1122,7 +1160,7 @@ export default function Navbar({
                           />
                           <span className="truncate">
                             {currentUser.role === 'freelancer'
-                              ? 'Client Chat'
+                              ? 'Client Workspace'
                               : 'Freelancers (Chat)'}
                           </span>
                         </span>
@@ -1137,7 +1175,11 @@ export default function Navbar({
                         <button
                           type="button"
                           onClick={openAmbassadorPortalPage}
-                          className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-[#2f7572] bg-[#f4fbfa]/70 hover:bg-[#ebf6f5] transition-colors text-left border-y border-[#e7f2f0]"
+                          className={`w-full flex items-center gap-3 px-4 py-2.5 text-sm font-semibold transition-colors text-left border-y ${
+                            isGlassOnHero
+                              ? 'text-[#1f4f4d] bg-white/25 hover:bg-white/40 border-white/35'
+                              : 'text-[#2f7572] bg-[#f4fbfa]/70 hover:bg-[#ebf6f5] border-[#e7f2f0]'
+                          }`}
                         >
                           <ShieldCheck
                             className="w-4 h-4 text-[#2f7572] shrink-0"
@@ -1151,7 +1193,11 @@ export default function Navbar({
                         <button
                           type="button"
                           onClick={openDevPortalPage}
-                          className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-[#2f7572] bg-[#f4fbfa]/70 hover:bg-[#ebf6f5] transition-colors text-left border-y border-[#e7f2f0]"
+                          className={`w-full flex items-center gap-3 px-4 py-2.5 text-sm font-semibold transition-colors text-left border-y ${
+                            isGlassOnHero
+                              ? 'text-[#1f4f4d] bg-white/25 hover:bg-white/40 border-white/35'
+                              : 'text-[#2f7572] bg-[#f4fbfa]/70 hover:bg-[#ebf6f5] border-[#e7f2f0]'
+                          }`}
                         >
                           <Terminal
                             className="w-4 h-4 text-[#2f7572] shrink-0"
@@ -1164,7 +1210,11 @@ export default function Navbar({
                       <button
                         type="button"
                         onClick={handleLogout}
-                        className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-rose-600 hover:bg-rose-50/70 hover:text-rose-700 transition-colors text-left"
+                        className={`w-full flex items-center gap-3 px-4 py-2.5 text-sm font-medium transition-colors text-left ${
+                          isGlassOnHero
+                            ? 'text-rose-700 hover:bg-white/35'
+                            : 'text-rose-600 hover:bg-rose-50/70 hover:text-rose-700'
+                        }`}
                       >
                         <LogOut
                           className="w-4 h-4 shrink-0"

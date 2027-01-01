@@ -3,7 +3,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Check,
-  Clock,
   CreditCard,
   Download,
   FileArchive,
@@ -21,8 +20,13 @@ import FinalCheckoutCard, {
   computeFinalCheckoutBreakdown,
 } from '@/components/account/FinalCheckoutCard';
 import RateFreelancerModal from '@/components/modals/RateFreelancerModal';
-import { FREELANCER_RESPONSE_OPTIONS } from '@/data/categories';
 import { triggerProjectZipDownload } from '@/utils/zipBuilder';
+
+function formatINR(value) {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return '₹0';
+  return `₹${Math.round(num).toLocaleString('en-IN')}`;
+}
 
 function TimelineMilestone({
   stepNumber,
@@ -109,9 +113,34 @@ export default function FreelancersChatView({
   onDeleteStudentChat,
   showToast,
 }) {
-  const [selectedReqId, setSelectedReqId] = useState(
-    freelancerRequests[0]?.id || null
+  const effectiveRequests = Array.isArray(freelancerRequests)
+    ? freelancerRequests
+    : [];
+  // Completed projects move to My Projects — only active/pending ones show in Client Workspace / Chat cards
+  const activeWorkspaceRequests = useMemo(
+    () => effectiveRequests.filter((r) => !r.finalPaid),
+    [effectiveRequests]
   );
+
+  const [selectedReqId, setSelectedReqId] = useState(
+    activeWorkspaceRequests[0]?.id || null
+  );
+  const [activeView, setActiveView] = useState('list'); // 'list' (cards grid) | 'detail' (timeline page)
+
+  const openTimelineView = (reqId) => {
+    setSelectedReqId(reqId);
+    setActiveView('detail');
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const backToCardsView = () => {
+    setActiveView('list');
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
   const [advanceInput, setAdvanceInput] = useState('');
   const [draftPrice, setDraftPrice] = useState('149');
   const [draftPhases, setDraftPhases] = useState('2');
@@ -128,11 +157,37 @@ export default function FreelancersChatView({
 
   const activeReq = useMemo(
     () =>
-      freelancerRequests.find((r) => r.id === selectedReqId) ||
-      freelancerRequests[0] ||
+      activeWorkspaceRequests.find((r) => r.id === selectedReqId) ||
+      effectiveRequests.find((r) => r.id === selectedReqId) ||
+      activeWorkspaceRequests[0] ||
       null,
-    [freelancerRequests, selectedReqId]
+    [activeWorkspaceRequests, effectiveRequests, selectedReqId]
   );
+
+  const handleAcceptRequest = (reqId, payload) => {
+    acceptFreelancerRequest?.(reqId, payload);
+  };
+
+  const handleUpdateRequest = (reqId, patch) => {
+    updateFreelancerRequest?.(reqId, patch);
+  };
+
+  const handleCompletePhase = (reqId) => {
+    completeNextRequestPhase?.(reqId);
+  };
+
+  const handlePayAdvance = (reqId, amount) => {
+    payRequestAdvance?.(reqId, amount);
+  };
+
+  const handlePayFinal = (reqId, summary) => {
+    payRequestFinal?.(reqId, summary);
+  };
+
+  const handleDeleteChat = (reqId) => {
+    setActiveView('list');
+    onDeleteStudentChat?.(reqId);
+  };
 
   useEffect(() => {
     if (!activeReq) return;
@@ -179,9 +234,9 @@ export default function FreelancersChatView({
   const chatTargetReq = useMemo(
     () =>
       chatThreadId
-        ? freelancerRequests.find((r) => r.id === chatThreadId) || null
+        ? effectiveRequests.find((r) => r.id === chatThreadId) || null
         : null,
-    [freelancerRequests, chatThreadId]
+    [effectiveRequests, chatThreadId]
   );
 
   const activeChatMessages = chatTargetReq
@@ -201,7 +256,7 @@ export default function FreelancersChatView({
     if (!file || !activeReq) return;
     const reader = new FileReader();
     reader.onload = () => {
-      updateFreelancerRequest(activeReq.id, {
+      handleUpdateRequest(activeReq.id, {
         zipFileName: file.name,
         zipDataUrl: typeof reader.result === 'string' ? reader.result : '',
       });
@@ -215,74 +270,63 @@ export default function FreelancersChatView({
     <main className="flex-1 bg-[#f5f6f6] pb-16">
       {/* Classic Editorial Top Header */}
       <div className="bg-white border-b border-slate-200">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-7 flex flex-wrap items-center justify-between gap-4">
+        <div
+          className={`${
+            activeView === 'detail' && activeReq ? 'max-w-4xl' : 'max-w-6xl'
+          } mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 flex flex-wrap items-center justify-between gap-4`}
+        >
           <div className="space-y-3">
             <BackButton
-              onClick={goBackHome}
-              label={backLabel}
+              onClick={
+                activeView === 'detail' && activeReq
+                  ? backToCardsView
+                  : goBackHome
+              }
+              label={
+                activeView === 'detail' && activeReq
+                  ? isFreelancerView
+                    ? 'Back to Client Workspace'
+                    : 'Back to Requests'
+                  : backLabel
+              }
               variant="box"
             />
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#1f4f4d]">
-                {isFreelancerView ? 'Freelancer Workspace' : 'Project Workspace'}
+                {activeView === 'detail' && activeReq
+                  ? activeReq.freelancerDomain || 'Project Workspace'
+                  : isFreelancerView
+                    ? 'Freelancer Workspace'
+                    : 'Project Workspace'}
               </p>
               <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight mt-0.5">
-                {isFreelancerView ? 'Client Chat' : 'Freelancers (Chat)'}
+                {activeView === 'detail' && activeReq
+                  ? isFreelancerView
+                    ? 'Client Timeline'
+                    : 'Project Timeline'
+                  : isFreelancerView
+                    ? 'Client Workspace'
+                    : 'Freelancers (Chat)'}
               </h1>
-              <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                {isFreelancerView
-                  ? 'Manage incoming client requests, chat inside Fyvora, set cost and phases, and deliver final ZIP archives.'
-                  : 'Track project acceptance, real-time in-app chat, phases, payments, and final ZIP delivery.'}
-              </p>
             </div>
           </div>
 
-          <div className="flex flex-col items-start sm:items-end gap-2.5">
-            {isFreelancerView && (
-              <div className="flex flex-wrap items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-md p-1">
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-white text-slate-800 border border-slate-200 text-[11px] font-medium">
-                  <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-emerald-500" />
-                  <span>On Campus</span>
+          <div className="flex flex-wrap items-center gap-2">
+              {activeWorkspaceRequests.length > 0 && (
+                <div className="h-9 inline-flex items-center gap-2 px-3 rounded-md bg-slate-50 border border-slate-200 text-xs font-medium text-slate-700 tabular-nums">
+                  <MessagesSquare className="w-3.5 h-3.5 text-[#1f4f4d]" />
+                  <span>
+                    {activeWorkspaceRequests.length}{' '}
+                    {activeWorkspaceRequests.length === 1 ? 'Active Thread' : 'Active Threads'}
+                  </span>
                 </div>
-                <div className="inline-flex items-center gap-1 pl-2 pr-1.5 py-1 rounded bg-white border border-slate-200 text-[11px] font-medium text-slate-700">
-                  <Clock className="w-3 h-3 shrink-0 text-[#1f4f4d]" />
-                  <span>Replies</span>
-                  <select
-                    aria-label="Typical reply time"
-                    value={freelancerResponseTime}
-                    onChange={(e) =>
-                      onUpdateAvailability?.({
-                        status: freelancerStatus,
-                        responseTime: e.target.value,
-                      })
-                    }
-                    className="bg-transparent text-slate-900 font-semibold focus:outline-none cursor-pointer"
-                  >
-                    {FREELANCER_RESPONSE_OPTIONS.map((opt) => (
-                      <option key={opt} value={opt}>
-                        {opt}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-            )}
-
-            {freelancerRequests.length > 0 && (
-              <div className="h-9 inline-flex items-center gap-2 px-3 rounded-md bg-slate-50 border border-slate-200 text-xs font-medium text-slate-700 tabular-nums">
-                <MessagesSquare className="w-3.5 h-3.5 text-[#1f4f4d]" />
-                <span>
-                  {freelancerRequests.length}{' '}
-                  {freelancerRequests.length === 1 ? 'Active Thread' : 'Active Threads'}
-                </span>
-              </div>
-            )}
+              )}
           </div>
         </div>
       </div>
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-7 sm:py-9">
-        {freelancerRequests.length === 0 || !activeReq ? (
+        {activeWorkspaceRequests.length === 0 || !activeReq ? (
           <div className="bg-white border border-slate-200 rounded-md p-10 sm:p-14 text-center max-w-2xl mx-auto shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
             <div className="w-11 h-11 rounded-md bg-slate-100 border border-slate-200 text-[#1f4f4d] flex items-center justify-center mx-auto">
               <MessagesSquare className="w-5 h-5" strokeWidth={1.7} />
@@ -298,273 +342,406 @@ export default function FreelancersChatView({
                 : 'Send a custom request from any freelancer card to track request acceptance, in-app real-time chat, milestone phases, payments, and project download here.'}
             </p>
           </div>
-        ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* Left Thread Sidebar */}
-            <aside className="lg:col-span-4 space-y-2.5">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500 px-0.5">
-                {isFreelancerView
-                  ? `Client Requests (${freelancerRequests.length})`
-                  : `Requests (${freelancerRequests.length})`}
-              </p>
-              <div className="space-y-3">
-                {freelancerRequests.map((req) => {
-                  const isSelected = req.id === activeReq.id;
-                  const cardChatUnlocked = Boolean(req.requestAccepted);
-                  const statusLabel = req.finalPaid
-                    ? 'Ready to Download'
-                    : req.requestAccepted
-                      ? `Phase ${Math.min(req.completedPhases || 0, req.totalPhases)}/${req.totalPhases}`
-                      : 'Pending Acceptance';
-                  const counterpartyName = isFreelancerView
-                    ? req.studentName || 'Student'
-                    : req.freelancerName || 'Freelancer';
-                  const initial = (counterpartyName[0] || 'F').toUpperCase();
-                  return (
-                    <article
-                      key={req.id}
-                      className={`relative rounded-md border overflow-hidden transition-colors shadow-[0_1px_2px_rgba(15,23,42,0.03)] ${
-                        isSelected
-                          ? 'bg-white border-[#1f4f4d]'
-                          : 'bg-white border-slate-200 hover:border-slate-300'
+        ) : activeView === 'list' ? (
+          /* PAGE 1: Dedicated Client / Project Request Cards Grid (Active only; completed projects live in My Projects) */
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+              {activeWorkspaceRequests.map((req) => {
+                const cardChatUnlocked = Boolean(req.requestAccepted);
+                const statusLabel = req.finalPaid
+                  ? 'Project Completed'
+                  : req.requestAccepted
+                    ? `Phase ${Math.min(req.completedPhases || 0, req.totalPhases)}/${req.totalPhases}`
+                    : 'Pending Acceptance';
+                const counterpartyName = isFreelancerView
+                  ? req.studentName || 'Client'
+                  : req.freelancerName || 'Freelancer';
+                const counterpartyAvatar = isFreelancerView
+                  ? req.studentAvatar || ''
+                  : freelancers.find((f) => f.id === req.freelancerId)?.avatar ||
+                    req.freelancerAvatar ||
+                    '';
+                const peerOnline = isFreelancerView
+                  ? Boolean(req.studentOnline)
+                  : Boolean(req.freelancerOnline);
+                const initial = (counterpartyName[0] || 'C').toUpperCase();
+
+                return (
+                  <article
+                    key={req.id}
+                    className="group relative bg-white border border-slate-200 hover:border-[#1f4f4d]/60 rounded-md overflow-hidden flex flex-col justify-between shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-[0_10px_24px_-16px_rgba(31,79,77,0.28)] transition-all"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`h-[3px] w-full block ${
+                        req.finalPaid
+                          ? 'bg-emerald-500'
+                          : req.requestAccepted
+                            ? 'bg-[#1f4f4d]'
+                            : 'bg-slate-200'
                       }`}
+                    />
+
+                    {/* Clickable Card Body -> Opens Page 2 Timeline */}
+                    <button
+                      type="button"
+                      onClick={() => openTimelineView(req.id)}
+                      className="flex-1 w-full text-left p-5 space-y-4 cursor-pointer"
                     >
-                      {isSelected && (
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="relative w-10 h-10 shrink-0">
+                            {counterpartyAvatar ? (
+                              <img
+                                src={counterpartyAvatar}
+                                alt={counterpartyName}
+                                className="w-10 h-10 rounded-full object-cover object-top border border-slate-200 bg-slate-100"
+                              />
+                            ) : (
+                              <div className="w-10 h-10 rounded-full bg-[#1f4f4d] border border-[#183d3b] text-white font-semibold text-sm flex items-center justify-center">
+                                {initial}
+                              </div>
+                            )}
+                            <span
+                              className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full ring-2 ring-white ${
+                                peerOnline ? 'bg-emerald-500' : 'bg-slate-400'
+                              }`}
+                            />
+                          </div>
+
+                          <div className="min-w-0">
+                            <p className="text-sm font-bold text-slate-900 truncate">
+                              {counterpartyName}
+                            </p>
+                            <p className="text-[11px] text-slate-500 truncate">
+                              {req.freelancerDomain}
+                            </p>
+                          </div>
+                        </div>
+
+                        <span className="text-sm font-bold text-[#1f4f4d] shrink-0 tabular-nums">
+                          {req.requestAccepted
+                            ? `₹${req.totalPrice}`
+                            : `From ₹${req.startingPrice ?? req.totalPrice}`}
+                        </span>
+                      </div>
+
+                      <div className="space-y-1.5 min-w-0">
+                        <h2 className="text-[15px] font-bold text-slate-900 tracking-tight leading-snug line-clamp-1 group-hover:text-[#1f4f4d] transition-colors">
+                          {req.projectTitle}
+                        </h2>
+                        {req.requirement && (
+                          <p className="text-xs text-slate-500 leading-relaxed line-clamp-2">
+                            {req.requirement}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="pt-1 flex items-center justify-between gap-2">
                         <span
-                          aria-hidden="true"
-                          className="absolute left-0 top-0 bottom-0 w-[3px] bg-[#1f4f4d] z-10"
-                        />
-                      )}
+                          className={`px-2 py-0.5 rounded border text-[10px] font-semibold uppercase tracking-[0.05em] ${
+                            req.finalPaid
+                              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                              : req.requestAccepted
+                                ? 'bg-[#f4f8f7] border-[#b9d4d0] text-[#1f4f4d]'
+                                : 'bg-slate-50 border-slate-200 text-slate-600'
+                          }`}
+                        >
+                          {statusLabel}
+                        </span>
+                        <span className="text-[11px] text-slate-400 tabular-nums">
+                          {req.createdAt}
+                        </span>
+                      </div>
+                    </button>
+
+                    {/* Per-Card Footer: Chat Button + Open Timeline */}
+                    <div className="px-5 py-3 border-t border-slate-200 bg-slate-50/70 flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        disabled={!cardChatUnlocked}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedReqId(req.id);
+                          setChatThreadId(req.id);
+                        }}
+                        title={
+                          cardChatUnlocked
+                            ? `Open chat with ${counterpartyName}`
+                            : 'Chat unlocks after the project request is accepted'
+                        }
+                        className={`h-8 px-3 rounded-md border text-xs font-medium inline-flex items-center gap-1.5 transition-colors shrink-0 ${
+                          cardChatUnlocked
+                            ? 'bg-[#1f4f4d] hover:bg-[#173d3b] border-[#183d3b] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_1px_2px_rgba(15,23,42,0.14)] cursor-pointer'
+                            : 'bg-white border-slate-200 text-slate-400 cursor-not-allowed'
+                        }`}
+                      >
+                        {cardChatUnlocked ? (
+                          <>
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+                            <MessageCircle className="w-3.5 h-3.5 shrink-0" />
+                            <span>Chat</span>
+                          </>
+                        ) : (
+                          <>
+                            <Lock className="w-3 h-3 shrink-0" />
+                            <span>Chat</span>
+                          </>
+                        )}
+                      </button>
 
                       <button
                         type="button"
-                        onClick={() => setSelectedReqId(req.id)}
-                        className={`w-full text-left p-4 transition-colors cursor-pointer ${
-                          isSelected
-                            ? 'bg-[#f4f8f7]'
-                            : 'bg-white hover:bg-slate-50/80'
-                        }`}
+                        onClick={() => openTimelineView(req.id)}
+                        className="h-8 px-3 rounded-md border border-slate-300 bg-white hover:border-[#1f4f4d] hover:bg-slate-50 text-slate-800 hover:text-[#1f4f4d] text-xs font-semibold inline-flex items-center justify-center transition-colors cursor-pointer shrink-0"
                       >
-                        <div className="flex items-start gap-3">
-                          <div
-                            className={`w-9 h-9 rounded-md border font-semibold text-sm flex items-center justify-center shrink-0 ${
-                              isSelected
+                        View Timeline
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+          </div>
+        ) : (() => {
+          /* PAGE 2: Dedicated Full-Width Project Timeline Page */
+          const peerNameDetail = isFreelancerView
+            ? activeReq.studentName || 'Student'
+            : activeReq.freelancerName || 'Freelancer';
+          const peerAvatarDetail = isFreelancerView
+            ? activeReq.studentAvatar || ''
+            : freelancers.find((f) => f.id === activeReq.freelancerId)?.avatar ||
+              activeReq.freelancerAvatar ||
+              '';
+          const peerOnlineDetail = isFreelancerView
+            ? Boolean(activeReq.studentOnline)
+            : Boolean(activeReq.freelancerOnline);
+          const peerInitialDetail = (peerNameDetail[0] || 'C').toUpperCase();
+          const completedStepsCount = [
+            Boolean(activeReq.requestAccepted),
+            Boolean(activeReq.requestAccepted),
+            completedPhases >= 1,
+            Boolean(
+              activeReq.advancePaid ||
+                (activeReq.requestAccepted &&
+                  !activeReq.advanceEnabled &&
+                  completedPhases >= 1)
+            ),
+            Boolean(activeReq.finalPaid),
+            Boolean(activeReq.finalPaid),
+          ].filter(Boolean).length;
+          const progressPct = Math.round((completedStepsCount / 6) * 100);
+
+          return (
+          <section className="max-w-4xl mx-auto space-y-5">
+              {/* Project Overview Header Card */}
+              <div className="bg-white border border-slate-200 rounded-md overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+                <span
+                  aria-hidden="true"
+                  className={`h-[3px] w-full block ${
+                    activeReq.finalPaid
+                      ? 'bg-emerald-500'
+                      : activeReq.requestAccepted
+                        ? 'bg-[#1f4f4d]'
+                        : 'bg-slate-200'
+                  }`}
+                />
+
+                <div className="p-4 sm:p-6">
+                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-4 border-b border-slate-200">
+                    <div className="flex items-start gap-3.5 min-w-0">
+                      <div className="relative w-12 h-12 shrink-0 mt-0.5">
+                        {peerAvatarDetail ? (
+                          <img
+                            src={peerAvatarDetail}
+                            alt={peerNameDetail}
+                            className="w-12 h-12 rounded-full object-cover object-top border border-slate-200 bg-slate-100"
+                          />
+                        ) : (
+                          <div className="w-12 h-12 rounded-full bg-[#1f4f4d] border border-[#183d3b] text-white font-semibold text-base flex items-center justify-center">
+                            {peerInitialDetail}
+                          </div>
+                        )}
+                        <span
+                          className={`absolute bottom-0 right-0 w-3 h-3 rounded-full ring-2 ring-white ${
+                            peerOnlineDetail ? 'bg-emerald-500' : 'bg-slate-400'
+                          }`}
+                        />
+                      </div>
+
+                      {/* Sequential stack: Project Name -> Client Name -> Email -> Badges */}
+                      <div className="min-w-0 space-y-1">
+                        <h2 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight leading-snug">
+                          {activeReq.projectTitle}
+                        </h2>
+
+                        <p className="text-xs sm:text-sm text-slate-600 leading-snug">
+                          <span className="text-slate-500">
+                            {isFreelancerView ? 'Client: ' : 'Freelancer: '}
+                          </span>
+                          <span className="font-semibold text-slate-900">
+                            {peerNameDetail}
+                          </span>
+                        </p>
+
+                        {isFreelancerView && activeReq.studentEmail ? (
+                          <p className="text-xs sm:text-[13px] text-slate-500 leading-snug break-all sm:break-normal">
+                            {activeReq.studentEmail}
+                          </p>
+                        ) : !isFreelancerView && activeReq.freelancerCollege ? (
+                          <p className="text-xs sm:text-[13px] text-slate-500 leading-snug">
+                            {activeReq.freelancerCollege}
+                          </p>
+                        ) : null}
+
+                        <div className="pt-1.5 flex flex-wrap items-center gap-2">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-medium">
+                            {activeReq.freelancerDomain}
+                          </span>
+                          {!isFreelancerView && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-800 text-[11px] font-medium tabular-nums">
+                              <Star className="w-3 h-3 fill-[#1f4f4d] text-[#1f4f4d]" />
+                              <span>{getFreelancerAvgRating(activeReq)} Avg</span>
+                            </span>
+                          )}
+                          <span
+                            className={`px-2 py-0.5 rounded border text-[10px] font-semibold uppercase tracking-[0.06em] ${
+                              activeReq.finalPaid
                                 ? 'bg-[#1f4f4d] border-[#183d3b] text-white'
-                                : 'bg-slate-100 border-slate-200 text-slate-700'
+                                : activeReq.requestAccepted
+                                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                                  : 'bg-slate-100 border-slate-200 text-slate-600'
                             }`}
                           >
-                            {initial}
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center justify-between gap-2">
-                              <p className="text-sm font-bold text-slate-900 truncate tracking-tight">
-                                {req.projectTitle}
-                              </p>
-                              <span className="text-xs font-semibold text-[#1f4f4d] shrink-0 tabular-nums">
-                                {req.requestAccepted
-                                  ? `₹${req.totalPrice}`
-                                  : `From ₹${req.startingPrice ?? req.totalPrice}`}
-                              </span>
-                            </div>
-                            <p className="text-xs text-slate-500 truncate mt-0.5">
-                              {isFreelancerView
-                                ? `Client: ${counterpartyName}`
-                                : `${req.freelancerName} · ${req.freelancerDomain}`}
-                            </p>
-                            <div className="mt-2.5 flex items-center justify-between gap-2">
-                              <span
-                                className={`px-2 py-0.5 rounded border text-[10px] font-semibold uppercase tracking-[0.04em] ${
-                                  req.finalPaid
-                                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                                    : req.requestAccepted
-                                      ? 'bg-white border-[#b9d4d0] text-[#1f4f4d]'
-                                      : 'bg-slate-50 border-slate-200 text-slate-600'
-                                }`}
-                              >
-                                {statusLabel}
-                              </span>
-                              <span className="text-[11px] text-slate-400 tabular-nums">
-                                {req.createdAt}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                      </button>
-
-                      {/* Per-card Chat Action Bar */}
-                      <div className="px-4 py-2.5 border-t border-slate-200 bg-slate-50/70 flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-medium text-slate-500 truncate">
-                          {cardChatUnlocked
-                            ? `Ready to chat with ${counterpartyName}`
-                            : 'Chat unlocks after acceptance'}
-                        </span>
-                        <button
-                          type="button"
-                          disabled={!cardChatUnlocked}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setSelectedReqId(req.id);
-                            setChatThreadId(req.id);
-                          }}
-                          title={
-                            cardChatUnlocked
-                              ? `Open chat with ${counterpartyName}`
-                              : 'Accept the project request to unlock chat'
-                          }
-                          className={`h-8 px-3 rounded-md border text-xs font-medium inline-flex items-center gap-1.5 transition-colors shrink-0 ${
-                            cardChatUnlocked
-                              ? 'bg-[#1f4f4d] hover:bg-[#173d3b] border-[#183d3b] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_1px_2px_rgba(15,23,42,0.14)] cursor-pointer'
-                              : 'bg-white border-slate-200 text-slate-400 cursor-not-allowed'
-                          }`}
-                        >
-                          {cardChatUnlocked ? (
-                            <>
-                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
-                              <MessageCircle className="w-3.5 h-3.5 shrink-0" />
-                              <span>Chat</span>
-                            </>
-                          ) : (
-                            <>
-                              <Lock className="w-3 h-3 shrink-0" />
-                              <span>Chat</span>
-                            </>
-                          )}
-                        </button>
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            </aside>
-
-            {/* Right Workspace & Classic Timeline */}
-            <section className="lg:col-span-8 space-y-5">
-              {/* Project Overview Header Card */}
-              <div className="bg-white border border-slate-200 rounded-md p-5 sm:p-6 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-                <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-200">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-medium">
-                        {activeReq.freelancerDomain}
-                      </span>
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-800 text-[11px] font-medium tabular-nums">
-                        <Star className="w-3 h-3 fill-[#1f4f4d] text-[#1f4f4d]" />
-                        <span>{getFreelancerAvgRating(activeReq)} Avg Rating</span>
-                      </span>
-                    </div>
-                    <h2 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight mt-2">
-                      {activeReq.projectTitle}
-                    </h2>
-                    <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-                      {isFreelancerView ? (
-                        <>
-                          Client:{' '}
-                          <span className="font-semibold text-slate-800">
-                            {activeReq.studentName || 'Student'}
+                            {activeReq.finalPaid
+                              ? 'Project Completed'
+                              : activeReq.requestAccepted
+                                ? 'In Progress'
+                                : 'Pending Acceptance'}
                           </span>
-                          {activeReq.studentEmail
-                            ? ` (${activeReq.studentEmail})`
-                            : ''}
+                        </div>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={!isChatUnlocked}
+                      onClick={() => setChatThreadId(activeReq.id)}
+                      className={`w-full sm:w-auto h-10 px-5 rounded-md border text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2.5 transition-all shrink-0 sm:self-start ${
+                        isChatUnlocked
+                          ? 'bg-gradient-to-b from-[#26605d] to-[#1b4644] hover:from-[#215552] hover:to-[#163a38] border-[#163a38] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_2px_6px_-1px_rgba(22,58,56,0.32)] active:scale-[0.99] cursor-pointer'
+                          : 'bg-slate-50 border-slate-200 text-slate-400 cursor-not-allowed'
+                      }`}
+                    >
+                      {isChatUnlocked ? (
+                        <>
+                          <span className="relative flex h-2 w-2 shrink-0">
+                            {peerOnlineDetail && (
+                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-300 opacity-75" />
+                            )}
+                            <span
+                              className={`relative inline-flex rounded-full h-2 w-2 ${
+                                peerOnlineDetail ? 'bg-emerald-400' : 'bg-slate-300'
+                              }`}
+                            />
+                          </span>
+                          <MessageCircle className="w-4 h-4 shrink-0" />
+                          <span>
+                            Open Chat
+                          </span>
                         </>
                       ) : (
                         <>
-                          Assigned to{' '}
-                          <span className="font-semibold text-slate-800">
-                            {activeReq.freelancerName}
-                          </span>{' '}
-                          · {activeReq.freelancerCollege} ({activeReq.freelancerBranch})
+                          <Lock className="w-3.5 h-3.5 shrink-0" />
+                          <span>Chat Locked (Pending)</span>
                         </>
                       )}
-                    </p>
+                    </button>
                   </div>
 
-                  <span
-                    className={`px-2.5 py-1 rounded-md border text-[11px] font-semibold uppercase tracking-[0.06em] shrink-0 ${
-                      activeReq.finalPaid
-                        ? 'bg-[#1f4f4d] border-[#183d3b] text-white'
-                        : activeReq.requestAccepted
-                          ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                          : 'bg-slate-100 border-slate-200 text-slate-600'
-                    }`}
-                  >
-                    {activeReq.finalPaid
-                      ? 'Project Completed'
-                      : activeReq.requestAccepted
-                        ? 'In Progress'
-                        : 'Pending Acceptance'}
-                  </span>
-                </div>
+                  {activeReq.requirement && (
+                    <p className="mt-4 text-xs sm:text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-md px-4 py-3 leading-relaxed text-justify [hyphens:auto]">
+                      <span className="font-semibold text-slate-900">Brief:</span>{' '}
+                      {activeReq.requirement}
+                    </p>
+                  )}
 
-                {activeReq.requirement && (
-                  <p className="mt-4 text-xs sm:text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-md px-4 py-3 leading-relaxed text-justify [hyphens:auto]">
-                    <span className="font-semibold text-slate-900">Brief:</span>{' '}
-                    {activeReq.requirement}
-                  </p>
-                )}
-
-                <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 border border-slate-200 rounded-md overflow-hidden bg-white">
-                  <div className="p-3.5 border-b lg:border-b-0 border-r border-slate-200">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-500">
-                      Starting Price
-                    </p>
-                    <p className="text-sm sm:text-base font-bold text-slate-900 mt-1 tabular-nums">
-                      ₹{startingPrice}
-                    </p>
-                  </div>
-                  <div className="p-3.5 border-b lg:border-b-0 sm:border-r border-slate-200">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-500">
-                      Project Cost
-                    </p>
-                    <p className="text-sm sm:text-base font-bold text-slate-900 mt-1 tabular-nums">
-                      {activeReq.requestAccepted ? `₹${totalPrice}` : 'Pending'}
-                    </p>
-                  </div>
-                  <div className="p-3.5 border-b lg:border-b-0 border-r sm:border-r-0 lg:border-r border-slate-200">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-500">
-                      Phases
-                    </p>
-                    <p className="text-sm sm:text-base font-bold text-[#1f4f4d] mt-1 tabular-nums">
-                      {activeReq.requestAccepted
-                        ? `${completedPhases} / ${totalPhases}`
-                        : 'Pending'}
-                    </p>
-                  </div>
-                  <div className="p-3.5 border-b sm:border-b-0 sm:border-r border-slate-200">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-500">
-                      Advance Paid
-                    </p>
-                    <p className="text-sm sm:text-base font-bold text-slate-900 mt-1 tabular-nums">
-                      {activeReq.advancePaid
-                        ? `₹${deductedAdvance}`
-                        : activeReq.advanceEnabled
-                          ? 'Pending'
-                          : 'Off'}
-                    </p>
-                  </div>
-                  <div className="col-span-2 sm:col-span-2 lg:col-span-1 p-3.5 bg-[#f4f8f7]">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[#1f4f4d]">
-                      Final Payable
-                    </p>
-                    <p className="text-sm sm:text-base font-bold text-[#1f4f4d] mt-1 tabular-nums">
-                      {activeReq.finalPaid
-                        ? 'Paid'
-                        : activeReq.requestAccepted
-                          ? `₹${finalEstimate.total}`
+                  <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 border border-slate-200 rounded-md overflow-hidden bg-white">
+                    <div className="p-3 sm:p-3.5 border-b lg:border-b-0 border-r border-slate-200">
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-500">
+                        Starting Price
+                      </p>
+                      <p className="text-sm sm:text-base font-bold text-slate-900 mt-1 tabular-nums">
+                        {formatINR(startingPrice)}
+                      </p>
+                    </div>
+                    <div className="p-3 sm:p-3.5 border-b lg:border-b-0 sm:border-r border-slate-200">
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-500">
+                        Project Cost
+                      </p>
+                      <p className="text-sm sm:text-base font-bold text-slate-900 mt-1 tabular-nums">
+                        {activeReq.requestAccepted ? formatINR(totalPrice) : 'Pending'}
+                      </p>
+                    </div>
+                    <div className="p-3 sm:p-3.5 border-b lg:border-b-0 border-r sm:border-r-0 lg:border-r border-slate-200">
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-500">
+                        Phases
+                      </p>
+                      <p className="text-sm sm:text-base font-bold text-[#1f4f4d] mt-1 tabular-nums">
+                        {activeReq.requestAccepted
+                          ? `${completedPhases} / ${totalPhases}`
                           : 'Pending'}
-                    </p>
+                      </p>
+                    </div>
+                    <div className="p-3 sm:p-3.5 border-b sm:border-b-0 sm:border-r border-slate-200">
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-500">
+                        Advance Paid
+                      </p>
+                      <p className="text-sm sm:text-base font-bold text-slate-900 mt-1 tabular-nums">
+                        {activeReq.advancePaid
+                          ? formatINR(deductedAdvance)
+                          : activeReq.advanceEnabled
+                            ? 'Pending'
+                            : 'Off'}
+                      </p>
+                    </div>
+                    <div className="col-span-2 sm:col-span-2 lg:col-span-1 p-3 sm:p-3.5 bg-[#f4f8f7]">
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[#1f4f4d]">
+                        Final Payable
+                      </p>
+                      <p className="text-sm sm:text-base font-bold text-[#1f4f4d] mt-1 tabular-nums">
+                        {activeReq.finalPaid
+                          ? 'Paid'
+                          : activeReq.requestAccepted
+                            ? formatINR(finalEstimate.total)
+                            : 'Pending'}
+                      </p>
+                    </div>
                   </div>
                 </div>
               </div>
 
               {/* Classic Connected Vertical Project Timeline */}
-              <div className="bg-white border border-slate-200 rounded-md p-5 sm:p-6 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-4 mb-6 border-b border-slate-200">
-                  <h2 className="text-base font-bold text-slate-900 tracking-tight">
-                    Project Timeline
-                  </h2>
-                  <span className="text-xs text-slate-500">
-                    Step-by-step progress & payments
-                  </span>
+              <div className="bg-white border border-slate-200 rounded-md p-4 sm:p-6 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+                <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-6 border-b border-slate-200">
+                  <div>
+                    <h2 className="text-base font-bold text-slate-900 tracking-tight">
+                      Project Timeline
+                    </h2>
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    <span className="text-[11px] font-semibold text-slate-600 tabular-nums whitespace-nowrap">
+                      {completedStepsCount} / 6 steps · {progressPct}%
+                    </span>
+                    <div
+                      aria-hidden="true"
+                      className="w-24 sm:w-32 h-1.5 rounded-full bg-slate-200 overflow-hidden"
+                    >
+                      <div
+                        className="h-full bg-[#1f4f4d] transition-all duration-300"
+                        style={{ width: `${progressPct}%` }}
+                      />
+                    </div>
+                  </div>
                 </div>
 
                 <div>
@@ -656,7 +833,7 @@ export default function FreelancersChatView({
                         <button
                           type="button"
                           onClick={() =>
-                            acceptFreelancerRequest(activeReq.id, {
+                            handleAcceptRequest(activeReq.id, {
                               totalPrice: Number(draftPrice) || 149,
                               totalPhases: Number(draftPhases) || 2,
                               advanceEnabled: draftAdvanceEnabled,
@@ -679,7 +856,7 @@ export default function FreelancersChatView({
                           {totalPhases === 1 ? 'phase' : 'phases'}.
                         </p>
                         {!activeReq.finalPaid && (
-                          <div className="flex flex-wrap items-end gap-2.5 pt-3 border-t border-slate-200">
+                          <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-end gap-2.5 pt-3 border-t border-slate-200">
                             <div>
                               <label className="block text-[11px] font-semibold text-slate-600 mb-1">
                                 Project Cost (₹)
@@ -689,7 +866,7 @@ export default function FreelancersChatView({
                                 min={1}
                                 value={draftPrice}
                                 onChange={(e) => setDraftPrice(e.target.value)}
-                                className="w-28 h-9 px-2.5 rounded-md border border-slate-300 bg-white text-xs font-semibold text-slate-900 focus:outline-none focus:border-[#1f4f4d] tabular-nums"
+                                className="w-full sm:w-32 h-9 px-2.5 rounded-md border border-slate-300 bg-white text-xs font-semibold text-slate-900 focus:outline-none focus:border-[#1f4f4d] tabular-nums"
                               />
                             </div>
                             <div>
@@ -699,7 +876,7 @@ export default function FreelancersChatView({
                               <select
                                 value={draftPhases}
                                 onChange={(e) => setDraftPhases(e.target.value)}
-                                className="h-9 px-2.5 rounded-md border border-slate-300 bg-white text-xs font-semibold text-slate-900 focus:outline-none focus:border-[#1f4f4d]"
+                                className="w-full sm:w-auto h-9 px-2.5 rounded-md border border-slate-300 bg-white text-xs font-semibold text-slate-900 focus:outline-none focus:border-[#1f4f4d]"
                               >
                                 {[1, 2, 3, 4, 5].map((n) => (
                                   <option key={n} value={n}>
@@ -711,7 +888,7 @@ export default function FreelancersChatView({
                             <button
                               type="button"
                               onClick={() => {
-                                updateFreelancerRequest(activeReq.id, {
+                                handleUpdateRequest(activeReq.id, {
                                   totalPrice: Math.max(1, Number(draftPrice) || 149),
                                   totalPhases: Math.min(
                                     5,
@@ -720,7 +897,7 @@ export default function FreelancersChatView({
                                 });
                                 showToast('Updated project cost & phases');
                               }}
-                              className="h-9 px-3.5 rounded-md border border-slate-300 bg-white hover:border-[#1f4f4d] hover:bg-slate-50 text-slate-800 hover:text-[#1f4f4d] text-xs font-medium transition-colors cursor-pointer"
+                              className="col-span-2 sm:col-span-1 h-9 px-4 rounded-md border border-slate-300 bg-white hover:border-[#1f4f4d] hover:bg-slate-50 text-slate-800 hover:text-[#1f4f4d] text-xs font-semibold transition-colors cursor-pointer"
                             >
                               Save Cost / Phases
                             </button>
@@ -825,7 +1002,7 @@ export default function FreelancersChatView({
                         completedPhases < totalPhases && (
                           <button
                             type="button"
-                            onClick={() => completeNextRequestPhase(activeReq.id)}
+                            onClick={() => handleCompletePhase(activeReq.id)}
                             className="h-9 px-4 rounded-md bg-[#1f4f4d] hover:bg-[#173d3b] border border-[#183d3b] text-white text-xs font-medium inline-flex items-center gap-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_1px_2px_rgba(15,23,42,0.16)] transition-colors cursor-pointer"
                           >
                             <Check className="w-3.5 h-3.5" />
@@ -888,7 +1065,7 @@ export default function FreelancersChatView({
                               onClick={() => {
                                 const nextVal = !draftAdvanceEnabled;
                                 setDraftAdvanceEnabled(nextVal);
-                                updateFreelancerRequest(activeReq.id, {
+                                handleUpdateRequest(activeReq.id, {
                                   advanceEnabled: nextVal,
                                 });
                                 showToast(
@@ -979,7 +1156,7 @@ export default function FreelancersChatView({
                             type="button"
                             disabled={clampedAdvanceVal <= 0}
                             onClick={() =>
-                              payRequestAdvance(activeReq.id, clampedAdvanceVal)
+                              handlePayAdvance(activeReq.id, clampedAdvanceVal)
                             }
                             className="h-10 px-4 rounded-md bg-[#1f4f4d] hover:bg-[#173d3b] border border-[#183d3b] disabled:opacity-50 text-white text-xs sm:text-sm font-medium inline-flex items-center gap-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_1px_2px_rgba(15,23,42,0.16)] transition-colors cursor-pointer"
                           >
@@ -1185,7 +1362,7 @@ export default function FreelancersChatView({
                             deductedAdvance={deductedAdvance}
                             onShowToast={showToast}
                             onCheckout={(summary) =>
-                              payRequestFinal(activeReq.id, summary)
+                              handlePayFinal(activeReq.id, summary)
                             }
                           />
                         </div>
@@ -1375,7 +1552,7 @@ export default function FreelancersChatView({
                                     type="button"
                                     onClick={() => {
                                       setConfirmDeleteChatId(null);
-                                      onDeleteStudentChat?.(activeReq.id);
+                                      handleDeleteChat(activeReq.id);
                                     }}
                                     className="px-3.5 py-1.5 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                                   >
@@ -1410,9 +1587,9 @@ export default function FreelancersChatView({
                   </TimelineMilestone>
                 </div>
               </div>
-            </section>
-          </div>
-        )}
+          </section>
+          );
+        })()}
       </div>
 
       <LiveChatModal

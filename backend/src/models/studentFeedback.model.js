@@ -107,6 +107,51 @@ const StudentFeedbackModel = {
     );
     return rows.map(formatFeedbackRow);
   },
+
+  async listAllForDev(limit = 200) {
+    const safeLimit = Math.max(1, Math.min(500, Math.floor(Number(limit) || 200)));
+    const [rowsRes, summaryRes] = await Promise.all([
+      query(
+        `SELECT
+           sf.id,
+           sf.rating,
+           sf.message,
+           sf.created_at,
+           u.full_name AS author_name,
+           u.email AS author_email,
+           u.year_of_study,
+           u.branch,
+           u.college
+         FROM student_feedbacks sf
+         INNER JOIN users u ON u.id = sf.user_id
+         ORDER BY sf.created_at DESC
+         LIMIT $1`,
+        [safeLimit]
+      ),
+      query(
+        `SELECT
+           COUNT(*)::int AS total,
+           COUNT(*) FILTER (WHERE message IS NOT NULL AND char_length(trim(message)) >= 1)::int AS with_message,
+           COUNT(*) FILTER (WHERE message IS NULL OR char_length(trim(message)) = 0)::int AS rating_only,
+           COALESCE(ROUND(AVG(rating)::numeric, 1), 0)::float AS avg_rating
+         FROM student_feedbacks`
+      ),
+    ]);
+
+    const s = summaryRes.rows[0] || {};
+    return {
+      feedbacks: rowsRes.rows.map((row) => ({
+        ...formatFeedbackRow(row),
+        email: row.author_email || '',
+      })),
+      summary: {
+        total: Number(s.total || 0),
+        withMessage: Number(s.with_message || 0),
+        ratingOnly: Number(s.rating_only || 0),
+        avgRating: Number(s.avg_rating || 0),
+      },
+    };
+  },
 };
 
 export default StudentFeedbackModel;

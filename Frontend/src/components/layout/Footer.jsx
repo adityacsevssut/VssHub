@@ -238,7 +238,7 @@ export default function Footer({
                   }
                   className={linkClass}
                 >
-                  <span>Client Chat Workspace</span>
+                  <span>Client Workspace</span>
                   <ArrowUpRight className={arrowHoverClass} aria-hidden="true" />
                 </button>
               </li>
@@ -330,27 +330,9 @@ export default function Footer({
           </div>
         </div>
 
-        {/* Classic Student Feedback Card */}
-        <div className="mb-8 rounded-2xl border border-[#e3eeec] bg-white px-5 py-6 sm:px-8 sm:py-7 shadow-[0_12px_36px_-26px_rgba(31,79,77,0.28)]">
-          {hasFeedbackText ? (
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="space-y-1 min-w-0">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#2f7572]">
-                  Student Feedback
-                </p>
-                <h3 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
-                  You have already rated.
-                </h3>
-                <p className="text-xs sm:text-sm text-slate-600 line-clamp-2">
-                  &ldquo;{myFeedback.quote}&rdquo;
-                </p>
-              </div>
-              <span className="inline-flex self-start sm:self-center items-center gap-1.5 px-3.5 py-1.5 rounded-md border border-[#cde4e1] bg-[#ebf6f5] text-xs font-semibold text-[#1f4f4d] tabular-nums shrink-0">
-                <Star className="w-3.5 h-3.5 fill-[#1f4f4d] text-[#1f4f4d]" />
-                <span>{lockedRating}</span>
-              </span>
-            </div>
-          ) : (
+        {/* Classic Student Feedback Card — hidden once user has both rated and submitted feedback */}
+        {!(hasRated && hasFeedbackText) && (
+          <div className="mb-8 rounded-2xl border border-[#e3eeec] bg-white px-5 py-6 sm:px-8 sm:py-7 shadow-[0_12px_36px_-26px_rgba(31,79,77,0.28)]">
             <form onSubmit={handleFeedbackSubmit} className="space-y-5">
               {/* Clean Header Row: Title + Rating Bar */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#edf4f3]">
@@ -455,8 +437,8 @@ export default function Footer({
                 </div>
               </div>
             </form>
-          )}
-        </div>
+          </div>
+        )}
 
         {/* Bottom Baseline Bar */}
         <div className="pt-6 border-t border-[#e5eeee] flex flex-col lg:flex-row lg:items-center gap-4">

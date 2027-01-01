@@ -27,7 +27,7 @@ export const HOME_FAQS = [
     id: 'student-freelancer-accounts',
     question: 'Who can message freelancers or register a freelance profile?',
     answer:
-      'Only student accounts can submit hire requests and chat with freelancers in Freelancers Chat. Students who want to offer custom services can set up a freelancer profile inside Manage Your Account and manage incoming work from Client Chat.',
+      'Only student accounts can submit hire requests and chat with freelancers in Freelancers Chat. Students who want to offer custom services can set up a freelancer profile inside Manage Your Account and manage incoming work from Client Workspace.',
   },
   {
     id: 'pricing-vs-agencies',
