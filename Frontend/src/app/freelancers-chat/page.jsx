@@ -27,6 +27,9 @@ export default function FreelancersChatPage() {
     submitFreelancerRating,
     recordProjectDownloaded,
     deleteStudentChat,
+    terminateProjectChat,
+    markProjectThreadRead,
+    upsertProjectState,
     showToast,
   } = useFyvora();
 
@@ -77,6 +80,7 @@ export default function FreelancersChatPage() {
 
   return (
     <FreelancersChatView
+      currentUserId={currentUser?.id || ''}
       isFreelancerView={isFreelancerAccount}
       freelancerRequests={visibleFreelancerRequests}
       goBackHome={() => goBack('/')}
@@ -95,6 +99,9 @@ export default function FreelancersChatPage() {
       onSubmitFreelancerRating={submitFreelancerRating}
       onProjectZipDownloaded={recordProjectDownloaded}
       onDeleteStudentChat={deleteStudentChat}
+      onTerminateChat={terminateProjectChat}
+      onMarkThreadRead={markProjectThreadRead}
+      onProjectUpdated={upsertProjectState}
       showToast={showToast}
     />
   );

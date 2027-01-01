@@ -69,8 +69,16 @@ const mediaUploadPaths = new Set([
   `${env.API_PREFIX}/freelancers/me/student-id`,
   `${env.API_PREFIX}/products/dev/upload-image`,
 ]);
+const escapedApiPrefix = env.API_PREFIX.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const chatImageUploadRegex = new RegExp(
+  `^${escapedApiPrefix}/projects/[0-9a-f-]{36}/chat/image$`,
+  'i'
+);
 app.use((req, res, next) => {
-  if (req.method === 'POST' && mediaUploadPaths.has(req.path)) {
+  if (
+    req.method === 'POST' &&
+    (mediaUploadPaths.has(req.path) || chatImageUploadRegex.test(req.path))
+  ) {
     return mediaJsonParser(req, res, next);
   }
   return defaultJsonParser(req, res, next);

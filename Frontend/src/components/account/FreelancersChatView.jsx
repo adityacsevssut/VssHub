@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Ban,
   Check,
   CreditCard,
   Download,
@@ -20,7 +21,11 @@ import FinalCheckoutCard, {
   computeFinalCheckoutBreakdown,
 } from '@/components/account/FinalCheckoutCard';
 import RateFreelancerModal from '@/components/modals/RateFreelancerModal';
-import { triggerProjectZipDownload } from '@/utils/zipBuilder';
+import { apiRequest } from '@/lib/apiClient';
+import {
+  compressToZipPackage,
+  formatBytes,
+} from '@/utils/zipCompressor';
 
 function formatINR(value) {
   const num = Number(value);
@@ -93,6 +98,7 @@ function TimelineMilestone({
 }
 
 export default function FreelancersChatView({
+  currentUserId = '',
   isFreelancerView = false,
   freelancers = [],
   freelancerRequests,
@@ -111,6 +117,9 @@ export default function FreelancersChatView({
   onSubmitFreelancerRating,
   onProjectZipDownloaded,
   onDeleteStudentChat,
+  onTerminateChat,
+  onMarkThreadRead,
+  onProjectUpdated,
   showToast,
 }) {
   const effectiveRequests = Array.isArray(freelancerRequests)
@@ -229,7 +238,10 @@ export default function FreelancersChatView({
   const allPhasesDone = activeReq?.requestAccepted && completedPhases >= totalPhases;
   const isChatUnlocked = Boolean(activeReq?.requestAccepted);
   const [chatThreadId, setChatThreadId] = useState(null);
-  const [localMessagesByThread, setLocalMessagesByThread] = useState({});
+  const [uploadingZip, setUploadingZip] = useState(false);
+  const [zipStatusText, setZipStatusText] = useState('');
+  const [downloadingZip, setDownloadingZip] = useState(false);
+  const [completingBypass, setCompletingBypass] = useState(false);
 
   const chatTargetReq = useMemo(
     () =>
@@ -239,31 +251,109 @@ export default function FreelancersChatView({
     [effectiveRequests, chatThreadId]
   );
 
-  const activeChatMessages = chatTargetReq
-    ? localMessagesByThread[chatTargetReq.id] || []
-    : [];
+  const handleUploadZip = async (e) => {
+    const fileList = e.target.files;
+    if (!fileList || fileList.length === 0 || !activeReq) return;
+    const pickedFiles = Array.from(fileList);
+    e.target.value = '';
 
-  const handleSendLocalChatMessage = (targetId, msg) => {
-    if (!targetId) return;
-    setLocalMessagesByThread((prev) => ({
-      ...prev,
-      [targetId]: [...(prev[targetId] || []), msg],
-    }));
+    setUploadingZip(true);
+    setZipStatusText('Compressing ZIP archive...');
+    try {
+      const pkg = await compressToZipPackage(pickedFiles);
+      setZipStatusText(
+        `Uploading ${pkg.fileName} (${formatBytes(pkg.compressedSize)})...`
+      );
+
+      const signRes = await apiRequest(
+        `/projects/${encodeURIComponent(activeReq.id)}/zip/sign-upload`,
+        {
+          method: 'POST',
+          body: {
+            fileName: pkg.fileName,
+            sizeBytes: pkg.compressedSize,
+          },
+        }
+      );
+      const { signedUrl, storagePath, fileName, sizeBytes } = signRes?.data || {};
+      if (!signedUrl || !storagePath) {
+        throw new Error('Could not initialize ZIP upload.');
+      }
+
+      const putRes = await fetch(signedUrl, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/zip' },
+        body: pkg.blob,
+      });
+      if (!putRes.ok) {
+        throw new Error('ZIP upload failed. Please try again.');
+      }
+
+      const attachRes = await apiRequest(
+        `/projects/${encodeURIComponent(activeReq.id)}/zip`,
+        {
+          method: 'PATCH',
+          body: {
+            storagePath,
+            fileName: fileName || pkg.fileName,
+            sizeBytes: sizeBytes || pkg.compressedSize,
+          },
+        }
+      );
+      if (attachRes?.data?.project) {
+        onProjectUpdated?.(attachRes.data.project);
+      }
+      showToast?.(
+        pkg.savedPct > 0
+          ? `ZIP uploaded (${formatBytes(pkg.originalSize)} → ${formatBytes(pkg.compressedSize)}, -${pkg.savedPct}%)`
+          : attachRes?.message || `Deliverable uploaded: ${pkg.fileName}`
+      );
+    } catch (err) {
+      showToast?.(err?.message || 'Could not upload ZIP deliverable.');
+    } finally {
+      setUploadingZip(false);
+      setZipStatusText('');
+    }
   };
 
-  const handleUploadZip = (e) => {
-    const file = e.target.files?.[0];
-    if (!file || !activeReq) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      handleUpdateRequest(activeReq.id, {
-        zipFileName: file.name,
-        zipDataUrl: typeof reader.result === 'string' ? reader.result : '',
-      });
-      showToast(`Deliverable attached: ${file.name}`);
-    };
-    reader.readAsDataURL(file);
-    e.target.value = '';
+  const handleDownloadDeliverable = async (req) => {
+    if (!req?.id || downloadingZip) return;
+    if (!req.hasUploadedZip) {
+      showToast?.(
+        isFreelancerView
+          ? 'Please upload the project ZIP archive first.'
+          : 'Waiting for the freelancer to upload the deliverable ZIP.'
+      );
+      return;
+    }
+
+    setDownloadingZip(true);
+    try {
+      const res = await apiRequest(
+        `/projects/${encodeURIComponent(req.id)}/zip/download`
+      );
+      const downloadUrl = res?.data?.downloadUrl;
+      const fileName = res?.data?.fileName || req.zipFileName || 'project.zip';
+      if (!downloadUrl) {
+        throw new Error('Download link is unavailable right now.');
+      }
+      const a = document.createElement('a');
+      a.href = downloadUrl;
+      a.download = fileName;
+      a.rel = 'noopener noreferrer';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      showToast?.(
+        isFreelancerView
+          ? `Downloading ${fileName}`
+          : `Downloading ${fileName} — saved to My Projects`
+      );
+    } catch (err) {
+      showToast?.(err?.message || 'Could not download project ZIP.');
+    } finally {
+      setDownloadingZip(false);
+    }
   };
 
   return (
@@ -480,6 +570,11 @@ export default function FreelancersChatView({
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
                             <MessageCircle className="w-3.5 h-3.5 shrink-0" />
                             <span>Chat</span>
+                            {Number(req.unreadCount || 0) > 0 && (
+                              <span className="ml-0.5 px-1.5 min-w-[18px] h-[18px] rounded-full bg-emerald-400 text-[#0f2e2c] text-[10px] font-bold inline-flex items-center justify-center tabular-nums">
+                                {req.unreadCount > 99 ? '99+' : req.unreadCount}
+                              </span>
+                            )}
                           </>
                         ) : (
                           <>
@@ -621,40 +716,66 @@ export default function FreelancersChatView({
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      disabled={!isChatUnlocked}
-                      onClick={() => setChatThreadId(activeReq.id)}
-                      className={`w-full sm:w-auto h-10 px-5 rounded-md border text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2.5 transition-all shrink-0 sm:self-start ${
-                        isChatUnlocked
-                          ? 'bg-gradient-to-b from-[#26605d] to-[#1b4644] hover:from-[#215552] hover:to-[#163a38] border-[#163a38] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_2px_6px_-1px_rgba(22,58,56,0.32)] active:scale-[0.99] cursor-pointer'
-                          : 'bg-slate-50 border-slate-200 text-slate-400 cursor-not-allowed'
-                      }`}
-                    >
-                      {isChatUnlocked ? (
-                        <>
-                          <span className="relative flex h-2 w-2 shrink-0">
-                            {peerOnlineDetail && (
-                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-300 opacity-75" />
-                            )}
-                            <span
-                              className={`relative inline-flex rounded-full h-2 w-2 ${
-                                peerOnlineDetail ? 'bg-emerald-400' : 'bg-slate-300'
-                              }`}
-                            />
-                          </span>
-                          <MessageCircle className="w-4 h-4 shrink-0" />
-                          <span>
-                            Open Chat
-                          </span>
-                        </>
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0 sm:self-start w-full sm:w-auto">
+                      <button
+                        type="button"
+                        disabled={!isChatUnlocked}
+                        onClick={() => setChatThreadId(activeReq.id)}
+                        className={`w-full sm:w-auto h-10 px-5 rounded-md border text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2.5 transition-all shrink-0 ${
+                          isChatUnlocked
+                            ? 'bg-gradient-to-b from-[#26605d] to-[#1b4644] hover:from-[#215552] hover:to-[#163a38] border-[#163a38] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_2px_6px_-1px_rgba(22,58,56,0.32)] active:scale-[0.99] cursor-pointer'
+                            : 'bg-slate-50 border-slate-200 text-slate-400 cursor-not-allowed'
+                        }`}
+                      >
+                        {isChatUnlocked ? (
+                          <>
+                            <span className="relative flex h-2 w-2 shrink-0">
+                              {peerOnlineDetail && (
+                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-300 opacity-75" />
+                              )}
+                              <span
+                                className={`relative inline-flex rounded-full h-2 w-2 ${
+                                  peerOnlineDetail ? 'bg-emerald-400' : 'bg-slate-300'
+                                }`}
+                              />
+                            </span>
+                            <MessageCircle className="w-4 h-4 shrink-0" />
+                            <span>Open Chat</span>
+                          </>
+                        ) : (
+                          <>
+                            <Lock className="w-3.5 h-3.5 shrink-0" />
+                            <span>Chat Locked (Pending)</span>
+                          </>
+                        )}
+                      </button>
+
+                      {activeReq.chatTerminated ? (
+                        <span className="h-10 px-3.5 rounded-md border border-rose-200 bg-rose-50 text-rose-700 text-xs font-semibold inline-flex items-center justify-center gap-1.5 shrink-0">
+                          <Ban className="w-3.5 h-3.5" />
+                          <span>Chat Terminated</span>
+                        </span>
                       ) : (
-                        <>
-                          <Lock className="w-3.5 h-3.5 shrink-0" />
-                          <span>Chat Locked (Pending)</span>
-                        </>
+                        <button
+                          type="button"
+                          disabled={!activeReq.finalPaid}
+                          onClick={() => onTerminateChat?.(activeReq.id)}
+                          title={
+                            activeReq.finalPaid
+                              ? 'Terminate chat permanently for both sides'
+                              : 'Terminate Chat unlocks once the project is completed successfully'
+                          }
+                          className={`h-10 px-3.5 rounded-md border text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors shrink-0 ${
+                            activeReq.finalPaid
+                              ? 'border-rose-300 bg-white hover:bg-rose-50 text-rose-700 cursor-pointer'
+                              : 'border-slate-200 bg-slate-50 text-slate-400 cursor-not-allowed'
+                          }`}
+                        >
+                          <Ban className="w-3.5 h-3.5 shrink-0" />
+                          <span>Terminate Chat</span>
+                        </button>
                       )}
-                    </button>
+                    </div>
                   </div>
 
                   {activeReq.requirement && (
@@ -1068,7 +1189,7 @@ export default function FreelancersChatView({
                                 handleUpdateRequest(activeReq.id, {
                                   advanceEnabled: nextVal,
                                 });
-                                showToast(
+                                showToast?.(
                                   nextVal
                                     ? 'Advance payment enabled (unlocks after Phase 1)'
                                     : 'Advance payment disabled'
@@ -1105,10 +1226,8 @@ export default function FreelancersChatView({
                             {!activeReq.advanceEnabled
                               ? 'Skipped (Optional)'
                               : activeReq.advancePaid
-                                ? 'Paid · Razorpay Verification Ready'
-                                : completedPhases < 1
-                                  ? 'Awaiting Phase 1 & Client Payment'
-                                  : 'Pending Client Razorpay Payment'}
+                                ? 'Paid · Razorpay Verified'
+                                : 'Static Preview · Razorpay Pending'}
                           </span>
                         </div>
                       </div>
@@ -1353,18 +1472,58 @@ export default function FreelancersChatView({
                           </p>
                         </div>
                       ) : (
-                        <div className="pt-1 flex justify-center sm:justify-start">
-                          <FinalCheckoutCard
-                            studentName={activeReq.studentName || 'Fyvora Student'}
-                            projectTitle={activeReq.projectTitle}
-                            freelancerName={activeReq.freelancerName}
-                            totalPrice={totalPrice}
-                            deductedAdvance={deductedAdvance}
-                            onShowToast={showToast}
-                            onCheckout={(summary) =>
-                              handlePayFinal(activeReq.id, summary)
-                            }
-                          />
+                        <div className="rounded-md border border-[#cde4e1] bg-[#f4f8f7] p-4 space-y-3.5">
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div className="space-y-1">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded bg-white border border-[#cde4e1] text-[10px] font-semibold uppercase tracking-[0.06em] text-[#1f4f4d]">
+                                Payment Bypassed (Temporary)
+                              </span>
+                              <h4 className="text-sm font-bold text-slate-900">
+                                Ready to Complete &amp; Unlock Project ZIP
+                              </h4>
+                              <p className="text-xs text-slate-600 leading-relaxed max-w-md">
+                                {activeReq.hasUploadedZip
+                                  ? `Razorpay checkout is bypassed for now. Confirm below to mark this project completed and unlock "${activeReq.zipFileName}" for download.`
+                                  : `All phases are complete. Waiting for ${activeReq.freelancerName} to upload the deliverable ZIP archive before completing.`}
+                              </p>
+                            </div>
+                            <div className="text-right shrink-0">
+                              <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-500">
+                                Estimated Total
+                              </p>
+                              <p className="text-lg font-bold text-[#1f4f4d] tabular-nums">
+                                ₹{finalEstimate.total.toFixed(2)}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#d7e8e5]">
+                            <span className="text-[11px] text-slate-500">
+                              {activeReq.hasUploadedZip
+                                ? `Deliverable ready${activeReq.zipSizeBytes ? ` · ${formatBytes(activeReq.zipSizeBytes)}` : ''}`
+                                : 'Deliverable ZIP not uploaded yet'}
+                            </span>
+                            <button
+                              type="button"
+                              disabled={!activeReq.hasUploadedZip || completingBypass}
+                              onClick={async () => {
+                                setCompletingBypass(true);
+                                try {
+                                  await payRequestFinal?.(activeReq.id, finalEstimate);
+                                } finally {
+                                  setCompletingBypass(false);
+                                }
+                              }}
+                              className="h-10 px-5 rounded-md bg-[#1f4f4d] hover:bg-[#173d3b] border border-[#183d3b] disabled:opacity-45 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_1px_2px_rgba(15,23,42,0.16)] transition-colors cursor-pointer disabled:cursor-not-allowed"
+                            >
+                              <Check className="w-4 h-4" />
+                              <span>
+                                {completingBypass
+                                  ? 'Completing...'
+                                  : 'Complete & Unlock ZIP'}
+                              </span>
+                            </button>
+                          </div>
                         </div>
                       )}
                     </div>
@@ -1381,46 +1540,103 @@ export default function FreelancersChatView({
                       <div className="space-y-3">
                         <div className="rounded-md border border-slate-200 bg-slate-50 p-4 flex flex-wrap items-center justify-between gap-4">
                           <div className="flex items-center gap-3.5 min-w-0">
-                            <div className="w-10 h-10 rounded-md bg-white border border-slate-200 text-slate-600 flex items-center justify-center shrink-0">
-                              <Lock className="w-4 h-4" strokeWidth={2} />
+                            <div className="w-10 h-10 rounded-md bg-white border border-slate-200 text-[#1f4f4d] flex items-center justify-center shrink-0">
+                              {activeReq.hasUploadedZip ? (
+                                <FileArchive className="w-4 h-4" strokeWidth={2} />
+                              ) : (
+                                <Lock className="w-4 h-4 text-slate-500" strokeWidth={2} />
+                              )}
                             </div>
                             <div className="min-w-0">
-                              <p className="text-sm font-bold text-slate-800">
-                                Project Archive Locked
+                              <p className="text-sm font-bold text-slate-800 truncate">
+                                {activeReq.hasUploadedZip
+                                  ? activeReq.zipFileName
+                                  : 'Project Archive Not Ready'}
                               </p>
                               <p className="text-xs text-slate-500 mt-0.5">
-                                {isFreelancerView
-                                  ? 'Client download unlocks once backend Razorpay confirms final payment.'
-                                  : 'Complete your final payment above to unlock the project ZIP download.'}
+                                {activeReq.hasUploadedZip
+                                  ? `${activeReq.zipSizeBytes ? `${formatBytes(activeReq.zipSizeBytes)} · ` : ''}${
+                                      isFreelancerView
+                                        ? 'Uploaded & ready for client download once completed.'
+                                        : 'ZIP uploaded! Complete Step 5 above to unlock download.'
+                                    }`
+                                  : isFreelancerView
+                                    ? 'Upload a .zip (or multiple files to auto-zip, max 25 MB) before project completion.'
+                                    : 'Waiting for the freelancer to upload the project ZIP archive.'}
                               </p>
                             </div>
                           </div>
 
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white border border-slate-200 text-[11px] font-semibold uppercase tracking-[0.05em] text-slate-600 shrink-0">
-                            <Lock className="w-3 h-3 text-slate-500" strokeWidth={2} />
-                            <span>Locked</span>
+                          <span
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] font-semibold uppercase tracking-[0.05em] shrink-0 ${
+                              activeReq.hasUploadedZip
+                                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                                : 'bg-white border-slate-200 text-slate-600'
+                            }`}
+                          >
+                            {activeReq.hasUploadedZip ? (
+                              <>
+                                <Check className="w-3 h-3" strokeWidth={2.5} />
+                                <span>ZIP Ready</span>
+                              </>
+                            ) : (
+                              <>
+                                <Lock className="w-3 h-3 text-slate-500" strokeWidth={2} />
+                                <span>Locked</span>
+                              </>
+                            )}
                           </span>
                         </div>
 
-                        {isFreelancerView && (
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="text-xs text-slate-500">
-                              {activeReq.zipFileName
-                                ? `Attached file: ${activeReq.zipFileName}`
-                                : 'Default project archive will be packaged automatically unless you upload a custom ZIP.'}
+                        {isFreelancerView && activeReq.requestAccepted && (
+                          <div className="flex flex-wrap items-center justify-between gap-2.5">
+                            <span className="text-xs text-slate-500 truncate">
+                              {zipStatusText
+                                ? zipStatusText
+                                : activeReq.hasUploadedZip
+                                  ? `Stored privately: ${activeReq.zipFileName}${
+                                      activeReq.zipSizeBytes
+                                        ? ` (${formatBytes(activeReq.zipSizeBytes)})`
+                                        : ''
+                                    }`
+                                  : 'Select a .zip or multiple project files (auto-compressed, max 25 MB).'}
                             </span>
-                            <label className="h-9 px-3.5 rounded-md border border-slate-300 bg-white hover:border-[#1f4f4d] hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 cursor-pointer transition-colors">
-                              <FileArchive className="w-3.5 h-3.5 text-[#1f4f4d]" />
-                              <span>
-                                {activeReq.zipFileName ? 'Replace ZIP' : 'Attach Custom ZIP'}
-                              </span>
-                              <input
-                                type="file"
-                                accept=".zip,application/zip"
-                                onChange={handleUploadZip}
-                                className="sr-only"
-                              />
-                            </label>
+
+                            <div className="flex flex-wrap items-center gap-2 shrink-0">
+                              {activeReq.hasUploadedZip && (
+                                <button
+                                  type="button"
+                                  disabled={downloadingZip}
+                                  onClick={() => handleDownloadDeliverable(activeReq)}
+                                  className="h-9 px-3 rounded-md border border-slate-300 bg-white hover:border-[#1f4f4d] text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
+                                >
+                                  <Download className="w-3.5 h-3.5 text-[#1f4f4d]" />
+                                  <span>{downloadingZip ? 'Opening...' : 'Test Download'}</span>
+                                </button>
+                              )}
+
+                              <label
+                                className={`h-9 px-3.5 rounded-md border border-[#183d3b] bg-[#1f4f4d] hover:bg-[#173d3b] text-xs font-medium text-white inline-flex items-center gap-1.5 transition-colors ${
+                                  uploadingZip ? 'opacity-60 cursor-wait' : 'cursor-pointer'
+                                }`}
+                              >
+                                <FileArchive className="w-3.5 h-3.5" />
+                                <span>
+                                  {uploadingZip
+                                    ? 'Uploading...'
+                                    : activeReq.hasUploadedZip
+                                      ? 'Replace ZIP'
+                                      : 'Upload Project ZIP'}
+                                </span>
+                                <input
+                                  type="file"
+                                  multiple
+                                  disabled={uploadingZip}
+                                  onChange={handleUploadZip}
+                                  className="sr-only"
+                                />
+                              </label>
+                            </div>
                           </div>
                         )}
                       </div>
@@ -1434,28 +1650,37 @@ export default function FreelancersChatView({
                             </div>
                             <div className="min-w-0">
                               <p className="text-sm font-bold text-slate-900 truncate">
-                                {activeReq.zipFileName ||
-                                  `${activeReq.projectTitle
-                                    .toLowerCase()
-                                    .replace(/[^a-z0-9]+/g, '-')
-                                    .replace(/^-|-$/g, '') || 'fyvora-project'}.zip`}
+                                {activeReq.zipFileName || 'No ZIP Uploaded'}
                               </p>
                               <p className="text-xs text-slate-600 mt-0.5">
-                                {activeReq.zipDownloaded
-                                  ? 'Downloaded & saved to My Projects'
-                                  : 'Complete project archive · Verified final delivery'}
+                                {activeReq.hasUploadedZip
+                                  ? `${
+                                      activeReq.zipSizeBytes
+                                        ? `${formatBytes(activeReq.zipSizeBytes)} · `
+                                        : ''
+                                    }${
+                                      activeReq.zipDownloaded
+                                        ? 'Downloaded & saved to My Projects'
+                                        : 'Complete project archive · Ready to download'
+                                    }`
+                                  : 'Waiting for freelancer deliverable upload.'}
                               </p>
                             </div>
                           </div>
 
                           <div className="flex flex-wrap items-center gap-2 shrink-0">
                             {isFreelancerView && (
-                              <label className="h-9 px-3.5 rounded-md border border-slate-300 bg-white hover:border-[#1f4f4d] text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 cursor-pointer transition-colors">
+                              <label
+                                className={`h-9 px-3.5 rounded-md border border-slate-300 bg-white hover:border-[#1f4f4d] text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 transition-colors ${
+                                  uploadingZip ? 'opacity-60 cursor-wait' : 'cursor-pointer'
+                                }`}
+                              >
                                 <FileArchive className="w-3.5 h-3.5 text-[#1f4f4d]" />
-                                <span>Replace ZIP</span>
+                                <span>{uploadingZip ? 'Uploading...' : 'Replace ZIP'}</span>
                                 <input
                                   type="file"
-                                  accept=".zip,application/zip"
+                                  multiple
+                                  disabled={uploadingZip}
                                   onChange={handleUploadZip}
                                   className="sr-only"
                                 />
@@ -1464,18 +1689,9 @@ export default function FreelancersChatView({
 
                             <button
                               type="button"
-                              onClick={() => {
-                                triggerProjectZipDownload(activeReq);
-                                if (!isFreelancerView) {
-                                  onProjectZipDownloaded?.(activeReq);
-                                  showToast(
-                                    'Downloading your project ZIP — saved to My Projects'
-                                  );
-                                } else {
-                                  showToast('Downloading your project ZIP archive');
-                                }
-                              }}
-                              className="h-10 px-4 rounded-md bg-[#1f4f4d] hover:bg-[#173d3b] border border-[#183d3b] text-white text-xs sm:text-sm font-medium inline-flex items-center gap-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_1px_2px_rgba(15,23,42,0.16)] transition-colors cursor-pointer shrink-0"
+                              disabled={!activeReq.hasUploadedZip || downloadingZip}
+                              onClick={() => handleDownloadDeliverable(activeReq)}
+                              className="h-10 px-4 rounded-md bg-[#1f4f4d] hover:bg-[#173d3b] border border-[#183d3b] disabled:opacity-45 text-white text-xs sm:text-sm font-medium inline-flex items-center gap-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_1px_2px_rgba(15,23,42,0.16)] transition-colors cursor-pointer disabled:cursor-not-allowed shrink-0"
                             >
                               <Download className="w-4 h-4" />
                               <span>
@@ -1596,6 +1812,12 @@ export default function FreelancersChatView({
         isOpen={Boolean(chatTargetReq && chatTargetReq.requestAccepted)}
         onClose={() => setChatThreadId(null)}
         threadId={chatTargetReq?.id}
+        currentUserId={currentUserId}
+        peerUserId={
+          isFreelancerView
+            ? chatTargetReq?.studentId || ''
+            : chatTargetReq?.freelancerUserId || ''
+        }
         peerName={
           isFreelancerView
             ? chatTargetReq?.studentName || 'Client'
@@ -1608,11 +1830,6 @@ export default function FreelancersChatView({
               chatTargetReq?.freelancerAvatar ||
               ''
         }
-        peerRole={
-          isFreelancerView
-            ? 'Client'
-            : chatTargetReq?.freelancerRole || chatTargetReq?.freelancerDomain || ''
-        }
         peerLastSeen={
           isFreelancerView
             ? chatTargetReq?.studentLastSeen || ''
@@ -1623,10 +1840,12 @@ export default function FreelancersChatView({
             ? Boolean(chatTargetReq?.studentOnline)
             : Boolean(chatTargetReq?.freelancerOnline)
         }
-        projectTitle={chatTargetReq?.projectTitle || ''}
-        isFreelancerView={isFreelancerView}
-        messages={activeChatMessages}
-        onSendMessage={(msg) => handleSendLocalChatMessage(chatTargetReq?.id, msg)}
+        isProjectCompleted={Boolean(chatTargetReq?.finalPaid)}
+        isChatTerminated={Boolean(chatTargetReq?.chatTerminated)}
+        chatTerminatedByRole={chatTargetReq?.chatTerminatedByRole || null}
+        onTerminateChat={onTerminateChat}
+        onReadThread={onMarkThreadRead}
+        showToast={showToast}
       />
 
       <RateFreelancerModal

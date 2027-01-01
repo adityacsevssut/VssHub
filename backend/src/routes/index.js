@@ -8,6 +8,7 @@ import feedbackRoutes from './feedback.routes.js';
 import freelancersRoutes from './freelancers.routes.js';
 import healthRoutes from './health.routes.js';
 import productsRoutes from './products.routes.js';
+import projectsRoutes from './projects.routes.js';
 import statsRoutes from './stats.routes.js';
 import usersRoutes from './users.routes.js';
 
@@ -31,6 +32,7 @@ router.use('/colleges', collegesRoutes);
 router.use('/feedback', feedbackRoutes);
 router.use('/freelancers', freelancersRoutes);
 router.use('/products', productsRoutes);
+router.use('/projects', projectsRoutes);
 router.use('/stats', statsRoutes);
 router.use('/users', usersRoutes);
 

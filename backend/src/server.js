@@ -1,8 +1,14 @@
+import http from 'node:http';
 import app from './app.js';
 import { env } from './config/env.js';
 import { logger } from './config/logger.js';
 import { checkDatabaseHealth, closeDatabasePool } from './config/db.js';
 import { closeRedisConnection, getRedisClient, isRedisConfigured } from './config/redis.js';
+import { closeSocketServer, initSocketServer } from './services/socket.service.js';
+import {
+  startChatImageCleanupScheduler,
+  stopChatImageCleanupScheduler,
+} from './services/chatCleanup.service.js';
 
 let server = null;
 let isShuttingDown = false;
@@ -31,16 +37,25 @@ async function startServer() {
     logger.info('REDIS_URL not configured — running without Redis cache (direct PostgreSQL mode).');
   }
 
-  server = app.listen(env.PORT, env.HOST, () => {
-    logger.info(
-      {
-        host: env.HOST,
-        port: env.PORT,
-        apiPrefix: env.API_PREFIX,
-        corsOrigins: env.CORS_ORIGINS,
-      },
-      `FYVORA backend listening on http://${env.HOST}:${env.PORT}`
-    );
+  server = http.createServer(app);
+  initSocketServer(server);
+  if (dbStatus.status === 'connected') {
+    startChatImageCleanupScheduler();
+  }
+
+  await new Promise((resolve) => {
+    server.listen(env.PORT, env.HOST, () => {
+      logger.info(
+        {
+          host: env.HOST,
+          port: env.PORT,
+          apiPrefix: env.API_PREFIX,
+          corsOrigins: env.CORS_ORIGINS,
+        },
+        `FYVORA backend listening on http://${env.HOST}:${env.PORT}`
+      );
+      resolve();
+    });
   });
 
   // Protect against slowloris / hung sockets
@@ -60,6 +75,8 @@ async function shutdown(signal, exitCode = 0) {
   }, 10000);
   forceTimer.unref();
   try {
+    stopChatImageCleanupScheduler();
+    await closeSocketServer();
     if (server) {
       await new Promise((resolve) => server.close(resolve));
       logger.info('HTTP server closed');

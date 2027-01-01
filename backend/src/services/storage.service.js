@@ -611,3 +611,491 @@ export async function deletePrivateStudentIdObject(storagePath) {
     clearTimeout(timeout);
   }
 }
+
+export const MAX_CHAT_IMAGE_BYTES = 200 * 1024;
+export const MAX_CHAT_FILE_BYTES = 500 * 1024;
+
+const ALLOWED_CHAT_FILE_EXTS = new Set([
+  '.pdf',
+  '.zip',
+  '.rar',
+  '.doc',
+  '.docx',
+  '.ppt',
+  '.pptx',
+  '.xls',
+  '.xlsx',
+  '.txt',
+  '.csv',
+  '.json',
+]);
+
+const CHAT_EXT_MIME_MAP = Object.freeze({
+  '.pdf': 'application/pdf',
+  '.zip': 'application/zip',
+  '.rar': 'application/vnd.rar',
+  '.doc': 'application/msword',
+  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  '.ppt': 'application/vnd.ms-powerpoint',
+  '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  '.xls': 'application/vnd.ms-excel',
+  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  '.txt': 'text/plain',
+  '.csv': 'text/csv',
+  '.json': 'application/json',
+});
+
+function sanitizeChatFileName(rawName) {
+  const cleaned = String(rawName || '')
+    .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-')
+    .replace(/\.\.+/g, '.')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^\.+|\.+$/g, '')
+    .slice(0, 140);
+
+  if (!cleaned) {
+    throw new AppError('Invalid file name.', 400, 'INVALID_FILE_NAME');
+  }
+
+  const lastDot = cleaned.lastIndexOf('.');
+  if (lastDot <= 0 || lastDot === cleaned.length - 1) {
+    throw new AppError(
+      'File must include an allowed extension (PDF, ZIP, RAR, DOC/DOCX, PPT/PPTX, XLS/XLSX, TXT, CSV, JSON).',
+      400,
+      'INVALID_FILE_EXTENSION'
+    );
+  }
+
+  const ext = cleaned.slice(lastDot).toLowerCase();
+  if (!ALLOWED_CHAT_FILE_EXTS.has(ext)) {
+    throw new AppError(
+      'This file type is not allowed in chat. Allowed: PDF, ZIP, RAR, DOC/DOCX, PPT/PPTX, XLS/XLSX, TXT, CSV, JSON.',
+      400,
+      'INVALID_FILE_EXTENSION'
+    );
+  }
+
+  const base = cleaned
+    .slice(0, lastDot)
+    .replace(/[^a-zA-Z0-9._ -]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^[- ]+|[- ]+$/g, '')
+    .slice(0, 100) || 'attachment';
+
+  return {
+    safeFileName: `${base}${ext}`,
+    ext,
+    mimeType: CHAT_EXT_MIME_MAP[ext] || 'application/octet-stream',
+  };
+}
+
+/**
+ * Uploads a magic-byte-verified chat image into the private `fyvora-files` bucket.
+ */
+export async function uploadChatImage({ userId, projectId, dataUrl, fileName }) {
+  if (!isStorageConfigured()) {
+    throw new AppError(
+      'Image upload is temporarily under maintenance. Please try again shortly.',
+      503,
+      'STORAGE_NOT_CONFIGURED'
+    );
+  }
+
+  // Strictly less than 200 KB (199.999 KB max)
+  const { buffer, mimeType, ext } = parseImageDataUrl(dataUrl, MAX_CHAT_IMAGE_BYTES - 1);
+  const bucket = env.SUPABASE_PRIVATE_BUCKET;
+  const uniqueName = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}.${ext}`;
+  const storagePath = `chat/${projectId}/${userId}/${uniqueName}`;
+  const uploadUrl = `${env.SUPABASE_URL}/storage/v1/object/${encodeURIComponent(bucket)}/${storagePath}`;
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12000);
+  try {
+    const res = await fetch(uploadUrl, {
+      method: 'POST',
+      headers: buildStorageHeaders({
+        'Content-Type': mimeType,
+        'x-upsert': 'false',
+        'cache-control': '31536000',
+      }),
+      body: buffer,
+      signal: controller.signal,
+    });
+
+    if (!res.ok) {
+      const bodyText = await res.text().catch(() => '');
+      logger.error(
+        { status: res.status, bucket, body: bodyText.slice(0, 300) },
+        'Supabase Storage chat image upload failed'
+      );
+      throw new AppError(
+        'Could not upload image right now. Please try again shortly.',
+        502,
+        'STORAGE_UPLOAD_FAILED'
+      );
+    }
+  } finally {
+    clearTimeout(timeout);
+  }
+
+  const cleanLabel = String(fileName || `image.${ext}`)
+    .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 120) || `image.${ext}`;
+
+  const signedUrl = await createSignedChatAttachmentUrl({
+    storagePath,
+    fileName: cleanLabel,
+    expiresIn: 900,
+    download: false,
+  });
+
+  return {
+    kind: 'image',
+    storagePath,
+    name: cleanLabel,
+    sizeBytes: buffer.length,
+    mimeType,
+    url: signedUrl,
+  };
+}
+
+/**
+ * Generates a short-lived signed upload URL for a private chat file attachment (<= 15 MB).
+ */
+export async function createSignedChatFileUploadUrl({
+  userId,
+  projectId,
+  fileName,
+  sizeBytes,
+}) {
+  if (!isStorageConfigured()) {
+    throw new AppError(
+      'File upload is temporarily under maintenance. Please try again shortly.',
+      503,
+      'STORAGE_NOT_CONFIGURED'
+    );
+  }
+
+  const numericSize = Number(sizeBytes);
+  if (!Number.isFinite(numericSize) || numericSize <= 0 || numericSize > MAX_CHAT_FILE_BYTES) {
+    throw new AppError(
+      'Chat file must be between 1 byte and 500 KB.',
+      413,
+      'FILE_TOO_LARGE'
+    );
+  }
+
+  const { safeFileName, ext, mimeType } = sanitizeChatFileName(fileName);
+  const uniqueName = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${ext}`;
+  const storagePath = `chat/${projectId}/${userId}/${uniqueName}`;
+  const bucket = env.SUPABASE_PRIVATE_BUCKET;
+  const endpoint = `${env.SUPABASE_URL}/storage/v1/object/upload/sign/${encodeURIComponent(bucket)}/${storagePath}`;
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12000);
+  let res;
+  try {
+    res = await fetch(endpoint, {
+      method: 'POST',
+      headers: buildStorageHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({}),
+      signal: controller.signal,
+    });
+  } finally {
+    clearTimeout(timeout);
+  }
+
+  const payload = await res.json().catch(() => null);
+  const signedPath = payload?.url || payload?.signedURL || '';
+  if (!res.ok || !signedPath) {
+    logger.error(
+      { status: res.status, bucket, message: payload?.message || payload?.error },
+      'Failed to create signed chat file upload URL'
+    );
+    throw new AppError(
+      'Could not prepare file upload right now. Please try again shortly.',
+      502,
+      'STORAGE_SIGN_FAILED'
+    );
+  }
+
+  return {
+    signedUrl: resolveSupabaseStorageUrl(signedPath),
+    storagePath,
+    fileName: safeFileName,
+    sizeBytes: Math.round(numericSize),
+    mimeType,
+    maxBytes: MAX_CHAT_FILE_BYTES,
+  };
+}
+
+/**
+ * Generates a short-lived signed view/download URL for an authorized chat attachment.
+ */
+export async function createSignedChatAttachmentUrl({
+  storagePath,
+  fileName,
+  expiresIn = 900,
+  download = false,
+}) {
+  const cleanPath = String(storagePath || '').trim();
+  if (
+    !cleanPath ||
+    !cleanPath.startsWith('chat/') ||
+    cleanPath.includes('..') ||
+    !isStorageConfigured()
+  ) {
+    return '';
+  }
+
+  const bucket = env.SUPABASE_PRIVATE_BUCKET;
+  const endpoint = `${env.SUPABASE_URL}/storage/v1/object/sign/${encodeURIComponent(bucket)}/${cleanPath}`;
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
+  try {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: buildStorageHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ expiresIn }),
+      signal: controller.signal,
+    });
+    if (!res.ok) return '';
+    const payload = await res.json().catch(() => null);
+    const signedPath = payload?.signedURL || payload?.url || '';
+    if (!signedPath) return '';
+    const resolvedUrl = new URL(resolveSupabaseStorageUrl(signedPath));
+    if (download && fileName) {
+      resolvedUrl.searchParams.set('download', String(fileName).slice(0, 140));
+    }
+    return resolvedUrl.toString();
+  } catch (err) {
+    logger.warn({ err: err?.message }, 'Failed to sign chat attachment URL');
+    return '';
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+/**
+ * Generates a short-lived signed upload URL for a freelancer's deliverable ZIP (<= 25 MB).
+ */
+export async function createSignedProjectZipUploadUrl({
+  userId,
+  projectId,
+  fileName,
+  sizeBytes,
+}) {
+  if (!isStorageConfigured()) {
+    throw new AppError(
+      'ZIP upload is temporarily under maintenance. Please try again shortly.',
+      503,
+      'STORAGE_NOT_CONFIGURED'
+    );
+  }
+
+  const numericSize = Number(sizeBytes);
+  if (!Number.isFinite(numericSize) || numericSize <= 0 || numericSize > MAX_ZIP_BYTES) {
+    throw new AppError(
+      'ZIP file must be between 1 byte and 25 MB.',
+      413,
+      'ZIP_TOO_LARGE'
+    );
+  }
+
+  const safeFileName = sanitizeZipFileName(fileName);
+  const uniqueName = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}.zip`;
+  const storagePath = `project-zips/${projectId}/${userId}/${uniqueName}`;
+  const bucket = env.SUPABASE_PRIVATE_BUCKET;
+  const endpoint = `${env.SUPABASE_URL}/storage/v1/object/upload/sign/${encodeURIComponent(bucket)}/${storagePath}`;
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12000);
+  let res;
+  try {
+    res = await fetch(endpoint, {
+      method: 'POST',
+      headers: buildStorageHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({}),
+      signal: controller.signal,
+    });
+  } finally {
+    clearTimeout(timeout);
+  }
+
+  const payload = await res.json().catch(() => null);
+  const signedPath = payload?.url || payload?.signedURL || '';
+  if (!res.ok || !signedPath) {
+    logger.error(
+      { status: res.status, bucket, message: payload?.message || payload?.error },
+      'Failed to create signed project ZIP upload URL'
+    );
+    throw new AppError(
+      'Could not prepare ZIP upload right now. Please try again shortly.',
+      502,
+      'STORAGE_SIGN_FAILED'
+    );
+  }
+
+  return {
+    signedUrl: resolveSupabaseStorageUrl(signedPath),
+    storagePath,
+    fileName: safeFileName,
+    sizeBytes: Math.round(numericSize),
+    maxBytes: MAX_ZIP_BYTES,
+  };
+}
+
+/**
+ * Batch-deletes objects from the private `fyvora-files` bucket (used by 48h image expiry & chat termination).
+ */
+export async function deletePrivateStorageObjects(storagePaths = []) {
+  const cleanPaths = Array.from(
+    new Set(
+      (Array.isArray(storagePaths) ? storagePaths : [])
+        .map((p) => String(p || '').trim())
+        .filter((p) => p.startsWith('chat/') && !p.includes('..'))
+    )
+  );
+  if (cleanPaths.length === 0 || !isStorageConfigured()) {
+    return { deletedCount: 0, skipped: !isStorageConfigured() };
+  }
+
+  const bucket = env.SUPABASE_PRIVATE_BUCKET;
+  const batchDeleteUrl = `${env.SUPABASE_URL}/storage/v1/object/${encodeURIComponent(bucket)}`;
+  let deletedCount = 0;
+
+  for (let i = 0; i < cleanPaths.length; i += 100) {
+    const batch = cleanPaths.slice(i, i + 100);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12000);
+    try {
+      const res = await fetch(batchDeleteUrl, {
+        method: 'DELETE',
+        headers: buildStorageHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ prefixes: batch }),
+        signal: controller.signal,
+      });
+      if (res.ok) {
+        deletedCount += batch.length;
+      } else {
+        const bodyText = await res.text().catch(() => '');
+        logger.warn(
+          { status: res.status, count: batch.length, body: bodyText.slice(0, 200) },
+          'Batch private storage delete failed; falling back to single delete'
+        );
+        for (const p of batch) {
+          await deletePrivateStorageObject(p);
+          deletedCount += 1;
+        }
+      }
+    } catch (err) {
+      logger.warn({ err: err?.message }, 'Batch private storage delete error');
+      for (const p of batch) {
+        await deletePrivateStorageObject(p);
+        deletedCount += 1;
+      }
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  return { deletedCount, skipped: false };
+}
+
+/**
+ * Verifies the actual uploaded deliverable ZIP size in Supabase Storage (<= 25 MB).
+ * Deletes the object and throws 413 if a client spoofed `sizeBytes`.
+ */
+export async function verifyPrivateProjectZipSize(storagePath, maxBytes = MAX_ZIP_BYTES) {
+  const cleanPath = String(storagePath || '').trim();
+  if (!cleanPath || !cleanPath.startsWith('project-zips/') || cleanPath.includes('..')) {
+    throw new AppError('Invalid ZIP storage path.', 403, 'INVALID_ZIP_PATH');
+  }
+  if (!isStorageConfigured()) return null;
+
+  const bucket = env.SUPABASE_PRIVATE_BUCKET;
+  const infoUrl = `${env.SUPABASE_URL}/storage/v1/object/info/${encodeURIComponent(bucket)}/${cleanPath}`;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
+  try {
+    const res = await fetch(infoUrl, {
+      method: 'GET',
+      headers: buildStorageHeaders(),
+      signal: controller.signal,
+    });
+    if (!res.ok) {
+      throw new AppError(
+        'Uploaded ZIP could not be verified in storage. Please upload again.',
+        400,
+        'ZIP_NOT_UPLOADED'
+      );
+    }
+    const meta = await res.json().catch(() => null);
+    const actualSize = Number(meta?.size ?? meta?.metadata?.size ?? 0);
+    if (actualSize <= 0) {
+      throw new AppError('Uploaded ZIP file is empty.', 400, 'EMPTY_ZIP');
+    }
+    if (actualSize > maxBytes) {
+      await deletePrivateStorageObject(cleanPath).catch(() => {});
+      throw new AppError(
+        `Uploaded ZIP exceeds the ${Math.round(maxBytes / (1024 * 1024))} MB limit and was removed.`,
+        413,
+        'ZIP_TOO_LARGE'
+      );
+    }
+    return actualSize;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+/**
+ * Verifies the actual uploaded object size in Supabase Storage so clients cannot bypass
+ * the 500 KB limit by spoofing `sizeBytes` when requesting a signed upload URL.
+ */
+export async function verifyPrivateChatFileSize(storagePath, maxBytes = MAX_CHAT_FILE_BYTES) {
+  const cleanPath = String(storagePath || '').trim();
+  if (!cleanPath || !cleanPath.startsWith('chat/') || cleanPath.includes('..')) {
+    throw new AppError('Invalid attachment storage path.', 403, 'INVALID_ATTACHMENT_PATH');
+  }
+  if (!isStorageConfigured()) return null;
+
+  const bucket = env.SUPABASE_PRIVATE_BUCKET;
+  const infoUrl = `${env.SUPABASE_URL}/storage/v1/object/info/${encodeURIComponent(bucket)}/${cleanPath}`;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
+  try {
+    const res = await fetch(infoUrl, {
+      method: 'GET',
+      headers: buildStorageHeaders(),
+      signal: controller.signal,
+    });
+    if (!res.ok) {
+      throw new AppError(
+        'Uploaded attachment could not be verified. Please upload again.',
+        400,
+        'ATTACHMENT_NOT_UPLOADED'
+      );
+    }
+    const meta = await res.json().catch(() => null);
+    const actualSize = Number(meta?.size ?? meta?.metadata?.size ?? 0);
+    if (actualSize <= 0) {
+      throw new AppError('Uploaded attachment is empty.', 400, 'EMPTY_ATTACHMENT');
+    }
+    if (actualSize > maxBytes) {
+      await deletePrivateStorageObject(cleanPath).catch(() => {});
+      throw new AppError(
+        `Uploaded file exceeds the ${Math.round(maxBytes / 1024)} KB limit and was removed.`,
+        413,
+        'FILE_TOO_LARGE'
+      );
+    }
+    return actualSize;
+  } finally {
+    clearTimeout(timeout);
+  }
+}

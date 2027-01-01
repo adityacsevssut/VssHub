@@ -46,6 +46,7 @@ import {
   saveRegisteredUserRecord,
 } from '@/lib/storage';
 import { apiRequest } from '@/lib/apiClient';
+import { connectSocket, disconnectSocket } from '@/lib/socketClient';
 import { getProductUrl } from '@/lib/catalogService';
 import { startSupabaseGoogleLogin } from '@/lib/supabaseAuth';
 import {
@@ -57,7 +58,10 @@ import {
   getFreelancerDomainOption,
   parseHostelInfo,
 } from '@/utils/freelancer';
-import { triggerProductZipDownload } from '@/utils/zipBuilder';
+import {
+  triggerProductZipDownload,
+  triggerProjectZipDownload,
+} from '@/utils/zipBuilder';
 
 const FyvoraContext = createContext(null);
 
@@ -263,10 +267,12 @@ export function FyvoraProvider({ children }) {
   }, [toastState]);
 
   const clearActiveUserSessionState = () => {
+    disconnectSocket();
     setCurrentUser(null);
     saveJsonStorage('fyvora_current_user', null);
     setCart([]);
     setLibraryItems([]);
+    setFreelancerRequests([]);
     setWishlistedProducts({});
     setWishlistItems([]);
     saveJsonStorage('fyvora_wishlist', {});
@@ -463,11 +469,11 @@ export function FyvoraProvider({ children }) {
       setReviews(combined);
     });
 
-    const storedRequests = loadJsonStorage('fyvora_freelancer_requests', []);
-    if (Array.isArray(storedRequests)) {
-      setFreelancerRequests(
-        storedRequests.filter((r) => r && r.freelancerId !== 'test-f1')
-      );
+    // Clean up legacy local-only project requests so live PostgreSQL records are the single source of truth
+    try {
+      window.localStorage.removeItem('fyvora_freelancer_requests');
+    } catch {
+      // Ignore storage errors
     }
 
     const storedMyProjects = loadJsonStorage('fyvora_my_projects_by_user', {});
@@ -549,6 +555,7 @@ export function FyvoraProvider({ children }) {
       cancelled = true;
     };
   }, [currentUser?.id, currentUser?.authSource]);
+
   // Hydrate persisted wishlist strictly from PostgreSQL for the authenticated user (never merge anonymous/other-user items)
   useEffect(() => {
     if (!currentUser || currentUser.authSource !== 'backend' || currentUser.role === 'ambassador') {
@@ -585,6 +592,7 @@ export function FyvoraProvider({ children }) {
       cancelled = true;
     };
   }, [currentUser?.id, currentUser?.authSource]);
+
 
   // Hydrate authenticated user's submitted freelancer ratings, product ratings & Fyvora feedback from PostgreSQL
   useEffect(() => {
@@ -643,6 +651,7 @@ export function FyvoraProvider({ children }) {
       cancelled = true;
     };
   }, [currentUser?.id, currentUser?.authSource]);
+
 
   const submitFreelancerRating = async ({ freelancerId, projectRef, rating, reviewText }) => {
     if (!currentUser || currentUser.authSource !== 'backend') {
@@ -956,6 +965,155 @@ export function FyvoraProvider({ children }) {
       cancelled = true;
     };
   }, [currentUser?.id, currentUser?.authSource]);
+
+  const upsertProjectState = useCallback((project) => {
+    if (!project?.id) return;
+    setFreelancerRequests((prev) => {
+      const idx = prev.findIndex((item) => item.id === project.id);
+      if (idx >= 0) {
+        const next = [...prev];
+        next[idx] = {
+          ...prev[idx],
+          ...project,
+          unreadCount:
+            project.unreadCount !== undefined
+              ? project.unreadCount
+              : prev[idx].unreadCount || 0,
+        };
+        return next;
+      }
+      return [project, ...prev];
+    });
+  }, []);
+
+  const markProjectThreadRead = useCallback((projectId) => {
+    if (!projectId) return;
+    setFreelancerRequests((prev) =>
+      prev.map((item) =>
+        item.id === projectId ? { ...item, unreadCount: 0 } : item
+      )
+    );
+  }, []);
+
+  // Hydrate project requests, delivered/received projects & connect Socket.io for live updates and presence
+  useEffect(() => {
+    if (
+      !currentUser ||
+      currentUser.authSource !== 'backend' ||
+      currentUser.role === 'ambassador'
+    ) {
+      disconnectSocket();
+      if (!currentUser) {
+        setFreelancerRequests([]);
+      }
+      return undefined;
+    }
+
+    let cancelled = false;
+    apiRequest('/projects')
+      .then((res) => {
+        if (cancelled) return;
+        const rows = Array.isArray(res?.data?.requests)
+          ? res.data.requests
+          : [];
+        setFreelancerRequests(rows);
+      })
+      .catch(() => {
+        if (!cancelled) setFreelancerRequests([]);
+      });
+
+    const sock = connectSocket();
+    if (!sock) {
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const onProjectUpdated = (payload) => {
+      const updated = payload?.project;
+      if (!updated?.id) return;
+      upsertProjectState(updated);
+    };
+
+    const onPresenceUpdate = (payload) => {
+      if (!payload?.userId) return;
+      const { userId, isOnline, lastSeenAt } = payload;
+      setFreelancerRequests((prev) =>
+        prev.map((item) => {
+          let changed = false;
+          let next = item;
+          if (item.studentId === userId) {
+            next = {
+              ...next,
+              studentOnline: Boolean(isOnline),
+              studentLastSeen: lastSeenAt || next.studentLastSeen || '',
+            };
+            changed = true;
+          }
+          if (item.freelancerUserId === userId) {
+            next = {
+              ...next,
+              freelancerOnline: Boolean(isOnline),
+              freelancerLastSeen: lastSeenAt || next.freelancerLastSeen || '',
+            };
+            changed = true;
+          }
+          return changed ? next : item;
+        })
+      );
+    };
+
+    const onThreadNotify = (payload) => {
+      if (!payload?.projectId) return;
+      const isFromSelf = payload.senderId && payload.senderId === currentUser.id;
+      setFreelancerRequests((prev) =>
+        prev.map((item) => {
+          if (item.id !== payload.projectId) return item;
+          return {
+            ...item,
+            lastMessage: payload.lastMessage || item.lastMessage || null,
+            unreadCount: isFromSelf
+              ? item.unreadCount || 0
+              : Number(item.unreadCount || 0) + 1,
+          };
+        })
+      );
+    };
+
+    const onChatTerminated = (payload) => {
+      if (!payload?.projectId) return;
+      setFreelancerRequests((prev) =>
+        prev.map((item) =>
+          item.id === payload.projectId
+            ? {
+                ...item,
+                chatTerminated: true,
+                chatTerminatedAt: payload.chatTerminatedAt || new Date().toISOString(),
+                chatTerminatedByRole: payload.chatTerminatedByRole || null,
+              }
+            : item
+        )
+      );
+    };
+
+    sock.on('project:updated', onProjectUpdated);
+    sock.on('presence:update', onPresenceUpdate);
+    sock.on('thread:notify', onThreadNotify);
+    sock.on('chat:terminated', onChatTerminated);
+
+    return () => {
+      cancelled = true;
+      sock.off('project:updated', onProjectUpdated);
+      sock.off('presence:update', onPresenceUpdate);
+      sock.off('thread:notify', onThreadNotify);
+      sock.off('chat:terminated', onChatTerminated);
+    };
+  }, [
+    currentUser?.id,
+    currentUser?.authSource,
+    currentUser?.role,
+    upsertProjectState,
+  ]);
 
   // Persist cart locally only for non-backend sessions (backend users sync directly with PostgreSQL)
   useEffect(() => {
@@ -1893,7 +2051,24 @@ export function FyvoraProvider({ children }) {
     upsertProjectForStudent({ ...req, zipDownloaded: true, zipDownloadedAt: nowIso });
   };
 
-  const deleteStudentChat = (reqId) => {
+  const deleteStudentChat = async (reqId) => {
+    if (!currentUser || !reqId) return;
+    if (currentUser.authSource === 'backend') {
+      try {
+        const res = await apiRequest(`/projects/${encodeURIComponent(reqId)}/chat`, {
+          method: 'DELETE',
+        });
+        setFreelancerRequests((prev) =>
+          prev.map((item) =>
+            item.id === reqId ? { ...item, deletedByStudent: true } : item
+          )
+        );
+        showToast(res?.message || 'Chat deleted — project saved in My Projects');
+      } catch (err) {
+        showToast(err?.message || 'Could not delete chat right now.');
+      }
+      return;
+    }
     const email = getActiveEmail();
     if (!email) return;
     const target = freelancerRequests.find((r) => r.id === reqId);
@@ -1911,12 +2086,68 @@ export function FyvoraProvider({ children }) {
     showToast('Chat deleted — project saved in My Projects');
   };
 
+  const terminateProjectChat = async (reqId) => {
+    if (!currentUser || !reqId) return false;
+    if (currentUser.authSource !== 'backend') {
+      showToast('Please sign in to terminate this chat.');
+      return false;
+    }
+    try {
+      const res = await apiRequest(
+        `/projects/${encodeURIComponent(reqId)}/chat/terminate`,
+        { method: 'POST' }
+      );
+      if (res?.data?.project) {
+        upsertProjectState(res.data.project);
+      } else {
+        setFreelancerRequests((prev) =>
+          prev.map((item) =>
+            item.id === reqId
+              ? { ...item, chatTerminated: true, chatTerminatedAt: new Date().toISOString() }
+              : item
+          )
+        );
+      }
+      showToast(res?.message || 'Chat terminated and private chat files cleaned up.');
+      return true;
+    } catch (err) {
+      showToast(err?.message || 'Could not terminate chat right now.');
+      return false;
+    }
+  };
+
+  const downloadProjectZip = async (project) => {
+    if (!project?.id) return;
+    if (currentUser?.authSource === 'backend') {
+      if (!project.hasUploadedZip) {
+        showToast('The freelancer has not uploaded the deliverable ZIP yet.');
+        return;
+      }
+      try {
+        const res = await apiRequest(
+          `/projects/${encodeURIComponent(project.id)}/zip/download`
+        );
+        const downloadUrl = res?.data?.downloadUrl;
+        const fileName = res?.data?.fileName || project.zipFileName || 'project.zip';
+        if (downloadUrl) {
+          triggerDirectZipUrlDownload(downloadUrl, fileName);
+          showToast(`Downloading ${fileName}`);
+          return;
+        }
+        showToast('Could not generate ZIP download link. Please try again.');
+      } catch (err) {
+        showToast(err?.message || 'Could not download project ZIP.');
+      }
+      return;
+    }
+    triggerProjectZipDownload(project);
+    showToast('Downloading your project ZIP archive');
+  };
+
   const updateRequestsList = (updater) => {
-    setFreelancerRequests((prev) => {
-      const next = typeof updater === 'function' ? updater(prev) : updater;
-      saveJsonStorage('fyvora_freelancer_requests', next);
-      return next;
-    });
+    setFreelancerRequests((prev) =>
+      typeof updater === 'function' ? updater(prev) : updater
+    );
   };
 
   const FREELANCER_CHAT_BLOCKED_MSG =
@@ -1938,7 +2169,7 @@ export function FyvoraProvider({ children }) {
     setSelectedFreelancer(freelancer);
   };
 
-  const handleSendHire = (e) => {
+  const handleSendHire = async (e) => {
     e.preventDefault();
     if (!selectedFreelancer) return;
     if (!currentUser) {
@@ -1954,279 +2185,195 @@ export function FyvoraProvider({ children }) {
       return;
     }
 
-    const baseCost = Number(
-      String(
-        selectedFreelancer.lowestProjectCost ?? selectedFreelancer.price ?? '149'
-      ).replace(/\D/g, '') || 149
-    );
     const cleanedTitle =
       hireTitle.trim() ||
       `${selectedFreelancer.domain || selectedFreelancer.role} Project`;
-    const newReq = {
-      id: `req-${Date.now()}`,
-      freelancerId: selectedFreelancer.id,
-      freelancerOwnerEmail: selectedFreelancer.ownerEmail || '',
-      freelancerName: selectedFreelancer.name,
-      freelancerAvatar: selectedFreelancer.avatar || '',
-      freelancerRole: selectedFreelancer.role,
-      freelancerDomain: selectedFreelancer.domain || selectedFreelancer.role,
-      freelancerCollege:
-        selectedFreelancer.college ||
-        parseHostelInfo(selectedFreelancer.hostel).hall,
-      freelancerBranch: selectedFreelancer.branch,
-      telegramUrl: selectedFreelancer.telegramUrl || '',
-      linkedinUrl: selectedFreelancer.linkedinUrl || '',
-      studentEmail: (currentUser.email || '').toLowerCase(),
-      studentName: currentUser.name || 'User',
-      studentAvatar: currentUser.avatar || currentUser.freelancerProfile?.avatarUrl || '',
-      projectTitle: cleanedTitle,
-      requirement: hireMessage.trim(),
-      createdAt: new Date().toLocaleDateString('en-IN', {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-      }),
-      requestAccepted: false,
-      startingPrice: baseCost,
-      totalPrice: baseCost,
-      totalPhases: 2,
-      completedPhases: 0,
-      advanceEnabled: false,
-      advanceAmount: Math.round(baseCost * 0.4),
-      advancePaid: false,
-      advancePaidAmount: 0,
-      advanceVerificationStatus: 'not_paid',
-      finalPaid: false,
-      finalVerificationStatus: 'not_paid',
-      zipFileName: '',
-      zipDataUrl: '',
-    };
+    const cleanedRequirement = hireMessage.trim();
 
-    updateRequestsList((prev) => [newReq, ...prev]);
-    showToast(
-      `Request sent to ${selectedFreelancer.name}. Open Freelancers (Chat) in your account menu.`
-    );
+    if (currentUser.authSource === 'backend') {
+      try {
+        const res = await apiRequest('/projects', {
+          method: 'POST',
+          body: {
+            freelancerId: selectedFreelancer.id,
+            projectTitle: cleanedTitle,
+            requirement: cleanedRequirement,
+          },
+        });
+        const createdProject = res?.data?.project;
+        if (createdProject) {
+          upsertProjectState(createdProject);
+        }
+        showToast(
+          res?.message ||
+            `Request sent to ${selectedFreelancer.name}. Open Freelancers (Chat) in your account menu.`
+        );
+        setSelectedFreelancer(null);
+        setHireTitle('');
+        setHireMessage('');
+      } catch (err) {
+        showToast(
+          err?.message || 'Could not send project request right now. Please try again.'
+        );
+      }
+      return;
+    }
+
+    showToast('Please sign in with your Fyvora account to send a project request.');
     setSelectedFreelancer(null);
-    setHireTitle('');
-    setHireMessage('');
   };
 
   const getActiveEmail = () => (currentUser?.email || '').trim().toLowerCase();
 
   const isOwnedByFreelancer = (req, email) =>
-    Boolean(email && req.freelancerOwnerEmail && req.freelancerOwnerEmail === email);
+    Boolean(
+      (currentUser?.id && req?.freelancerUserId === currentUser.id) ||
+        (email && req?.freelancerOwnerEmail && req.freelancerOwnerEmail === email)
+    );
 
   const isOwnedByStudent = (req, email) =>
-    Boolean(email && req.studentEmail && req.studentEmail === email);
+    Boolean(
+      (currentUser?.id && req?.studentId === currentUser.id) ||
+        (email && req?.studentEmail && req.studentEmail === email)
+    );
 
-  const acceptFreelancerRequest = (
+  const acceptFreelancerRequest = async (
     reqId,
     { totalPrice, totalPhases, advanceEnabled } = {}
   ) => {
-    const email = getActiveEmail();
-    if (!currentUser || !email) {
+    if (!currentUser) {
       showToast('Please log in first to manage project requests');
       openLoginPage('login');
       return;
     }
-    updateRequestsList((prev) =>
-      prev.map((req) => {
-        if (req.id !== reqId || !isOwnedByFreelancer(req, email)) return req;
-        const resolvedPrice = Math.max(
-          1,
-          Number(totalPrice ?? req.totalPrice) || 149
-        );
-        const resolvedPhases = Math.min(
-          5,
-          Math.max(1, Number(totalPhases ?? req.totalPhases) || 2)
-        );
-        return {
-          ...req,
-          requestAccepted: true,
-          totalPrice: resolvedPrice,
-          totalPhases: resolvedPhases,
-          advanceEnabled:
-            typeof advanceEnabled === 'boolean'
-              ? advanceEnabled
-              : req.advanceEnabled,
-        };
-      })
-    );
-    showToast('Project request accepted — communication & phases unlocked');
+    try {
+      const res = await apiRequest(
+        `/projects/${encodeURIComponent(reqId)}/accept`,
+        {
+          method: 'POST',
+          body: {
+            totalPrice: Math.max(1, Math.round(Number(totalPrice) || 149)),
+            totalPhases: Math.min(5, Math.max(1, Math.round(Number(totalPhases) || 2))),
+            advanceEnabled: Boolean(advanceEnabled),
+          },
+        }
+      );
+      if (res?.data?.project) {
+        upsertProjectState(res.data.project);
+      }
+      showToast(
+        res?.message || 'Project request accepted — communication & phases unlocked'
+      );
+    } catch (err) {
+      showToast(err?.message || 'Could not accept project request.');
+    }
   };
 
-  const updateFreelancerRequest = (reqId, patch) => {
-    const email = getActiveEmail();
-    if (!currentUser || !email) {
+  const updateFreelancerRequest = async (reqId, patch = {}) => {
+    if (!currentUser) {
       showToast('Please log in first to update project requests');
       openLoginPage('login');
       return;
     }
-    updateRequestsList((prev) =>
-      prev.map((req) => {
-        if (req.id !== reqId) return req;
-        if (!isOwnedByFreelancer(req, email) && !isOwnedByStudent(req, email)) {
-          return req;
+    const payload = {};
+    if (patch.totalPrice !== undefined) {
+      payload.totalPrice = Math.max(1, Math.round(Number(patch.totalPrice) || 149));
+    }
+    if (patch.totalPhases !== undefined) {
+      payload.totalPhases = Math.min(
+        5,
+        Math.max(1, Math.round(Number(patch.totalPhases) || 2))
+      );
+    }
+    if (typeof patch.advanceEnabled === 'boolean') {
+      payload.advanceEnabled = patch.advanceEnabled;
+    }
+    if (Object.keys(payload).length === 0) return;
+
+    try {
+      const res = await apiRequest(
+        `/projects/${encodeURIComponent(reqId)}/terms`,
+        {
+          method: 'PATCH',
+          body: payload,
         }
-        return { ...req, ...patch };
-      })
-    );
+      );
+      if (res?.data?.project) {
+        upsertProjectState(res.data.project);
+      }
+    } catch (err) {
+      showToast(err?.message || 'Could not update project terms.');
+    }
   };
 
-  const completeNextRequestPhase = (reqId) => {
-    const email = getActiveEmail();
-    if (!currentUser || !email) {
+  const completeNextRequestPhase = async (reqId) => {
+    if (!currentUser) {
       showToast('Please log in first to update project milestones');
       openLoginPage('login');
       return;
     }
-    updateRequestsList((prev) =>
-      prev.map((req) => {
-        if (
-          req.id !== reqId ||
-          !req.requestAccepted ||
-          !isOwnedByFreelancer(req, email)
-        ) {
-          return req;
+    try {
+      const res = await apiRequest(
+        `/projects/${encodeURIComponent(reqId)}/phases/complete`,
+        {
+          method: 'POST',
         }
-        const nextCompleted = Math.min(
-          req.totalPhases,
-          (req.completedPhases || 0) + 1
-        );
-        return { ...req, completedPhases: nextCompleted };
-      })
-    );
-    showToast('Project milestone updated');
+      );
+      if (res?.data?.project) {
+        upsertProjectState(res.data.project);
+      }
+      showToast(res?.message || 'Project milestone updated');
+    } catch (err) {
+      showToast(err?.message || 'Could not update milestone right now.');
+    }
   };
 
-  const addRequestChatNote = (reqId, text, senderRole = 'student') => {
-    const email = getActiveEmail();
-    if (!currentUser || !email) {
+  const addRequestChatNote = async (reqId, text) => {
+    if (!currentUser) {
       showToast('Please log in first to send messages');
       openLoginPage('login');
       return;
     }
     const clean = String(text || '').trim();
     if (!clean) return;
-    updateRequestsList((prev) =>
-      prev.map((req) => {
-        if (
-          req.id !== reqId ||
-          !req.requestAccepted ||
-          (!isOwnedByFreelancer(req, email) && !isOwnedByStudent(req, email))
-        ) {
-          return req;
-        }
-        const note = {
-          id: `msg-${Date.now()}`,
-          sender: senderRole,
-          senderName:
-            senderRole === 'freelancer'
-              ? req.freelancerName
-              : currentUser?.name || req.studentName,
-          text: clean,
-          time: new Date().toLocaleTimeString('en-IN', {
-            hour: '2-digit',
-            minute: '2-digit',
-          }),
-        };
-        return { ...req, messages: [...(req.messages || []), note] };
-      })
-    );
-  };
-
-  const payRequestAdvance = (reqId, rawAmount) => {
-    const email = getActiveEmail();
-    if (!currentUser || !email) {
-      showToast('Please log in first to make a payment');
-      openLoginPage('login');
-      return;
-    }
-    let paidAmount = 0;
-    updateRequestsList((prev) =>
-      prev.map((req) => {
-        if (
-          req.id !== reqId ||
-          !isOwnedByStudent(req, email) ||
-          !req.requestAccepted ||
-          !req.advanceEnabled ||
-          req.completedPhases < 1 ||
-          req.advancePaid ||
-          req.finalPaid
-        ) {
-          return req;
-        }
-        const maxAllowed = Math.max(1, Number(req.totalPrice) || 1);
-        const parsed = Number(rawAmount);
-        if (!Number.isFinite(parsed) || parsed <= 0) return req;
-        paidAmount = Math.min(maxAllowed, Math.round(parsed));
-        return {
-          ...req,
-          advancePaid: true,
-          advancePaidAmount: paidAmount,
-          advanceVerificationStatus: 'pending_razorpay_backend',
-        };
-      })
-    );
-    if (paidAmount > 0) {
-      showToast(
-        `Advance of ₹${paidAmount} paid — deducted from final payment`
-      );
+    try {
+      await apiRequest(`/projects/${encodeURIComponent(reqId)}/messages`, {
+        method: 'POST',
+        body: { text: clean },
+      });
+    } catch (err) {
+      showToast(err?.message || 'Could not send message.');
     }
   };
 
-  const payRequestFinal = (reqId, checkoutSummary = null) => {
-    const email = getActiveEmail();
-    if (!currentUser || !email) {
-      showToast('Please log in first to complete payment');
-      openLoginPage('login');
-      return;
-    }
-    let paidFinal = null;
-    updateRequestsList((prev) =>
-      prev.map((req) => {
-        if (
-          req.id !== reqId ||
-          !isOwnedByStudent(req, email) ||
-          !req.requestAccepted ||
-          req.completedPhases < req.totalPhases ||
-          req.finalPaid
-        ) {
-          return req;
-        }
-        const deducted = req.advancePaid ? Number(req.advancePaidAmount) || 0 : 0;
-        const baseSubtotal = Math.max(
-          0,
-          (Number(req.totalPrice) || 0) - deducted
-        );
-        const subtotal = Number(checkoutSummary?.subtotal ?? baseSubtotal);
-        const platformFee = Number(
-          checkoutSummary?.platformFee ??
-            (subtotal > 0 ? Math.max(5, Math.round(subtotal * 0.05)) : 0)
-        );
-        const tax = Number(
-          checkoutSummary?.tax ??
-            (subtotal > 0 ? Math.round((subtotal + platformFee) * 0.18) : 0)
-        );
-        const finalTotal = Number(
-          checkoutSummary?.total ?? subtotal + platformFee + tax
-        );
-        paidFinal = finalTotal;
-        return {
-          ...req,
-          finalPaid: true,
-          finalSubtotal: subtotal,
-          finalPlatformFee: platformFee,
-          finalTax: tax,
-          finalPaidTotal: finalTotal,
-          finalVerificationStatus: 'pending_razorpay_backend',
-        };
-      })
+  // TEMPORARY: Payment flow bypassed so real ZIP upload/download & My Projects flow can be tested.
+  // Replace payRequestFinal with Razorpay order + HMAC verification before accepting real payments.
+  const payRequestAdvance = () => {
+    showToast(
+      'Advance payment is bypassed for now — complete all phases to unlock the project ZIP.'
     );
-    if (paidFinal !== null) {
-      showToast(
-        `Final checkout of ₹${paidFinal} complete — project ZIP ready to download`
+  };
+
+  const payRequestFinal = async (reqId) => {
+    if (!currentUser || !reqId) return false;
+    try {
+      const res = await apiRequest(
+        `/projects/${encodeURIComponent(reqId)}/complete-bypass`,
+        { method: 'POST' }
       );
+      if (res?.data?.project) {
+        upsertProjectState(res.data.project);
+      }
+      showToast(
+        res?.message ||
+          'Project completed (payment bypassed for now) — ZIP download unlocked!'
+      );
+      return true;
+    } catch (err) {
+      showToast(
+        err?.message || 'Could not complete project right now. Please try again.'
+      );
+      return false;
     }
   };
 
@@ -3155,9 +3302,15 @@ export function FyvoraProvider({ children }) {
     const ongoingCount = freelancerRequests.filter((r) => {
       if (!r || r.finalPaid) return false;
       if (currentUser.role === 'freelancer') {
-        return Boolean(r.freelancerOwnerEmail) && r.freelancerOwnerEmail === email;
+        return (
+          (currentUser.id && r.freelancerUserId === currentUser.id) ||
+          (Boolean(r.freelancerOwnerEmail) && r.freelancerOwnerEmail === email)
+        );
       }
-      return Boolean(r.studentEmail) && r.studentEmail === email;
+      return (
+        (currentUser.id && r.studentId === currentUser.id) ||
+        (Boolean(r.studentEmail) && r.studentEmail === email)
+      );
     }).length;
 
     if (ongoingCount > 0) {
@@ -3380,57 +3533,103 @@ export function FyvoraProvider({ children }) {
 
   const isFreelancerAccount = currentUser?.role === 'freelancer';
   const normalizedUserEmail = (currentUser?.email || '').trim().toLowerCase();
+  const currentUserId = currentUser?.id || '';
   const visibleFreelancerRequests = useMemo(() => {
-    if (!currentUser || !normalizedUserEmail) return [];
+    if (!currentUser) return [];
     if (isFreelancerAccount) {
       return freelancerRequests.filter(
         (r) =>
-          Boolean(r.freelancerOwnerEmail) &&
-          r.freelancerOwnerEmail === normalizedUserEmail
+          (currentUserId && r.freelancerUserId === currentUserId) ||
+          (Boolean(r.freelancerOwnerEmail) &&
+            r.freelancerOwnerEmail === normalizedUserEmail)
       );
     }
     return freelancerRequests.filter(
       (r) =>
-        Boolean(r.studentEmail) &&
-        r.studentEmail === normalizedUserEmail &&
+        ((currentUserId && r.studentId === currentUserId) ||
+          (Boolean(r.studentEmail) &&
+            r.studentEmail === normalizedUserEmail)) &&
         !r.deletedByStudent
     );
-  }, [currentUser, isFreelancerAccount, normalizedUserEmail, freelancerRequests]);
+  }, [
+    currentUser,
+    currentUserId,
+    isFreelancerAccount,
+    normalizedUserEmail,
+    freelancerRequests,
+  ]);
 
   const myProjects = useMemo(() => {
-    if (!currentUser || !normalizedUserEmail) return [];
+    if (!currentUser) return [];
+    if (currentUser.authSource === 'backend') {
+      return freelancerRequests
+        .filter(
+          (r) =>
+            currentUserId &&
+            r.studentId === currentUserId &&
+            Boolean(r.finalPaid)
+        )
+        .map((r) => ({
+          ...r,
+          deliveredAt: r.deliveredAt || r.zipDownloadedAt || r.createdAtIso || '',
+        }));
+    }
+    if (!normalizedUserEmail) return [];
     const saved = myProjectsByUser?.[normalizedUserEmail];
     return Array.isArray(saved) ? saved : [];
-  }, [currentUser, normalizedUserEmail, myProjectsByUser]);
+  }, [
+    currentUser,
+    currentUserId,
+    normalizedUserEmail,
+    freelancerRequests,
+    myProjectsByUser,
+  ]);
 
   const deliveredProjects = useMemo(() => {
-    if (!currentUser || !normalizedUserEmail || !isFreelancerAccount) return [];
+    if (!currentUser || !isFreelancerAccount) return [];
     return freelancerRequests
       .filter(
         (r) =>
-          Boolean(r.freelancerOwnerEmail) &&
-          r.freelancerOwnerEmail === normalizedUserEmail &&
+          ((currentUserId && r.freelancerUserId === currentUserId) ||
+            (Boolean(r.freelancerOwnerEmail) &&
+              r.freelancerOwnerEmail === normalizedUserEmail)) &&
           Boolean(r.finalPaid)
       )
       .map((r) => ({
         ...r,
-        deliveredAt: r.deliveredAt || r.zipDownloadedAt || r.createdAt || '',
+        deliveredAt: r.deliveredAt || r.zipDownloadedAt || r.createdAtIso || '',
       }));
-  }, [currentUser, normalizedUserEmail, isFreelancerAccount, freelancerRequests]);
+  }, [
+    currentUser,
+    currentUserId,
+    normalizedUserEmail,
+    isFreelancerAccount,
+    freelancerRequests,
+  ]);
 
   const activeProjectsCount = useMemo(() => {
-    if (!currentUser || !normalizedUserEmail) return 0;
+    if (!currentUser) return 0;
     return freelancerRequests.filter((r) => {
       if (!r || r.finalPaid) return false;
       if (isFreelancerAccount) {
         return (
-          Boolean(r.freelancerOwnerEmail) &&
-          r.freelancerOwnerEmail === normalizedUserEmail
+          (currentUserId && r.freelancerUserId === currentUserId) ||
+          (Boolean(r.freelancerOwnerEmail) &&
+            r.freelancerOwnerEmail === normalizedUserEmail)
         );
       }
-      return Boolean(r.studentEmail) && r.studentEmail === normalizedUserEmail;
+      return (
+        (currentUserId && r.studentId === currentUserId) ||
+        (Boolean(r.studentEmail) && r.studentEmail === normalizedUserEmail)
+      );
     }).length;
-  }, [currentUser, normalizedUserEmail, isFreelancerAccount, freelancerRequests]);
+  }, [
+    currentUser,
+    currentUserId,
+    normalizedUserEmail,
+    isFreelancerAccount,
+    freelancerRequests,
+  ]);
 
   const contextValue = {
     pathname,
@@ -3464,6 +3663,10 @@ export function FyvoraProvider({ children }) {
     accountDeleting,
     recordProjectDownloaded,
     deleteStudentChat,
+    terminateProjectChat,
+    downloadProjectZip,
+    markProjectThreadRead,
+    upsertProjectState,
     wishlistedProducts,
     wishlistProducts,
     wishlistCount: wishlistProducts.length,
