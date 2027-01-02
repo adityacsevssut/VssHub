@@ -68,6 +68,7 @@ const mediaUploadPaths = new Set([
   `${env.API_PREFIX}/freelancers/me/thumbnail`,
   `${env.API_PREFIX}/freelancers/me/student-id`,
   `${env.API_PREFIX}/products/dev/upload-image`,
+  `${env.API_PREFIX}/products/manager/upload-image`,
 ]);
 const escapedApiPrefix = env.API_PREFIX.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const chatImageUploadRegex = new RegExp(
