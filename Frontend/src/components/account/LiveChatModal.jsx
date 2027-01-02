@@ -74,6 +74,20 @@ function formatLastSeen(value) {
   })} at ${time}`;
 }
 
+function formatMessageTime(msg) {
+  if (msg?.createdAt) {
+    const d = new Date(msg.createdAt);
+    if (!Number.isNaN(d.getTime())) {
+      return d.toLocaleTimeString('en-IN', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true,
+      });
+    }
+  }
+  return msg?.time || '';
+}
+
 function formatExpiryCountdown(expiresAtIso) {
   if (!expiresAtIso) return '';
   const diffMs = new Date(expiresAtIso).getTime() - Date.now();
@@ -1129,7 +1143,7 @@ export default function LiveChatModal({
 
                     <p className="mt-1 px-0.5 text-[10px] text-slate-400 tabular-nums inline-flex items-center gap-1">
                       <span>
-                        {isMe ? 'You' : peerName} · {msg.time}
+                        {isMe ? 'You' : peerName} · {formatMessageTime(msg)}
                       </span>
                       {isMe &&
                         (msg.readAt ? (
@@ -1248,8 +1262,11 @@ export default function LiveChatModal({
           <div className="px-4 sm:px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-center gap-2 text-xs text-slate-600 shrink-0">
             <Ban className="w-4 h-4 text-rose-600 shrink-0" />
             <span>
-              This chat was terminated
-              {liveTerminatedRole ? ` by the ${liveTerminatedRole}` : ''} after project completion. Messaging and uploads are closed.
+              {liveTerminatedRole === 'system'
+                ? 'This session ended automatically 40 minutes after project completion.'
+                : `This chat was terminated${
+                    liveTerminatedRole ? ` by the ${liveTerminatedRole}` : ''
+                  } after project completion. Messaging and uploads are closed.`}
             </span>
           </div>
         ) : (

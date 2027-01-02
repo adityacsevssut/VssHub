@@ -15,7 +15,6 @@ export default function MyProjectsPage() {
     myRatingsByFreelancer,
     submitFreelancerRating,
     downloadProjectZip,
-    terminateProjectChat,
     previousPath,
     goBack,
     goHome,
@@ -60,7 +59,6 @@ export default function MyProjectsPage() {
       myRatingsByFreelancer={myRatingsByFreelancer}
       onSubmitFreelancerRating={isFreelancerAccount ? undefined : submitFreelancerRating}
       onDownloadProjectZip={downloadProjectZip}
-      onTerminateChat={terminateProjectChat}
       backLabel={backLabel}
       goBack={() => goBack('/')}
       goHome={goHome}

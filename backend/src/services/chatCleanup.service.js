@@ -1,14 +1,18 @@
 import { logger } from '../config/logger.js';
 import ProjectModel from '../models/project.model.js';
 import { deletePrivateStorageObjects, isStorageConfigured } from './storage.service.js';
+import { emitChatTerminated } from './socket.service.js';
 
-const CLEANUP_INTERVAL_MS = 30 * 60 * 1000; // Every 30 minutes
-const STARTUP_DELAY_MS = 15 * 1000; // Run shortly after server boot without slowing startup
+const IMAGE_CLEANUP_INTERVAL_MS = 30 * 60 * 1000; // Every 30 minutes
+const SESSION_SWEEP_INTERVAL_MS = 60 * 1000; // Every 1 minute for 40-min session auto-termination
+const STARTUP_DELAY_MS = 15 * 1000;
 const BATCH_LIMIT = 100;
 
-let intervalHandle = null;
+let imageIntervalHandle = null;
+let sessionIntervalHandle = null;
 let startupTimerHandle = null;
 let isCleanupRunning = false;
+let isSessionSweepRunning = false;
 
 /**
  * Deletes chat images older than 48 hours from Supabase Storage (`fyvora-files`)
@@ -51,23 +55,59 @@ export async function runExpiredChatImageCleanup() {
   }
 }
 
+/**
+ * Automatically terminates completed project sessions 40 minutes after completion,
+ * purges leftover private `chat/` files (never touching `project-zips/`), and notifies connected peers.
+ */
+export async function runExpiredSessionTermination() {
+  if (isSessionSweepRunning) return { skipped: true, reason: 'already_running' };
+  isSessionSweepRunning = true;
+  let totalTerminated = 0;
+
+  try {
+    const { rows, pathsToDelete } = await ProjectModel.terminateExpiredSessions(50);
+    if (rows.length > 0) {
+      if (pathsToDelete.length > 0 && isStorageConfigured()) {
+        await deletePrivateStorageObjects(pathsToDelete);
+      }
+      for (const row of rows) {
+        emitChatTerminated(row);
+      }
+      totalTerminated = rows.length;
+      logger.info({ terminatedSessions: totalTerminated }, 'Auto-terminated expired 40-minute project sessions');
+    }
+    return { terminatedSessions: totalTerminated };
+  } catch (err) {
+    logger.warn({ err: err?.message }, 'Expired 40m session termination sweep failed');
+    return { terminatedSessions: totalTerminated, error: err?.message };
+  } finally {
+    isSessionSweepRunning = false;
+  }
+}
+
 export function startChatImageCleanupScheduler() {
-  if (intervalHandle || startupTimerHandle) return;
+  if (imageIntervalHandle || sessionIntervalHandle || startupTimerHandle) return;
 
   startupTimerHandle = setTimeout(() => {
     startupTimerHandle = null;
     runExpiredChatImageCleanup().catch(() => {});
+    runExpiredSessionTermination().catch(() => {});
   }, STARTUP_DELAY_MS);
   startupTimerHandle.unref?.();
 
-  intervalHandle = setInterval(() => {
+  imageIntervalHandle = setInterval(() => {
     runExpiredChatImageCleanup().catch(() => {});
-  }, CLEANUP_INTERVAL_MS);
-  intervalHandle.unref?.();
+  }, IMAGE_CLEANUP_INTERVAL_MS);
+  imageIntervalHandle.unref?.();
+
+  sessionIntervalHandle = setInterval(() => {
+    runExpiredSessionTermination().catch(() => {});
+  }, SESSION_SWEEP_INTERVAL_MS);
+  sessionIntervalHandle.unref?.();
 
   logger.info(
-    { intervalMinutes: CLEANUP_INTERVAL_MS / 60000 },
-    '48h chat image auto-deletion scheduler started'
+    { imageIntervalMinutes: IMAGE_CLEANUP_INTERVAL_MS / 60000, sessionSweepSeconds: SESSION_SWEEP_INTERVAL_MS / 1000 },
+    '48h chat image & 40m session auto-termination schedulers started'
   );
 }
 
@@ -76,8 +116,12 @@ export function stopChatImageCleanupScheduler() {
     clearTimeout(startupTimerHandle);
     startupTimerHandle = null;
   }
-  if (intervalHandle) {
-    clearInterval(intervalHandle);
-    intervalHandle = null;
+  if (imageIntervalHandle) {
+    clearInterval(imageIntervalHandle);
+    imageIntervalHandle = null;
+  }
+  if (sessionIntervalHandle) {
+    clearInterval(sessionIntervalHandle);
+    sessionIntervalHandle = null;
   }
 }

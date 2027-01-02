@@ -126,6 +126,10 @@ export function FyvoraProvider({ children }) {
   const [hireMessage, setHireMessage] = useState('');
   const [freelancerRequests, setFreelancerRequests] = useState([]);
   const [myProjectsByUser, setMyProjectsByUser] = useState({});
+  const [seenMenuBadges, setSeenMenuBadges] = useState({
+    myProjects: [],
+    workspace: {},
+  });
 
   // Auth & Account State
   const [authModalOpen, setAuthModalOpen] = useState(false);
@@ -3534,6 +3538,47 @@ export function FyvoraProvider({ children }) {
   const isFreelancerAccount = currentUser?.role === 'freelancer';
   const normalizedUserEmail = (currentUser?.email || '').trim().toLowerCase();
   const currentUserId = currentUser?.id || '';
+  const seenBadgeUserKey = currentUserId || normalizedUserEmail;
+
+  // Hydrate per-user "seen" state for My Projects & Client Workspace / Freelancers (Chat) navbar badges
+  useEffect(() => {
+    if (!seenBadgeUserKey) {
+      setSeenMenuBadges({ myProjects: [], workspace: {} });
+      return;
+    }
+    const allSeen = loadJsonStorage('fyvora_seen_menu_badges_v1', {});
+    const userSeen = allSeen?.[seenBadgeUserKey];
+    if (userSeen && typeof userSeen === 'object') {
+      setSeenMenuBadges({
+        myProjects: Array.isArray(userSeen.myProjects) ? userSeen.myProjects : [],
+        workspace:
+          userSeen.workspace && typeof userSeen.workspace === 'object'
+            ? userSeen.workspace
+            : {},
+      });
+    } else {
+      setSeenMenuBadges({ myProjects: [], workspace: {} });
+    }
+  }, [seenBadgeUserKey]);
+
+  const persistSeenBadges = useCallback(
+    (updater) => {
+      if (!seenBadgeUserKey) return;
+      setSeenMenuBadges((prev) => {
+        const next = typeof updater === 'function' ? updater(prev) : updater;
+        const allSeen = loadJsonStorage('fyvora_seen_menu_badges_v1', {});
+        const safeMap =
+          allSeen && typeof allSeen === 'object' && !Array.isArray(allSeen)
+            ? { ...allSeen }
+            : {};
+        safeMap[seenBadgeUserKey] = next;
+        saveJsonStorage('fyvora_seen_menu_badges_v1', safeMap);
+        return next;
+      });
+    },
+    [seenBadgeUserKey]
+  );
+
   const visibleFreelancerRequests = useMemo(() => {
     if (!currentUser) return [];
     if (isFreelancerAccount) {
@@ -3630,6 +3675,85 @@ export function FyvoraProvider({ children }) {
     isFreelancerAccount,
     freelancerRequests,
   ]);
+
+  const getWorkspaceItemSignature = useCallback(
+    (r) =>
+      `${r.requestAccepted ? 1 : 0}|${r.completedPhases || 0}/${r.totalPhases || 0}|${
+        r.finalPaid ? 1 : 0
+      }|${r.hasUploadedZip ? 1 : 0}|${r.unreadCount || 0}`,
+    []
+  );
+
+  const visibleActiveWorkspaceItems = useMemo(() => {
+    const now = Date.now();
+    return visibleFreelancerRequests.filter((r) => {
+      if (!r || r.chatTerminated) return false;
+      if (!r.finalPaid) return true;
+      const exp = r.sessionExpiresAt
+        ? new Date(r.sessionExpiresAt).getTime()
+        : r.deliveredAt
+          ? new Date(r.deliveredAt).getTime() + 40 * 60 * 1000
+          : 0;
+      return exp > now;
+    });
+  }, [visibleFreelancerRequests]);
+
+  const currentMyProjectsList = isFreelancerAccount ? deliveredProjects : myProjects;
+
+  const markMyProjectsSeen = useCallback(() => {
+    if (!seenBadgeUserKey) return;
+    const ids = currentMyProjectsList.map((p) => p?.id).filter(Boolean);
+    if (ids.length === 0) return;
+    persistSeenBadges((prev) => {
+      const merged = Array.from(new Set([...(prev.myProjects || []), ...ids]));
+      if (merged.length === (prev.myProjects || []).length) return prev;
+      return { ...prev, myProjects: merged };
+    });
+  }, [seenBadgeUserKey, currentMyProjectsList, persistSeenBadges]);
+
+  const markWorkspaceSeen = useCallback(() => {
+    if (!seenBadgeUserKey) return;
+    if (visibleActiveWorkspaceItems.length === 0) return;
+    persistSeenBadges((prev) => {
+      const nextMap = { ...(prev.workspace || {}) };
+      let changed = false;
+      visibleActiveWorkspaceItems.forEach((r) => {
+        const sig = getWorkspaceItemSignature(r);
+        if (nextMap[r.id] !== sig) {
+          nextMap[r.id] = sig;
+          changed = true;
+        }
+      });
+      if (!changed) return prev;
+      return { ...prev, workspace: nextMap };
+    });
+  }, [
+    seenBadgeUserKey,
+    visibleActiveWorkspaceItems,
+    getWorkspaceItemSignature,
+    persistSeenBadges,
+  ]);
+
+  // Clear menu notification badge immediately upon visiting My Projects or Client Workspace / Freelancers (Chat)
+  useEffect(() => {
+    if (pathname.startsWith('/my-projects')) {
+      markMyProjectsSeen();
+    } else if (pathname.startsWith('/freelancers-chat')) {
+      markWorkspaceSeen();
+    }
+  }, [pathname, markMyProjectsSeen, markWorkspaceSeen]);
+
+  const unseenMyProjectsCount = useMemo(() => {
+    const seenSet = new Set(seenMenuBadges.myProjects || []);
+    return currentMyProjectsList.filter((p) => p?.id && !seenSet.has(p.id)).length;
+  }, [currentMyProjectsList, seenMenuBadges.myProjects]);
+
+  const unseenWorkspaceCount = useMemo(() => {
+    const seenMap = seenMenuBadges.workspace || {};
+    return visibleActiveWorkspaceItems.filter(
+      (r) => seenMap[r.id] !== getWorkspaceItemSignature(r)
+    ).length;
+  }, [visibleActiveWorkspaceItems, seenMenuBadges.workspace, getWorkspaceItemSignature]);
 
   const contextValue = {
     pathname,
@@ -3786,10 +3910,8 @@ export function FyvoraProvider({ children }) {
             freelancers={freelancers}
             wishlistCount={wishlistProducts.length}
             purchasedCount={purchasedProducts.length}
-            myProjectsCount={
-              isFreelancerAccount ? deliveredProjects.length : myProjects.length
-            }
-            freelancerRequestCount={visibleFreelancerRequests.length}
+            myProjectsCount={unseenMyProjectsCount}
+            freelancerRequestCount={unseenWorkspaceCount}
             handleLogout={handleLogout}
             setBagOpen={setBagOpen}
           />

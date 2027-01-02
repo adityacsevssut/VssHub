@@ -2,7 +2,6 @@
 
 import React, { useState } from 'react';
 import {
-  Ban,
   CalendarClock,
   CheckCircle2,
   Download,
@@ -53,7 +52,6 @@ export default function MyProjectsView({
   myRatingsByFreelancer = {},
   onSubmitFreelancerRating,
   onDownloadProjectZip,
-  onTerminateChat,
   backLabel = 'Back to Home',
   goBack,
   goHome,
@@ -61,8 +59,6 @@ export default function MyProjectsView({
 }) {
   const [ratingTarget, setRatingTarget] = useState(null);
   const [ratingBusy, setRatingBusy] = useState(false);
-  const [confirmTerminateId, setConfirmTerminateId] = useState(null);
-  const [terminatingId, setTerminatingId] = useState(null);
   const displayedProjects = Array.isArray(myProjects) ? myProjects : [];
 
   const countLabel = isFreelancerView
@@ -217,61 +213,16 @@ export default function MyProjectsView({
                         {projectCode}
                       </span>
                     </div>
-
-                    {onTerminateChat && (
-                      <div className="pt-2 border-t border-slate-200/80">
-                        {project.chatTerminated ? (
-                          <div className="h-8 px-2.5 rounded-md border border-rose-200 bg-rose-50 text-rose-700 text-[11px] font-semibold flex items-center justify-center gap-1.5">
-                            <Ban className="w-3.5 h-3.5" />
-                            <span>Chat Terminated</span>
-                          </div>
-                        ) : confirmTerminateId === project.id ? (
-                          <div className="flex items-center justify-between gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => setConfirmTerminateId(null)}
-                              className="flex-1 h-8 rounded-md border border-slate-300 bg-white text-[11px] font-medium text-slate-700 cursor-pointer"
-                            >
-                              Cancel
-                            </button>
-                            <button
-                              type="button"
-                              disabled={terminatingId === project.id}
-                              onClick={async () => {
-                                setTerminatingId(project.id);
-                                try {
-                                  const ok = await onTerminateChat(project.id);
-                                  if (ok) setConfirmTerminateId(null);
-                                } finally {
-                                  setTerminatingId(null);
-                                }
-                              }}
-                              className="flex-1 h-8 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-semibold cursor-pointer disabled:opacity-60"
-                            >
-                              {terminatingId === project.id ? 'Closing...' : 'Confirm'}
-                            </button>
-                          </div>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => setConfirmTerminateId(project.id)}
-                            className="w-full h-8 rounded-md border border-rose-300 bg-white hover:bg-rose-50 text-rose-700 text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                          >
-                            <Ban className="w-3.5 h-3.5" />
-                            <span>Terminate Chat</span>
-                          </button>
-                        )}
-                      </div>
-                    )}
                   </div>
                 </article>
               );
             })}
           </div>
         ) : (
-          /* USER VIEW: "Project received by <name>" + rating option + ZIP download */
+          /* USER VIEW: "Project received by <name>" + Project ID + rating option + ZIP download */
           <div className="space-y-4">
             {displayedProjects.map((project) => {
+              const projectCode = getUniqueProjectCode(project);
               const displayZipName =
                 project.zipFileName ||
                 `${String(project.projectTitle || 'fyvora-project')
@@ -310,6 +261,10 @@ export default function MyProjectsView({
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-emerald-200 bg-emerald-50 text-[10px] font-semibold uppercase tracking-[0.05em] text-emerald-800">
                           <CheckCircle2 className="w-3 h-3" />
                           <span>Received</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1 font-mono text-[10.5px] font-semibold text-[#1f4f4d] bg-[#f4f8f7] border border-[#cde4e1] rounded px-2 py-0.5 tracking-wide">
+                          <Hash className="w-3 h-3 shrink-0" />
+                          <span>{projectCode}</span>
                         </span>
                         {project.freelancerDomain && (
                           <span className="text-[11px] font-medium text-slate-500">
@@ -359,49 +314,6 @@ export default function MyProjectsView({
                   </div>
 
                   <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 shrink-0 pt-3 sm:pt-0 border-t sm:border-t-0 border-slate-100">
-                    {onTerminateChat &&
-                      (project.chatTerminated ? (
-                        <span className="h-9 px-3 rounded-md border border-rose-200 bg-rose-50 text-rose-700 text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap">
-                          <Ban className="w-3.5 h-3.5" />
-                          <span>Chat Terminated</span>
-                        </span>
-                      ) : confirmTerminateId === project.id ? (
-                        <div className="inline-flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => setConfirmTerminateId(null)}
-                            className="h-9 px-2.5 rounded-md border border-slate-300 bg-white text-xs font-medium text-slate-700 cursor-pointer"
-                          >
-                            Cancel
-                          </button>
-                          <button
-                            type="button"
-                            disabled={terminatingId === project.id}
-                            onClick={async () => {
-                              setTerminatingId(project.id);
-                              try {
-                                const ok = await onTerminateChat(project.id);
-                                if (ok) setConfirmTerminateId(null);
-                              } finally {
-                                setTerminatingId(null);
-                              }
-                            }}
-                            className="h-9 px-3 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
-                          >
-                            {terminatingId === project.id ? 'Closing...' : 'Confirm'}
-                          </button>
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => setConfirmTerminateId(project.id)}
-                          className="h-9 px-3 rounded-md border border-rose-300 bg-white hover:bg-rose-50 text-rose-700 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
-                        >
-                          <Ban className="w-3.5 h-3.5" />
-                          <span>Terminate Chat</span>
-                        </button>
-                      ))}
-
                     {!savedRating && onSubmitFreelancerRating && (
                       <button
                         type="button"

@@ -41,6 +41,7 @@ const PROJECT_SELECT_COLUMNS = `
   pr.chat_terminated_at,
   pr.chat_terminated_by,
   pr.chat_terminated_by_role,
+  pr.session_expires_at,
   pr.created_at,
   pr.updated_at,
   su.avatar_url AS student_avatar,
@@ -75,6 +76,7 @@ export function formatProjectDateLabel(rawDate) {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
+    timeZone: 'Asia/Kolkata',
   });
 }
 
@@ -168,6 +170,9 @@ export function mapProjectForViewer(
       ? new Date(row.chat_terminated_at).toISOString()
       : null,
     chatTerminatedByRole: row.chat_terminated_by_role || null,
+    sessionExpiresAt: row.session_expires_at
+      ? new Date(row.session_expires_at).toISOString()
+      : null,
 
     unreadCount: Number(unreadCount || 0),
     lastMessage: lastMessage || null,
@@ -218,6 +223,7 @@ export function mapMessageRow(row, { viewerUserId = null, signedUrl = '' } = {})
       ? new Date(row.created_at).toLocaleTimeString('en-IN', {
           hour: '2-digit',
           minute: '2-digit',
+          timeZone: 'Asia/Kolkata',
         })
       : '',
   };
@@ -581,7 +587,8 @@ const ProjectModel = {
              final_platform_fee = $3,
              final_tax = $4,
              final_paid_total = $5,
-             delivered_at = COALESCE(delivered_at, NOW())
+             delivered_at = COALESCE(delivered_at, NOW()),
+             session_expires_at = COALESCE(session_expires_at, NOW() + INTERVAL '40 minutes')
          WHERE id = $1`,
         [projectId, subtotal, platformFee, tax, finalTotal]
       );
@@ -804,6 +811,69 @@ const ProjectModel = {
         [projectId]
       );
       return { status: 'ok', row: full.rows[0], pathsToDelete };
+    });
+  },
+
+  async terminateExpiredSessions(limit = 50) {
+    const safeLimit = Math.min(100, Math.max(1, Number(limit) || 50));
+    return withTransaction(async (client) => {
+      const dueRes = await client.query(
+        `SELECT id
+         FROM project_requests
+         WHERE final_paid = TRUE
+           AND chat_terminated = FALSE
+           AND session_expires_at IS NOT NULL
+           AND session_expires_at <= NOW()
+         ORDER BY session_expires_at ASC
+         LIMIT $1
+         FOR UPDATE SKIP LOCKED`,
+        [safeLimit]
+      );
+      if (dueRes.rows.length === 0) {
+        return { rows: [], pathsToDelete: [] };
+      }
+
+      const projectIds = dueRes.rows.map((r) => r.id);
+      await client.query(
+        `UPDATE project_requests
+         SET chat_terminated = TRUE,
+             chat_terminated_at = NOW(),
+             chat_terminated_by_role = 'system'
+         WHERE id = ANY($1::uuid[])`,
+        [projectIds]
+      );
+
+      // Clear remaining private chat attachments (never touches project-zips/)
+      const attachRes = await client.query(
+        `SELECT id, attachment_storage_path
+         FROM project_messages
+         WHERE project_id = ANY($1::uuid[])
+           AND attachment_storage_path IS NOT NULL
+           AND attachment_deleted_at IS NULL`,
+        [projectIds]
+      );
+      const pathsToDelete = attachRes.rows
+        .map((r) => r.attachment_storage_path)
+        .filter((p) => p && p.startsWith('chat/'));
+
+      if (attachRes.rows.length > 0) {
+        const msgIds = attachRes.rows.map((r) => r.id);
+        await client.query(
+          `UPDATE project_messages
+           SET attachment_storage_path = NULL,
+               attachment_deleted_at = NOW()
+           WHERE id = ANY($1::uuid[])`,
+          [msgIds]
+        );
+      }
+
+      const fullRes = await client.query(
+        `SELECT ${PROJECT_SELECT_COLUMNS}
+         ${PROJECT_JOINS}
+         WHERE pr.id = ANY($1::uuid[])`,
+        [projectIds]
+      );
+      return { rows: fullRes.rows, pathsToDelete };
     });
   },
 

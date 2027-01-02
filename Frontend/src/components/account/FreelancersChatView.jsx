@@ -4,6 +4,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Ban,
   Check,
+  CheckCircle2,
+  Clock,
   CreditCard,
   Download,
   FileArchive,
@@ -13,7 +15,6 @@ import {
   ShieldCheck,
   Sparkles,
   Star,
-  Trash2,
 } from 'lucide-react';
 import BackButton from '@/components/common/BackButton';
 import LiveChatModal from '@/components/account/LiveChatModal';
@@ -27,10 +28,46 @@ import {
   formatBytes,
 } from '@/utils/zipCompressor';
 
+const SESSION_WINDOW_MS = 40 * 60 * 1000;
+
 function formatINR(value) {
   const num = Number(value);
   if (!Number.isFinite(num)) return '₹0';
   return `₹${Math.round(num).toLocaleString('en-IN')}`;
+}
+
+function getSessionExpiryMs(req) {
+  if (!req?.finalPaid) return null;
+  if (req.sessionExpiresAt) {
+    const ms = new Date(req.sessionExpiresAt).getTime();
+    if (Number.isFinite(ms)) return ms;
+  }
+  if (req.deliveredAt) {
+    const ms = new Date(req.deliveredAt).getTime();
+    if (Number.isFinite(ms)) return ms + SESSION_WINDOW_MS;
+  }
+  return null;
+}
+
+function formatCountdownMMSS(remainingMs) {
+  const totalSec = Math.max(0, Math.ceil(remainingMs / 1000));
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+function formatLocalDateLabel(req) {
+  if (req?.createdAtIso) {
+    const d = new Date(req.createdAtIso);
+    if (!Number.isNaN(d.getTime())) {
+      return d.toLocaleDateString('en-IN', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      });
+    }
+  }
+  return req?.createdAt || '';
 }
 
 function TimelineMilestone({
@@ -125,16 +162,54 @@ export default function FreelancersChatView({
   const effectiveRequests = Array.isArray(freelancerRequests)
     ? freelancerRequests
     : [];
-  // Completed projects move to My Projects — only active/pending ones show in Client Workspace / Chat cards
-  const activeWorkspaceRequests = useMemo(
-    () => effectiveRequests.filter((r) => !r.finalPaid),
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [confirmTerminateBottomId, setConfirmTerminateBottomId] = useState(null);
+  const [terminatingBottom, setTerminatingBottom] = useState(false);
+
+  const hasTimedCompletedSession = useMemo(
+    () =>
+      effectiveRequests.some(
+        (r) => r && r.finalPaid && !r.chatTerminated && getSessionExpiryMs(r) !== null
+      ),
     [effectiveRequests]
+  );
+
+  // Tick every second only while at least one completed 40-min session window is visible
+  useEffect(() => {
+    if (!hasTimedCompletedSession) return undefined;
+    setNowMs(Date.now());
+    const id = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [hasTimedCompletedSession]);
+
+  // Keep completed cards & timeline visible for 40 minutes (or until manually terminated by either side)
+  const activeWorkspaceRequests = useMemo(
+    () =>
+      effectiveRequests.filter((r) => {
+        if (!r || r.chatTerminated) return false;
+        if (!r.finalPaid) return true;
+        const expiryMs = getSessionExpiryMs(r);
+        if (expiryMs === null) return false;
+        return expiryMs > nowMs;
+      }),
+    [effectiveRequests, nowMs]
   );
 
   const [selectedReqId, setSelectedReqId] = useState(
     activeWorkspaceRequests[0]?.id || null
   );
   const [activeView, setActiveView] = useState('list'); // 'list' (cards grid) | 'detail' (timeline page)
+
+  // If the currently viewed project gets terminated (manually or at the 40-min mark), return to workspace list cleanly
+  useEffect(() => {
+    if (activeView !== 'detail' || !selectedReqId) return;
+    const stillVisible = activeWorkspaceRequests.some((r) => r.id === selectedReqId);
+    if (!stillVisible) {
+      setActiveView('list');
+      setSelectedReqId(activeWorkspaceRequests[0]?.id || null);
+      setConfirmTerminateBottomId(null);
+    }
+  }, [activeView, selectedReqId, activeWorkspaceRequests]);
 
   const openTimelineView = (reqId) => {
     setSelectedReqId(reqId);
@@ -167,10 +242,9 @@ export default function FreelancersChatView({
   const activeReq = useMemo(
     () =>
       activeWorkspaceRequests.find((r) => r.id === selectedReqId) ||
-      effectiveRequests.find((r) => r.id === selectedReqId) ||
       activeWorkspaceRequests[0] ||
       null,
-    [activeWorkspaceRequests, effectiveRequests, selectedReqId]
+    [activeWorkspaceRequests, selectedReqId]
   );
 
   const handleAcceptRequest = (reqId, payload) => {
@@ -437,8 +511,10 @@ export default function FreelancersChatView({
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
               {activeWorkspaceRequests.map((req) => {
                 const cardChatUnlocked = Boolean(req.requestAccepted);
+                const cardExpiryMs = getSessionExpiryMs(req);
+                const cardRemainingMs = cardExpiryMs ? Math.max(0, cardExpiryMs - nowMs) : 0;
                 const statusLabel = req.finalPaid
-                  ? 'Project Completed'
+                  ? `Completed · ${formatCountdownMMSS(cardRemainingMs)} left`
                   : req.requestAccepted
                     ? `Phase ${Math.min(req.completedPhases || 0, req.totalPhases)}/${req.totalPhases}`
                     : 'Pending Acceptance';
@@ -539,7 +615,7 @@ export default function FreelancersChatView({
                           {statusLabel}
                         </span>
                         <span className="text-[11px] text-slate-400 tabular-nums">
-                          {req.createdAt}
+                          {formatLocalDateLabel(req)}
                         </span>
                       </div>
                     </button>
@@ -716,66 +792,38 @@ export default function FreelancersChatView({
                       </div>
                     </div>
 
-                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0 sm:self-start w-full sm:w-auto">
-                      <button
-                        type="button"
-                        disabled={!isChatUnlocked}
-                        onClick={() => setChatThreadId(activeReq.id)}
-                        className={`w-full sm:w-auto h-10 px-5 rounded-md border text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2.5 transition-all shrink-0 ${
-                          isChatUnlocked
-                            ? 'bg-gradient-to-b from-[#26605d] to-[#1b4644] hover:from-[#215552] hover:to-[#163a38] border-[#163a38] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_2px_6px_-1px_rgba(22,58,56,0.32)] active:scale-[0.99] cursor-pointer'
-                            : 'bg-slate-50 border-slate-200 text-slate-400 cursor-not-allowed'
-                        }`}
-                      >
-                        {isChatUnlocked ? (
-                          <>
-                            <span className="relative flex h-2 w-2 shrink-0">
-                              {peerOnlineDetail && (
-                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-300 opacity-75" />
-                              )}
-                              <span
-                                className={`relative inline-flex rounded-full h-2 w-2 ${
-                                  peerOnlineDetail ? 'bg-emerald-400' : 'bg-slate-300'
-                                }`}
-                              />
-                            </span>
-                            <MessageCircle className="w-4 h-4 shrink-0" />
-                            <span>Open Chat</span>
-                          </>
-                        ) : (
-                          <>
-                            <Lock className="w-3.5 h-3.5 shrink-0" />
-                            <span>Chat Locked (Pending)</span>
-                          </>
-                        )}
-                      </button>
-
-                      {activeReq.chatTerminated ? (
-                        <span className="h-10 px-3.5 rounded-md border border-rose-200 bg-rose-50 text-rose-700 text-xs font-semibold inline-flex items-center justify-center gap-1.5 shrink-0">
-                          <Ban className="w-3.5 h-3.5" />
-                          <span>Chat Terminated</span>
-                        </span>
+                    <button
+                      type="button"
+                      disabled={!isChatUnlocked}
+                      onClick={() => setChatThreadId(activeReq.id)}
+                      className={`w-full sm:w-auto h-10 px-5 rounded-md border text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2.5 transition-all shrink-0 sm:self-start ${
+                        isChatUnlocked
+                          ? 'bg-gradient-to-b from-[#26605d] to-[#1b4644] hover:from-[#215552] hover:to-[#163a38] border-[#163a38] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_2px_6px_-1px_rgba(22,58,56,0.32)] active:scale-[0.99] cursor-pointer'
+                          : 'bg-slate-50 border-slate-200 text-slate-400 cursor-not-allowed'
+                      }`}
+                    >
+                      {isChatUnlocked ? (
+                        <>
+                          <span className="relative flex h-2 w-2 shrink-0">
+                            {peerOnlineDetail && (
+                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-300 opacity-75" />
+                            )}
+                            <span
+                              className={`relative inline-flex rounded-full h-2 w-2 ${
+                                peerOnlineDetail ? 'bg-emerald-400' : 'bg-slate-300'
+                              }`}
+                            />
+                          </span>
+                          <MessageCircle className="w-4 h-4 shrink-0" />
+                          <span>Open Chat</span>
+                        </>
                       ) : (
-                        <button
-                          type="button"
-                          disabled={!activeReq.finalPaid}
-                          onClick={() => onTerminateChat?.(activeReq.id)}
-                          title={
-                            activeReq.finalPaid
-                              ? 'Terminate chat permanently for both sides'
-                              : 'Terminate Chat unlocks once the project is completed successfully'
-                          }
-                          className={`h-10 px-3.5 rounded-md border text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors shrink-0 ${
-                            activeReq.finalPaid
-                              ? 'border-rose-300 bg-white hover:bg-rose-50 text-rose-700 cursor-pointer'
-                              : 'border-slate-200 bg-slate-50 text-slate-400 cursor-not-allowed'
-                          }`}
-                        >
-                          <Ban className="w-3.5 h-3.5 shrink-0" />
-                          <span>Terminate Chat</span>
-                        </button>
+                        <>
+                          <Lock className="w-3.5 h-3.5 shrink-0" />
+                          <span>Chat Locked (Pending)</span>
+                        </>
                       )}
-                    </div>
+                    </button>
                   </div>
 
                   {activeReq.requirement && (
@@ -1744,65 +1792,120 @@ export default function FreelancersChatView({
                           );
                         })()}
 
-                        {/* Delete Chat Option — Shown After User Successfully Downloads ZIP */}
-                        {!isFreelancerView && activeReq.zipDownloaded && (
-                          <div className="pt-3.5 border-t border-slate-200">
-                            {confirmDeleteChatId === activeReq.id ? (
-                              <div className="rounded-md border border-rose-200 bg-white p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                <p className="text-xs text-slate-600 leading-relaxed">
-                                  Your project ZIP stays saved inside{' '}
-                                  <span className="font-semibold text-slate-800">
-                                    My Projects
-                                  </span>
-                                  . Deleting this chat will clear the thread and its rating option from chat.
-                                </p>
-                                <div className="flex items-center gap-2 shrink-0">
-                                  <button
-                                    type="button"
-                                    onClick={() => setConfirmDeleteChatId(null)}
-                                    className="px-3 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 transition-colors cursor-pointer"
-                                  >
-                                    Cancel
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setConfirmDeleteChatId(null);
-                                      handleDeleteChat(activeReq.id);
-                                    }}
-                                    className="px-3.5 py-1.5 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                    <span>Confirm Delete</span>
-                                  </button>
-                                </div>
-                              </div>
-                            ) : (
-                              <div className="flex flex-wrap items-center justify-between gap-2.5">
-                                <p className="text-xs text-slate-600">
-                                  ZIP downloaded — your deliverable is now saved in{' '}
-                                  <span className="font-semibold text-[#1f4f4d]">
-                                    My Projects
-                                  </span>
-                                  .
-                                </p>
-                                <button
-                                  type="button"
-                                  onClick={() => setConfirmDeleteChatId(activeReq.id)}
-                                  className="px-3.5 py-2 rounded-md border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                  <span>Delete Chat with Freelancer</span>
-                                </button>
-                              </div>
-                            )}
-                          </div>
-                        )}
                       </div>
                     )}
                   </TimelineMilestone>
                 </div>
               </div>
+
+              {/* Bottom Closing Card: Completion Status, 40-Min Auto-Terminate Timer, Thanks Note & Terminate Chat Button */}
+              {activeReq.finalPaid && (() => {
+                const sessionExpiryMs = getSessionExpiryMs(activeReq);
+                const remainingMs = sessionExpiryMs
+                  ? Math.max(0, sessionExpiryMs - nowMs)
+                  : 0;
+                const countdownText = formatCountdownMMSS(remainingMs);
+                const isConfirming = confirmTerminateBottomId === activeReq.id;
+
+                return (
+                  <div className="bg-white border border-emerald-200 rounded-md overflow-hidden shadow-[0_1px_3px_rgba(15,23,42,0.05)]">
+                    <span
+                      aria-hidden="true"
+                      className="h-[3px] w-full bg-gradient-to-r from-[#1f4f4d] via-emerald-500 to-[#1f4f4d] block"
+                    />
+                    <div className="p-5 sm:p-7 space-y-5">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div className="flex items-start gap-3.5 min-w-0">
+                          <div className="w-11 h-11 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0">
+                            <CheckCircle2 className="w-6 h-6" strokeWidth={2.2} />
+                          </div>
+                          <div className="min-w-0 space-y-1">
+                            <h3 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
+                              {isFreelancerView
+                                ? 'Project Delivered Successfully'
+                                : 'Project Received Successfully'}
+                            </h3>
+                            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                              {isFreelancerView
+                                ? `Your deliverable for "${activeReq.projectTitle}" is permanently saved in My Projects.`
+                                : `Your project "${activeReq.projectTitle}" is permanently saved inside My Projects for future downloads.`}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-md bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold tabular-nums shrink-0 self-start sm:self-center">
+                          <Clock className="w-4 h-4 text-amber-700 shrink-0" />
+                          <span>Auto-terminates in {countdownText}</span>
+                        </div>
+                      </div>
+
+                      <div className="rounded-md border border-slate-200 bg-[#f7faf9] px-4 py-4 sm:px-5 text-center space-y-1.5">
+                        <p className="text-sm sm:text-base font-bold text-[#1f4f4d] tracking-tight">
+                          Thanks for reaching out to FYVORA
+                        </p>
+                        <p className="text-xs text-slate-600 leading-relaxed max-w-xl mx-auto">
+                          This session will terminate automatically in{' '}
+                          <span className="font-semibold text-slate-900 tabular-nums">
+                            {countdownText}
+                          </span>{' '}
+                          (40-minute window). Once terminated, this card and timeline will be removed from both sides, while your completed record stays safe in{' '}
+                          <span className="font-semibold text-slate-900">My Projects</span>.
+                        </p>
+                      </div>
+
+                      <div className="pt-4 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <p className="text-xs text-slate-500">
+                          All done? Either you or {peerNameDetail} can terminate this session now.
+                        </p>
+
+                        {isConfirming ? (
+                          <div className="flex flex-wrap items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              disabled={terminatingBottom}
+                              onClick={() => setConfirmTerminateBottomId(null)}
+                              className="h-9 px-3.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="button"
+                              disabled={terminatingBottom}
+                              onClick={async () => {
+                                setTerminatingBottom(true);
+                                try {
+                                  const ok = await onTerminateChat?.(activeReq.id);
+                                  if (ok) {
+                                    setConfirmTerminateBottomId(null);
+                                    setActiveView('list');
+                                  }
+                                } finally {
+                                  setTerminatingBottom(false);
+                                }
+                              }}
+                              className="h-9 px-4 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                            >
+                              <Ban className="w-3.5 h-3.5" />
+                              <span>
+                                {terminatingBottom ? 'Terminating...' : 'Confirm Terminate'}
+                              </span>
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmTerminateBottomId(activeReq.id)}
+                            className="h-10 px-5 rounded-md border border-rose-300 bg-white hover:bg-rose-50 text-rose-700 text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer shrink-0"
+                          >
+                            <Ban className="w-4 h-4 shrink-0" />
+                            <span>Terminate Session &amp; Chat</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
           </section>
           );
         })()}
