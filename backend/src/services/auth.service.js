@@ -6,6 +6,7 @@ import {
   RefreshTokenModel,
   UserModel,
 } from '../models/index.js';
+import { assertAccountTypeMatches } from '../models/user.model.js';
 import AppError from '../utils/AppError.js';
 import { hashPassword, verifyPassword } from '../utils/password.js';
 import {
@@ -209,20 +210,10 @@ const AuthService = {
       throw new AppError('Invalid email or password.', 401, 'INVALID_CREDENTIALS');
     }
 
-    let updatedUser = await UserModel.recordLoginSuccess(user.id);
-    if (
-      !updatedUser.student_completed &&
-      updatedUser.role !== 'ambassador' &&
-      updatedUser.role !== 'co_developer' &&
-      updatedUser.role !== 'manager' &&
-      (accountType === 'student' || accountType === 'user')
-    ) {
-      const patched = await UserModel.setIsStudentIfIncomplete(
-        updatedUser.id,
-        accountType === 'student'
-      );
-      if (patched) updatedUser = patched;
-    }
+    // Prevent Student accounts from signing in via User login and vice versa
+    assertAccountTypeMatches(user, accountType);
+
+    const updatedUser = await UserModel.recordLoginSuccess(user.id);
     const session = await issueSession({ user: updatedUser, userAgent, ipAddress });
 
     return {

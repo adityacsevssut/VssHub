@@ -163,7 +163,7 @@ export default function AuthModal({
 
   const headerTitle =
     step === 'choose_type'
-      ? 'Continue to FYVORA'
+      ? ''
       : step === 'login'
         ? selectedAccountType === 'student'
           ? 'Student Login'
@@ -224,7 +224,9 @@ export default function AuthModal({
         </button>
 
         <div
-          className={`px-6 sm:px-8 pt-6 pb-4 text-center border-b ${
+          className={`px-6 sm:px-8 pt-6 ${
+            headerTitle ? 'pb-4' : 'pb-5'
+          } text-center border-b ${
             transparent
               ? 'bg-transparent border-white/35'
               : 'bg-[#fafdfd] border-[#edf4f3]'
@@ -241,78 +243,70 @@ export default function AuthModal({
             </span>
           </div>
 
-          <h2
-            id="fyvora-auth-modal-title"
-            className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 mt-2.5"
-          >
-            {headerTitle}
-          </h2>
+          {headerTitle && (
+            <h2
+              id="fyvora-auth-modal-title"
+              className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 mt-2.5"
+            >
+              {headerTitle}
+            </h2>
+          )}
         </div>
 
         <div className="p-6 sm:p-7">
           {step === 'choose_type' && (
-            <div className="space-y-5">
-              <div className="grid grid-cols-2 gap-3.5 sm:gap-4">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedAccountType('student');
-                    setStep('login');
-                  }}
-                  className={`group rounded-2xl border p-5 sm:p-6 flex flex-col items-center justify-center gap-3.5 transition-all duration-200 cursor-pointer hover:-translate-y-0.5 shadow-[0_6px_18px_-12px_rgba(15,23,42,0.16)] ${
-                    transparent
-                      ? 'bg-white/75 hover:bg-white/95 border-white/80 hover:border-[#2f7572]'
-                      : 'bg-white hover:bg-[#f7fbfa] border-[#e2ecea] hover:border-[#2f7572]'
-                  }`}
-                >
-                  <span className="w-14 h-14 rounded-full bg-[#ebf6f5] border border-[#cfe5e2] text-[#2f7572] flex items-center justify-center transition-transform duration-200 group-hover:scale-105">
-                    <GraduationCap className="w-7 h-7" strokeWidth={1.9} />
-                  </span>
-                  <div className="text-center">
-                    <span className="block text-sm sm:text-base font-bold text-slate-900">
-                      Student
-                    </span>
-                    <span className="block text-[11px] text-slate-500 mt-0.5 leading-tight">
-                      College ID &amp; campus
-                    </span>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedAccountType('user');
-                    setStep('login');
-                  }}
-                  className={`group rounded-2xl border p-5 sm:p-6 flex flex-col items-center justify-center gap-3.5 transition-all duration-200 cursor-pointer hover:-translate-y-0.5 shadow-[0_6px_18px_-12px_rgba(15,23,42,0.16)] ${
-                    transparent
-                      ? 'bg-white/75 hover:bg-white/95 border-white/80 hover:border-amber-500'
-                      : 'bg-white hover:bg-[#fffaf5] border-[#e2ecea] hover:border-amber-400'
-                  }`}
-                >
-                  <span className="w-14 h-14 rounded-full bg-amber-50 border border-amber-200/80 text-amber-600 flex items-center justify-center transition-transform duration-200 group-hover:scale-105">
-                    <User className="w-7 h-7" strokeWidth={1.9} />
-                  </span>
-                  <div className="text-center">
-                    <span className="block text-sm sm:text-base font-bold text-slate-900">
-                      User
-                    </span>
-                    <span className="block text-[11px] text-slate-500 mt-0.5 leading-tight">
-                      Open to everyone
-                    </span>
-                  </div>
-                </button>
-              </div>
-
-              <p
-                className={`text-center text-[11px] sm:text-xs leading-relaxed ${
+            <div className="grid grid-cols-2 gap-3.5 sm:gap-4">
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedAccountType('student');
+                  setStep('login');
+                }}
+                className={`group rounded-2xl border p-6 sm:p-7 flex flex-col items-center justify-center gap-3.5 transition-all duration-200 cursor-pointer hover:-translate-y-0.5 bg-transparent ${
                   transparent
-                    ? 'text-slate-900 font-medium [text-shadow:0_1px_2px_rgba(255,255,255,0.7)]'
-                    : 'text-slate-500'
+                    ? 'border-white/60 hover:border-[#2f7572] hover:bg-white/15'
+                    : 'border-[#cfe2df] hover:border-[#2f7572] hover:bg-[#f4fbfa]'
                 }`}
               >
-                Choose how you&apos;d like to sign in. Both Student and User accounts can shop, hire freelancers, or apply to freelance after ID verification.
-              </p>
+                <span
+                  className={`w-14 h-14 rounded-full border flex items-center justify-center transition-transform duration-200 group-hover:scale-105 ${
+                    transparent
+                      ? 'bg-transparent border-[#2f7572]/55 text-[#1f4f4d]'
+                      : 'bg-transparent border-[#9ed2cb] text-[#2f7572]'
+                  }`}
+                >
+                  <GraduationCap className="w-7 h-7" strokeWidth={1.9} />
+                </span>
+                <span className="block text-sm sm:text-base font-bold text-slate-900">
+                  Student
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedAccountType('user');
+                  setStep('login');
+                }}
+                className={`group rounded-2xl border p-6 sm:p-7 flex flex-col items-center justify-center gap-3.5 transition-all duration-200 cursor-pointer hover:-translate-y-0.5 bg-transparent ${
+                  transparent
+                    ? 'border-white/60 hover:border-amber-500 hover:bg-white/15'
+                    : 'border-[#cfe2df] hover:border-amber-500 hover:bg-amber-50/40'
+                }`}
+              >
+                <span
+                  className={`w-14 h-14 rounded-full border flex items-center justify-center transition-transform duration-200 group-hover:scale-105 ${
+                    transparent
+                      ? 'bg-transparent border-amber-500/60 text-amber-700'
+                      : 'bg-transparent border-amber-300 text-amber-600'
+                  }`}
+                >
+                  <User className="w-7 h-7" strokeWidth={1.9} />
+                </span>
+                <span className="block text-sm sm:text-base font-bold text-slate-900">
+                  User
+                </span>
+              </button>
             </div>
           )}
 
@@ -322,8 +316,10 @@ export default function AuthModal({
                 <button
                   type="button"
                   onClick={() => setStep('choose_type')}
-                  className={`inline-flex items-center gap-1 text-xs font-semibold hover:text-[#2f7572] transition-colors cursor-pointer ${
-                    transparent ? 'text-slate-900' : 'text-slate-600'
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border text-xs font-medium transition-colors cursor-pointer ${
+                    transparent
+                      ? 'bg-white/30 hover:bg-white/55 border-white/65 text-slate-900'
+                      : 'bg-white hover:bg-[#f4fbfa] border-[#cde0dd] hover:border-[#2f7572] text-slate-700 hover:text-[#1f4f4d] shadow-[0_1px_2px_rgba(15,23,42,0.06)]'
                   }`}
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />

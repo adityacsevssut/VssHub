@@ -1,4 +1,37 @@
+import AppError from '../utils/AppError.js';
+import { env } from '../config/env.js';
 import { query, withTransaction } from '../config/db.js';
+
+const STAFF_ROLES = new Set(['ambassador', 'co_developer', 'manager', 'admin']);
+
+function isPrivilegedStaffAccount(user) {
+  if (!user) return false;
+  const email = String(user.email || '').trim().toLowerCase();
+  const isDev =
+    Boolean(email) &&
+    Array.isArray(env.DEVELOPER_EMAILS) &&
+    env.DEVELOPER_EMAILS.includes(email);
+  return isDev || STAFF_ROLES.has(String(user.role || '').trim().toLowerCase());
+}
+
+export function assertAccountTypeMatches(existingUser, accountType) {
+  if (!existingUser) return;
+  if (accountType !== 'student' && accountType !== 'user') return;
+  if (isPrivilegedStaffAccount(existingUser)) return;
+
+  const existingIsStudent = existingUser.is_student !== false;
+  const requestedIsStudent = accountType === 'student';
+
+  if (existingIsStudent !== requestedIsStudent) {
+    throw new AppError(
+      existingIsStudent
+        ? 'Account already exists with this email as a Student account. Please sign in using Student login.'
+        : 'Account already exists with this email as a User account. Please sign in using User login.',
+      409,
+      'ACCOUNT_TYPE_MISMATCH'
+    );
+  }
+}
 
 const PUBLIC_USER_COLUMNS = `
   id, email, full_name, role, is_student, ambassador_college,
@@ -58,7 +91,7 @@ const UserModel = {
     return withTransaction(async (client) => {
       // 1) Look up by Supabase UID first (authoritative Google identity)
       const byUid = await client.query(
-        `SELECT id, email, is_active, student_completed, is_student
+        `SELECT id, email, role, is_active, student_completed, is_student
          FROM users
          WHERE supabase_user_id = $1
          LIMIT 1
@@ -67,27 +100,24 @@ const UserModel = {
       );
 
       if (byUid.rows[0]) {
+        assertAccountTypeMatches(byUid.rows[0], accountType);
         const updated = await client.query(
           `UPDATE users
            SET is_email_verified = TRUE,
                avatar_url = COALESCE(NULLIF(avatar_url, ''), $2),
-               is_student = CASE
-                 WHEN student_completed = FALSE AND $3::boolean IS NOT NULL THEN $3::boolean
-                 ELSE is_student
-               END,
                last_login_at = NOW(),
                failed_login_attempts = 0,
                locked_until = NULL
            WHERE id = $1
            RETURNING ${PUBLIC_USER_COLUMNS}, token_version`,
-          [byUid.rows[0].id, avatarUrl, preferredIsStudent]
+          [byUid.rows[0].id, avatarUrl]
         );
         return updated.rows[0];
       }
 
       // 2) Link an existing account with the same verified email
       const byEmail = await client.query(
-        `SELECT id, supabase_user_id, is_active, student_completed, is_student
+        `SELECT id, email, role, supabase_user_id, is_active, student_completed, is_student
          FROM users
          WHERE email = $1
          LIMIT 1
@@ -96,21 +126,18 @@ const UserModel = {
       );
 
       if (byEmail.rows[0]) {
+        assertAccountTypeMatches(byEmail.rows[0], accountType);
         const linked = await client.query(
           `UPDATE users
            SET supabase_user_id = COALESCE(supabase_user_id, $2),
                is_email_verified = TRUE,
                avatar_url = COALESCE(NULLIF(avatar_url, ''), $3),
-               is_student = CASE
-                 WHEN student_completed = FALSE AND $4::boolean IS NOT NULL THEN $4::boolean
-                 ELSE is_student
-               END,
                last_login_at = NOW(),
                failed_login_attempts = 0,
                locked_until = NULL
            WHERE id = $1
            RETURNING ${PUBLIC_USER_COLUMNS}, token_version`,
-          [byEmail.rows[0].id, supabaseUserId, avatarUrl, preferredIsStudent]
+          [byEmail.rows[0].id, supabaseUserId, avatarUrl]
         );
         return linked.rows[0];
       }
@@ -123,7 +150,7 @@ const UserModel = {
          )
          VALUES ($1, NULL, $2, 'student', $5::boolean, 'google', $3, $4, TRUE, NOW())
          RETURNING ${PUBLIC_USER_COLUMNS}, token_version`,
-        [normalizedEmail, cleanName, supabaseUserId, avatarUrl, preferredIsStudent]
+        [normalizedEmail, cleanName, supabaseUserId, avatarUrl, preferredIsStudent ?? true]
       );
       return inserted.rows[0];
     });

@@ -60,14 +60,14 @@ export default function VerifiedBadge({
 
   const sizeClass =
     size === 'lg'
-      ? 'w-6 h-6'
+      ? 'w-7 h-7'
       : size === 'md'
-        ? 'w-5 h-5'
+        ? 'w-6 h-6'
         : size === 'sm'
-          ? 'w-4 h-4'
+          ? 'w-5 h-5'
           : size === 'xs'
-            ? 'w-3.5 h-3.5'
-            : 'w-[1em] h-[1em]';
+            ? 'w-4 h-4'
+            : 'w-[1.22em] h-[1.22em]';
 
   return (
     <span
