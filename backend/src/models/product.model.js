@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { env } from '../config/env.js';
 import { query } from '../config/db.js';
 
 function slugifyId(categoryId, title) {
@@ -40,6 +41,10 @@ const PRODUCT_SELECT = `
   p.notes_details,
   p.what_you_get,
   p.is_published,
+  p.created_by,
+  owner_u.full_name AS owner_name,
+  owner_u.email AS owner_email,
+  owner_u.role AS owner_role,
   p.created_at,
   p.updated_at,
   COALESCE(pr_agg.rating_avg, 5.0) AS rating_avg,
@@ -47,6 +52,7 @@ const PRODUCT_SELECT = `
 `;
 
 const PRODUCT_RATING_JOIN = `
+  LEFT JOIN users owner_u ON owner_u.id = p.created_by
   LEFT JOIN (
     SELECT
       product_id,
@@ -57,7 +63,10 @@ const PRODUCT_RATING_JOIN = `
   ) pr_agg ON pr_agg.product_id = p.id
 `;
 
-export function serializeProduct(row, { includePrivate = false } = {}) {
+export function serializeProduct(
+  row,
+  { includePrivate = false, viewerUserId = null, viewerIsDeveloper = false } = {}
+) {
   if (!row) return null;
   const price = Number(row.price ?? 0);
   const originalPrice =
@@ -131,10 +140,23 @@ export function serializeProduct(row, { includePrivate = false } = {}) {
   };
 
   if (includePrivate) {
+    const ownerEmail = String(row.owner_email || '').trim().toLowerCase();
+    const ownerIsDeveloper =
+      Boolean(ownerEmail) &&
+      Array.isArray(env.DEVELOPER_EMAILS) &&
+      env.DEVELOPER_EMAILS.includes(ownerEmail);
     base.imageStoragePaths = Array.isArray(row.image_storage_paths)
       ? row.image_storage_paths
       : [];
     base.zipStoragePath = row.zip_storage_path || '';
+    base.createdBy = row.created_by || null;
+    base.ownerName = row.owner_name || (ownerIsDeveloper ? 'Developer' : 'Fyvora');
+    base.ownerRole = ownerIsDeveloper ? 'developer' : row.owner_role || 'unknown';
+    base.ownerIsDeveloper = ownerIsDeveloper;
+    base.canEdit = Boolean(
+      viewerIsDeveloper ||
+        (viewerUserId && row.created_by && row.created_by === viewerUserId)
+    );
   }
   return base;
 }

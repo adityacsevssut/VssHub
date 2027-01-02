@@ -18,6 +18,7 @@ export const googleAuthSchema = {
       .string({ required_error: 'Supabase access token is required' })
       .trim()
       .min(20, 'Invalid Supabase access token'),
+    accountType: z.enum(['student', 'user']).optional(),
   }),
 };
 
@@ -28,6 +29,7 @@ export const loginSchema = {
       .string({ required_error: 'Password is required' })
       .min(1, 'Password is required')
       .max(128),
+    accountType: z.enum(['student', 'user']).optional(),
   }),
 };
 
@@ -73,6 +75,15 @@ export const updateProfileSchema = {
       college: z.string().trim().min(2, 'College name is too short').max(200).optional(),
       branch: z.string().trim().min(1, 'Branch is required').max(120).optional(),
       year: z.string().trim().min(1, 'Academic year is required').max(60).optional(),
+      admissionYear: z.coerce.number().int().min(1990).max(2100).optional(),
+      passoutYear: z.coerce.number().int().min(1990).max(2110).optional(),
+      organizationName: z.string().trim().max(140).optional(),
+      yearsOfExperience: z.coerce
+        .number()
+        .finite()
+        .min(0, 'Years of experience cannot be negative')
+        .max(60, 'Years of experience cannot exceed 60')
+        .optional(),
       studentCompleted: z.boolean().optional(),
     })
     .refine((data) => Object.keys(data).length > 0, {

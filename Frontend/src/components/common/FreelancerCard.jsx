@@ -2,8 +2,10 @@
 
 import React, { memo, useEffect, useState } from 'react';
 import { ChevronRight, Lock, Star } from 'lucide-react';
-import VerifiedBadge from '@/components/common/VerifiedBadge';
+import VerifiedBadge, { getVerifiedBadgeVariant } from '@/components/common/VerifiedBadge';
 import {
+  DEFAULT_USER_ORGANIZATION,
+  formatExperienceLabel,
   parseHostelInfo,
   resolveFreelancerPortrait,
   resolveFreelancerThumbnail,
@@ -55,7 +57,15 @@ function FreelancerCard({
     initialThumbSrc;
 
   const parsedHostel = parseHostelInfo(freelancer?.hostel);
-  const collegeName = freelancer?.college || parsedHostel.hall;
+  const isStudentCreator = freelancer?.isStudent !== false;
+  const primarySubtitle = isStudentCreator
+    ? freelancer?.college || parsedHostel.hall
+    : freelancer?.organizationName || freelancer?.college || DEFAULT_USER_ORGANIZATION;
+  const secondaryMeta = isStudentCreator
+    ? freelancer?.branch || ''
+    : freelancer?.experienceLabel || formatExperienceLabel(freelancer?.yearsOfExperience) || freelancer?.branch || 'Fresher';
+  const statusLabel = isStudentCreator ? 'On Campus' : 'Available';
+  const collegeName = primarySubtitle;
   const displayRole = matchedEntry?.role || freelancer?.role || 'Freelancer Role Title';
   const entryMinPrice =
     matchedEntry && Array.isArray(matchedEntry.services) && matchedEntry.services.length > 0
@@ -113,7 +123,7 @@ function FreelancerCard({
             <h3 className="text-[15px] sm:text-base font-bold text-white leading-tight truncate drop-shadow-sm flex items-center gap-1.5 min-w-0">
               <span className="truncate">{freelancer.name}</span>
               {(freelancer.isVerified || freelancer.verificationStatus === 'verified') && (
-                <VerifiedBadge />
+                <VerifiedBadge variant={getVerifiedBadgeVariant(freelancer)} />
               )}
             </h3>
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-black/20 backdrop-blur-md border border-white/40 text-white text-[11px] font-bold tabular-nums shrink-0">
@@ -127,6 +137,11 @@ function FreelancerCard({
           <p className="text-[11px] font-medium text-[#9ee0dc] truncate leading-snug">
             {collegeName}
           </p>
+          {!isStudentCreator && secondaryMeta && (
+            <p className="text-[10px] font-medium text-white/75 truncate leading-snug">
+              {secondaryMeta}
+            </p>
+          )}
         </div>
       </div>
     );
@@ -177,7 +192,7 @@ function FreelancerCard({
                 className="w-8 h-8 rounded-full object-cover object-top border border-[#cfe2df]"
               />
               <span
-                title="On Campus"
+                title={statusLabel}
                 className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white"
               />
             </div>
@@ -185,11 +200,12 @@ function FreelancerCard({
               <h3 className="text-sm font-bold text-slate-900 leading-tight truncate flex items-center gap-1">
                 <span className="truncate">{freelancer.name}</span>
                 {(freelancer.isVerified || freelancer.verificationStatus === 'verified') && (
-                  <VerifiedBadge />
+                  <VerifiedBadge variant={getVerifiedBadgeVariant(freelancer)} />
                 )}
               </h3>
               <p className="text-[11px] font-medium text-[#2f7572] truncate">
                 {collegeName}
+                {!isStudentCreator && secondaryMeta ? ` · ${secondaryMeta}` : ''}
               </p>
             </div>
           </div>
@@ -224,7 +240,7 @@ function FreelancerCard({
               Starting from {lowestCostLabel}
             </span>
             <span className="text-[11px] font-medium text-emerald-700">
-              On Campus
+              {statusLabel}
             </span>
           </div>
 

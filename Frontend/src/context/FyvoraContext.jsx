@@ -50,7 +50,10 @@ import { connectSocket, disconnectSocket } from '@/lib/socketClient';
 import { getProductUrl } from '@/lib/catalogService';
 import { startSupabaseGoogleLogin } from '@/lib/supabaseAuth';
 import {
+  DEFAULT_USER_ORGANIZATION,
   buildFreelancerProfile,
+  computeStudentYearLabel,
+  formatExperienceLabel,
   isValidLinkedInUrl,
   isValidTelegramUrl,
   formatStudentName,
@@ -156,11 +159,16 @@ export function FyvoraProvider({ children }) {
     customBranch: '',
     year: '1st Year',
     customYear: '',
+    admissionYear: '',
+    passoutYear: '',
+    organizationName: '',
+    yearsOfExperience: '',
   });
   const [freelancerSaving, setFreelancerSaving] = useState(false);
   const [freelancerForm, setFreelancerForm] = useState({
     hasStudentId: false,
     studentIdPreviewUrl: '',
+    govtIdType: 'Aadhaar',
     roleCount: 1,
     roleEntries: [{ domain: '', role: '', bio: '', thumbnailUrl: '', services: [] }],
     role: '',
@@ -366,7 +374,7 @@ export function FyvoraProvider({ children }) {
             ? storedCustom.find((f) => f?.ownerEmail === normalizedEmail)
             : null;
           const hydrated =
-            apiUser.role === 'ambassador'
+            ['ambassador', 'co_developer', 'manager'].includes(apiUser.role)
               ? {
                   ...apiUser,
                   authSource: 'backend',
@@ -541,7 +549,7 @@ export function FyvoraProvider({ children }) {
 
   // Hydrate persisted My Product library (claimed free items & verified purchases) strictly from PostgreSQL
   useEffect(() => {
-    if (!currentUser || currentUser.authSource !== 'backend' || currentUser.role === 'ambassador') {
+    if (!currentUser || currentUser.authSource !== 'backend') {
       setLibraryItems([]);
       return undefined;
     }
@@ -562,7 +570,7 @@ export function FyvoraProvider({ children }) {
 
   // Hydrate persisted wishlist strictly from PostgreSQL for the authenticated user (never merge anonymous/other-user items)
   useEffect(() => {
-    if (!currentUser || currentUser.authSource !== 'backend' || currentUser.role === 'ambassador') {
+    if (!currentUser || currentUser.authSource !== 'backend') {
       if (!currentUser) {
         setWishlistedProducts({});
         setWishlistItems([]);
@@ -600,7 +608,7 @@ export function FyvoraProvider({ children }) {
 
   // Hydrate authenticated user's submitted freelancer ratings, product ratings & Fyvora feedback from PostgreSQL
   useEffect(() => {
-    if (!currentUser || currentUser.authSource !== 'backend' || currentUser.role === 'ambassador') {
+    if (!currentUser || currentUser.authSource !== 'backend') {
       setMyRatingsByProject({});
       setMyRatingsByFreelancer({});
       setMyProductRatings({});
@@ -847,7 +855,11 @@ export function FyvoraProvider({ children }) {
 
   // Hydrate authenticated user's live freelancer profile & private Student ID status from PostgreSQL
   useEffect(() => {
-    if (!currentUser || currentUser.authSource !== 'backend' || currentUser.role === 'ambassador') return;
+    if (
+      !currentUser ||
+      currentUser.authSource !== 'backend' ||
+      ['ambassador', 'co_developer', 'manager'].includes(currentUser.role)
+    ) return;
     let cancelled = false;
     apiRequest('/freelancers/me')
       .then((res) => {
@@ -856,6 +868,7 @@ export function FyvoraProvider({ children }) {
         const studentIdInfo = res?.data?.studentId || {};
         const hasStudentId = Boolean(studentIdInfo.hasStudentId);
         const studentIdPreviewUrl = studentIdInfo.previewUrl || '';
+        const govtIdType = studentIdInfo.govtIdType || 'Aadhaar';
         const hydratedIsStudent =
           res?.data?.isStudent === true
             ? true
@@ -876,6 +889,7 @@ export function FyvoraProvider({ children }) {
             ...prev,
             hasStudentId,
             studentIdPreviewUrl,
+            govtIdType,
           }));
           return;
         }
@@ -921,6 +935,7 @@ export function FyvoraProvider({ children }) {
         setFreelancerForm({
           hasStudentId,
           studentIdPreviewUrl,
+          govtIdType,
           roleCount: Math.min(5, Math.max(1, rawEntries.length)),
           roleEntries: rawEntries,
           role: profile.role || '',
@@ -1001,11 +1016,7 @@ export function FyvoraProvider({ children }) {
 
   // Hydrate project requests, delivered/received projects & connect Socket.io for live updates and presence
   useEffect(() => {
-    if (
-      !currentUser ||
-      currentUser.authSource !== 'backend' ||
-      currentUser.role === 'ambassador'
-    ) {
+    if (!currentUser || currentUser.authSource !== 'backend') {
       disconnectSocket();
       if (!currentUser) {
         setFreelancerRequests([]);
@@ -1206,6 +1217,20 @@ export function FyvoraProvider({ children }) {
       customBranch,
       year,
       customYear,
+      admissionYear:
+        currentUser.admissionYear !== null && currentUser.admissionYear !== undefined
+          ? String(currentUser.admissionYear)
+          : '',
+      passoutYear:
+        currentUser.passoutYear !== null && currentUser.passoutYear !== undefined
+          ? String(currentUser.passoutYear)
+          : '',
+      organizationName: currentUser.organizationName || '',
+      yearsOfExperience:
+        currentUser.yearsOfExperience !== null &&
+        currentUser.yearsOfExperience !== undefined
+          ? String(currentUser.yearsOfExperience)
+          : '',
     });
 
     const existingFreelancer =
@@ -1274,6 +1299,7 @@ export function FyvoraProvider({ children }) {
       setFreelancerForm((prev) => ({
         hasStudentId: Boolean(currentUser.hasStudentId || prev.hasStudentId),
         studentIdPreviewUrl: prev.studentIdPreviewUrl || '',
+        govtIdType: currentUser.govtIdType || prev.govtIdType || 'Aadhaar',
         roleCount: Math.min(5, Math.max(1, hydratedEntries.length)),
         roleEntries: hydratedEntries,
         role: existingFreelancer.role || prev.role || '',
@@ -1613,6 +1639,36 @@ export function FyvoraProvider({ children }) {
     setMobileMenuOpen(false);
     setAccountMenuOpen(false);
     pushRoute('/ambassador');
+  };
+
+  const openCoDeveloperPortalPage = () => {
+    if (!currentUser) {
+      openLoginPage('login', '/co-developer');
+      return;
+    }
+    if (currentUser.role !== 'co_developer') {
+      showToast('Co-Developer access required.');
+      return;
+    }
+    setBagOpen(false);
+    setMobileMenuOpen(false);
+    setAccountMenuOpen(false);
+    pushRoute('/co-developer');
+  };
+
+  const openManagerPortalPage = () => {
+    if (!currentUser) {
+      openLoginPage('login', '/manager');
+      return;
+    }
+    if (currentUser.role !== 'manager') {
+      showToast('Store Manager access required.');
+      return;
+    }
+    setBagOpen(false);
+    setMobileMenuOpen(false);
+    setAccountMenuOpen(false);
+    pushRoute('/manager');
   };
 
   // Direct Real ZIP Download for Free items (via /products/:id/download) & Paid Library Items (via /users/me/products/:id/download)
@@ -2393,7 +2449,7 @@ export function FyvoraProvider({ children }) {
   };
 
   const mergeBackendUser = (apiUser) => {
-    if (apiUser?.role === 'ambassador') {
+    if (['ambassador', 'co_developer', 'manager'].includes(apiUser?.role)) {
       return {
         ...apiUser,
         authSource: 'backend',
@@ -2412,7 +2468,7 @@ export function FyvoraProvider({ children }) {
     };
   };
 
-  const handleAuthSubmit = async (e) => {
+  const handleAuthSubmit = async (e, accountType = null) => {
     e.preventDefault();
     setAuthError('');
     const normalizedEmail = authForm.email.trim().toLowerCase();
@@ -2425,20 +2481,20 @@ export function FyvoraProvider({ children }) {
     try {
       const res = await apiRequest('/auth/login', {
         method: 'POST',
-        body: { email: normalizedEmail, password: authForm.password },
+        body: {
+          email: normalizedEmail,
+          password: authForm.password,
+          ...(accountType === 'student' || accountType === 'user'
+            ? { accountType }
+            : {}),
+        },
       });
       const signedInUser = mergeBackendUser(res?.data?.user);
       setCurrentUser(signedInUser);
       saveJsonStorage('fyvora_current_user', signedInUser);
       setAuthForm((prev) => ({ ...prev, password: '' }));
       showToast(`Signed in as ${signedInUser.name}`);
-      if (signedInUser.role === 'ambassador') {
-        setAuthModalOpen(false);
-        setAuthModalRedirect(null);
-        pushRoute('/ambassador');
-      } else {
-        finalizePostAuth();
-      }
+      finalizePostAuth();
     } catch (err) {
       showToast(err?.message || 'Unable to sign in. Please try again.');
     } finally {
@@ -2446,7 +2502,7 @@ export function FyvoraProvider({ children }) {
     }
   };
 
-  const handleGoogleDirectLogin = async () => {
+  const handleGoogleDirectLogin = async (accountType = null) => {
     setAuthError('');
     setAuthBusy(true);
     try {
@@ -2455,19 +2511,24 @@ export function FyvoraProvider({ children }) {
         (pathname && pathname !== '/login' && pathname !== '/auth/callback'
           ? pathname
           : '/');
-      await startSupabaseGoogleLogin({ redirectAfter });
+      await startSupabaseGoogleLogin({ redirectAfter, accountType });
     } catch (err) {
       setAuthBusy(false);
       showToast(err?.message || 'Unable to start Google Sign-In right now.');
     }
   };
 
-  const completeGoogleLogin = async (supabaseAccessToken) => {
+  const completeGoogleLogin = async (supabaseAccessToken, accountType = null) => {
     setAuthBusy(true);
     try {
       const res = await apiRequest('/auth/google', {
         method: 'POST',
-        body: { supabaseAccessToken },
+        body: {
+          supabaseAccessToken,
+          ...(accountType === 'student' || accountType === 'user'
+            ? { accountType }
+            : {}),
+        },
       });
       const signedInUser = mergeBackendUser(res?.data?.user);
       setCurrentUser(signedInUser);
@@ -2650,8 +2711,16 @@ export function FyvoraProvider({ children }) {
     }
 
     if (studentForm.isStudent === false) {
-      if (currentUser.role === 'freelancer') {
-        showToast('Active freelancer accounts must remain student accounts');
+      const resolvedOrg =
+        String(studentForm.organizationName || '').trim() || DEFAULT_USER_ORGANIZATION;
+      const rawExp =
+        studentForm.yearsOfExperience === '' ||
+        studentForm.yearsOfExperience === null ||
+        studentForm.yearsOfExperience === undefined
+          ? 0
+          : Number(studentForm.yearsOfExperience);
+      if (!Number.isFinite(rawExp) || rawExp < 0 || rawExp > 60) {
+        showToast('Years of experience must be a number between 0 and 60');
         return;
       }
 
@@ -2666,7 +2735,12 @@ export function FyvoraProvider({ children }) {
           hostel: '',
           branch: '',
           year: '',
+          admissionYear: null,
+          passoutYear: null,
           yearBranch: '',
+          organizationName: resolvedOrg,
+          yearsOfExperience: rawExp,
+          experienceLabel: formatExperienceLabel(rawExp),
           studentCompleted: true,
         };
 
@@ -2676,6 +2750,8 @@ export function FyvoraProvider({ children }) {
             body: {
               name: updatedName,
               isStudent: false,
+              organizationName: resolvedOrg,
+              yearsOfExperience: rawExp,
               studentCompleted: true,
             },
           });
@@ -2697,7 +2773,7 @@ export function FyvoraProvider({ children }) {
         }
         setCurrentUser(savedUser);
         saveJsonStorage('fyvora_current_user', savedUser);
-        showToast('Account saved — Store access unlocked (Freelancer mode is for students only)');
+        showToast('User details saved — Store & freelancer registration unlocked');
       } catch (err) {
         showToast(
           err?.message || 'Unable to save your details right now. Please try again.'
@@ -2717,16 +2793,26 @@ export function FyvoraProvider({ children }) {
       studentForm.stream === 'Other' || studentForm.branch === 'Other'
         ? String(studentForm.customBranch || '').trim()
         : String(studentForm.branch || '').trim();
-    const resolvedYear =
-      studentForm.stream === 'Other' || studentForm.year === 'Other'
-        ? String(studentForm.customYear || '').trim()
-        : String(studentForm.year || '').trim();
+    const admYear = Number(studentForm.admissionYear);
+    const passYear = Number(studentForm.passoutYear);
 
-    if (!resolvedStream || !collegeClean || !resolvedBranch || !resolvedYear) {
-      showToast('Please complete Stream, College Name, Branch, and Academic Year');
+    if (!resolvedStream || !collegeClean || !resolvedBranch) {
+      showToast('Please complete Stream, College Name, and Branch');
+      return;
+    }
+    if (!Number.isInteger(admYear) || !Number.isInteger(passYear) || admYear < 1990 || passYear > 2110) {
+      showToast('Please select both Admission Year and Passout Year');
+      return;
+    }
+    if (passYear < admYear) {
+      showToast('Passout Year cannot be earlier than Admission Year');
       return;
     }
 
+    const resolvedYear = computeStudentYearLabel({
+      admissionYear: admYear,
+      passoutYear: passYear,
+    });
     const yearBranch = `${resolvedYear} ${resolvedBranch}`;
 
     setStudentSaving(true);
@@ -2740,7 +2826,12 @@ export function FyvoraProvider({ children }) {
         hostel: collegeClean,
         branch: resolvedBranch,
         year: resolvedYear,
+        admissionYear: admYear,
+        passoutYear: passYear,
         yearBranch,
+        organizationName: '',
+        yearsOfExperience: null,
+        experienceLabel: '',
         studentCompleted: true,
       };
 
@@ -2754,6 +2845,8 @@ export function FyvoraProvider({ children }) {
             college: collegeClean,
             branch: resolvedBranch,
             year: resolvedYear,
+            admissionYear: admYear,
+            passoutYear: passYear,
             studentCompleted: true,
           },
         });
@@ -2888,22 +2981,35 @@ export function FyvoraProvider({ children }) {
     setFreelancerForm((prev) => ({ ...prev, thumbnail: '' }));
   };
 
-  const handleUploadStudentId = async (dataUrl) => {
+  const handleUploadStudentId = async (dataUrl, { govtIdType } = {}) => {
     if (!currentUser || currentUser.authSource !== 'backend') {
       return null;
     }
+    const isNonStudent = currentUser.isStudent === false;
+    const body = {
+      dataUrl,
+      ...(isNonStudent && govtIdType ? { govtIdType } : {}),
+    };
     const res = await apiRequest('/freelancers/me/student-id', {
       method: 'POST',
-      body: { dataUrl },
+      body,
     });
     const previewUrl = res?.data?.previewUrl || '';
+    const savedGovtType = res?.data?.govtIdType || govtIdType || '';
     setFreelancerForm((prev) => ({
       ...prev,
       hasStudentId: true,
       studentIdPreviewUrl: previewUrl,
+      ...(savedGovtType ? { govtIdType: savedGovtType } : {}),
     }));
     setCurrentUser((prev) =>
-      prev ? { ...prev, hasStudentId: true } : prev
+      prev
+        ? {
+            ...prev,
+            hasStudentId: true,
+            ...(savedGovtType ? { govtIdType: savedGovtType } : {}),
+          }
+        : prev
     );
     return previewUrl;
   };
@@ -2917,18 +3023,22 @@ export function FyvoraProvider({ children }) {
       studentIdPreviewUrl: '',
     }));
     setCurrentUser((prev) =>
-      prev ? { ...prev, hasStudentId: false } : prev
+      prev ? { ...prev, hasStudentId: false, govtIdType: '' } : prev
     );
   };
 
   const handleRegisterFreelancer = async (e) => {
     e.preventDefault();
-    if (!currentUser?.studentCompleted || currentUser?.isStudent !== true) {
-      showToast('Only verified Student Accounts can register as a freelancer');
+    if (!currentUser?.studentCompleted) {
+      showToast('Please save your basic account details first before registering as a freelancer');
       return;
     }
     if (!freelancerForm.hasStudentId) {
-      showToast('Step 1: Please upload your Student ID card first');
+      showToast(
+        currentUser.isStudent === false
+          ? 'Step 1: Please upload your Government ID (Aadhaar, Voter ID, or Driving Licence) first'
+          : 'Step 1: Please upload your Student ID card first'
+      );
       return;
     }
 
@@ -3474,7 +3584,9 @@ export function FyvoraProvider({ children }) {
       pathname.startsWith('/my-projects') ||
       pathname.startsWith('/wishlist') ||
       pathname.startsWith('/dev-portal') ||
-      pathname.startsWith('/ambassador')
+      pathname.startsWith('/ambassador') ||
+      pathname.startsWith('/co-developer') ||
+      pathname.startsWith('/manager')
     ) {
       pushRoute('/');
     }
@@ -3495,22 +3607,14 @@ export function FyvoraProvider({ children }) {
   const isMyProductRoute = pathname.startsWith('/my-product');
   const isMyProjectsRoute = pathname.startsWith('/my-projects');
   const isDevPortalRoute = pathname.startsWith('/dev-portal');
-  const isAmbassadorAccount = currentUser?.role === 'ambassador';
   const isAmbassadorRoute = pathname.startsWith('/ambassador');
-  const isAmbassadorBlockedRoute = isAmbassadorAccount && !isAmbassadorRoute;
+  const isCoDeveloperRoute = pathname.startsWith('/co-developer');
+  const isManagerRoute = pathname.startsWith('/manager');
   const isPreviewRoute = pathname.startsWith('/preview');
 
-  // Lock Student Ambassadors strictly inside /ambassador across refreshes, revisits & manual URL changes
-  useEffect(() => {
-    if (isAmbassadorBlockedRoute) {
-      router.replace('/ambassador');
-    }
-  }, [isAmbassadorBlockedRoute, router]);
-
-  const showNavbar = isHomeRoute && !isAmbassadorAccount;
-  const showFooter = isHomeRoute && !isAmbassadorAccount;
+  const showNavbar = isHomeRoute;
+  const showFooter = isHomeRoute;
   const showFloatingCart =
-    !isAmbassadorAccount &&
     !isLoginRoute &&
     !isAuthCallbackRoute &&
     !isAccountRoute &&
@@ -3519,6 +3623,8 @@ export function FyvoraProvider({ children }) {
     !isMyProjectsRoute &&
     !isDevPortalRoute &&
     !isAmbassadorRoute &&
+    !isCoDeveloperRoute &&
+    !isManagerRoute &&
     !isProductRoute &&
     !isPreviewRoute &&
     currentUser &&
@@ -3841,6 +3947,8 @@ export function FyvoraProvider({ children }) {
     openAboutPage,
     openDevPortalPage,
     openAmbassadorPortalPage,
+    openCoDeveloperPortalPage,
+    openManagerPortalPage,
     toggleWishlist,
     downloadFreeProduct,
     addToCart,
@@ -3898,6 +4006,8 @@ export function FyvoraProvider({ children }) {
             openAboutPage={openAboutPage}
             openDevPortalPage={openDevPortalPage}
             openAmbassadorPortalPage={openAmbassadorPortalPage}
+            openCoDeveloperPortalPage={openCoDeveloperPortalPage}
+            openManagerPortalPage={openManagerPortalPage}
             openCategoryPage={openCategoryPage}
             openCustomTemplatePage={openCustomTemplatePage}
             openFreelancerDetailsPage={openFreelancerDetailsPage}
@@ -3917,20 +4027,7 @@ export function FyvoraProvider({ children }) {
           />
         )}
 
-        {isAmbassadorBlockedRoute ? (
-          <main className="flex-1 min-h-screen bg-[#f5f6f6] flex items-center justify-center px-4">
-            <div className="text-center space-y-2">
-              <p className="text-sm font-semibold text-slate-800">
-                Redirecting to your Student Ambassador Dashboard...
-              </p>
-              <p className="text-xs text-slate-500">
-                Ambassador accounts stay locked to the verification portal.
-              </p>
-            </div>
-          </main>
-        ) : (
-          children
-        )}
+        {children}
 
         {showFooter && (
           <Footer

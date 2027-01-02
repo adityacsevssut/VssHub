@@ -3,6 +3,7 @@ import { env } from '../config/env.js';
 import { sendSuccess } from '../utils/apiResponse.js';
 import ambassadorsRoutes from './ambassadors.routes.js';
 import authRoutes from './auth.routes.js';
+import coDevelopersRoutes from './coDevelopers.routes.js';
 import collegesRoutes from './colleges.routes.js';
 import feedbackRoutes from './feedback.routes.js';
 import freelancersRoutes from './freelancers.routes.js';
@@ -26,6 +27,7 @@ router.get('/', (_req, res) => {
 });
 
 router.use('/health', healthRoutes);
+router.use('/co-developers', coDevelopersRoutes);
 router.use('/ambassadors', ambassadorsRoutes);
 router.use('/auth', authRoutes);
 router.use('/colleges', collegesRoutes);

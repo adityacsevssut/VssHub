@@ -24,12 +24,8 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { sendSuccess } from '../utils/apiResponse.js';
 
 function assertNotAmbassador(user) {
-  if (!user || user.role === 'ambassador') {
-    throw new AppError(
-      'Student Ambassador accounts cannot access project workspaces.',
-      403,
-      'FORBIDDEN_ROLE'
-    );
+  if (!user) {
+    throw new AppError('Authentication required.', 401, 'AUTH_REQUIRED');
   }
 }
 

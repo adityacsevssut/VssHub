@@ -284,10 +284,13 @@ export const upsertFreelancerSchema = {
 export const studentIdUploadSchema = {
   body: z.object({
     dataUrl: z
-      .string({ required_error: 'Student ID card image is required' })
+      .string({ required_error: 'ID card image is required' })
       .trim()
-      .min(30, 'Invalid Student ID image data')
-      .max(320000, 'Compressed Student ID image is too large (max 230 KB)'),
+      .min(30, 'Invalid ID image data')
+      .max(320000, 'Compressed ID image is too large (max 230 KB)'),
+    govtIdType: z
+      .enum(['Aadhaar', 'Voter ID', 'Driving Licence'])
+      .optional(),
   }),
 };
 

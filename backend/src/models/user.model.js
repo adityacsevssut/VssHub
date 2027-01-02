@@ -3,7 +3,9 @@ import { query, withTransaction } from '../config/db.js';
 const PUBLIC_USER_COLUMNS = `
   id, email, full_name, role, is_student, ambassador_college,
   (student_id_storage_path IS NOT NULL) AS has_student_id,
-  stream, college, branch, year_of_study,
+  govt_id_type,
+  stream, college, branch, year_of_study, admission_year, passout_year,
+  organization_name, years_of_experience,
   auth_provider, avatar_url, student_completed,
   (password_hash IS NOT NULL) AS has_password,
   is_email_verified, is_active, last_login_at, created_at, updated_at
@@ -44,17 +46,19 @@ const UserModel = {
     return rows[0] || null;
   },
 
-  async upsertGoogleUser({ supabaseUserId, email, fullName, avatarUrl = null }) {
+  async upsertGoogleUser({ supabaseUserId, email, fullName, avatarUrl = null, accountType = null }) {
     const normalizedEmail = String(email || '').trim().toLowerCase();
     const cleanName =
       String(fullName || '').trim().length >= 2
         ? String(fullName).trim()
-        : normalizedEmail.split('@')[0].slice(0, 60) || 'FYVORA Student';
+        : normalizedEmail.split('@')[0].slice(0, 60) || 'FYVORA User';
+    const preferredIsStudent =
+      accountType === 'student' ? true : accountType === 'user' ? false : null;
 
     return withTransaction(async (client) => {
       // 1) Look up by Supabase UID first (authoritative Google identity)
       const byUid = await client.query(
-        `SELECT id, email, is_active
+        `SELECT id, email, is_active, student_completed, is_student
          FROM users
          WHERE supabase_user_id = $1
          LIMIT 1
@@ -67,19 +71,23 @@ const UserModel = {
           `UPDATE users
            SET is_email_verified = TRUE,
                avatar_url = COALESCE(NULLIF(avatar_url, ''), $2),
+               is_student = CASE
+                 WHEN student_completed = FALSE AND $3::boolean IS NOT NULL THEN $3::boolean
+                 ELSE is_student
+               END,
                last_login_at = NOW(),
                failed_login_attempts = 0,
                locked_until = NULL
            WHERE id = $1
            RETURNING ${PUBLIC_USER_COLUMNS}, token_version`,
-          [byUid.rows[0].id, avatarUrl]
+          [byUid.rows[0].id, avatarUrl, preferredIsStudent]
         );
         return updated.rows[0];
       }
 
       // 2) Link an existing account with the same verified email
       const byEmail = await client.query(
-        `SELECT id, supabase_user_id, is_active
+        `SELECT id, supabase_user_id, is_active, student_completed, is_student
          FROM users
          WHERE email = $1
          LIMIT 1
@@ -93,25 +101,29 @@ const UserModel = {
            SET supabase_user_id = COALESCE(supabase_user_id, $2),
                is_email_verified = TRUE,
                avatar_url = COALESCE(NULLIF(avatar_url, ''), $3),
+               is_student = CASE
+                 WHEN student_completed = FALSE AND $4::boolean IS NOT NULL THEN $4::boolean
+                 ELSE is_student
+               END,
                last_login_at = NOW(),
                failed_login_attempts = 0,
                locked_until = NULL
            WHERE id = $1
            RETURNING ${PUBLIC_USER_COLUMNS}, token_version`,
-          [byEmail.rows[0].id, supabaseUserId, avatarUrl]
+          [byEmail.rows[0].id, supabaseUserId, avatarUrl, preferredIsStudent]
         );
         return linked.rows[0];
       }
 
-      // 3) First-time Google sign-in creates the student account automatically (no separate sign up)
+      // 3) First-time Google sign-in creates account automatically with chosen accountType (student or user)
       const inserted = await client.query(
         `INSERT INTO users (
-           email, password_hash, full_name, role, auth_provider,
+           email, password_hash, full_name, role, is_student, auth_provider,
            supabase_user_id, avatar_url, is_email_verified, last_login_at
          )
-         VALUES ($1, NULL, $2, 'student', 'google', $3, $4, TRUE, NOW())
+         VALUES ($1, NULL, $2, 'student', $5::boolean, 'google', $3, $4, TRUE, NOW())
          RETURNING ${PUBLIC_USER_COLUMNS}, token_version`,
-        [normalizedEmail, cleanName, supabaseUserId, avatarUrl]
+        [normalizedEmail, cleanName, supabaseUserId, avatarUrl, preferredIsStudent]
       );
       return inserted.rows[0];
     });
@@ -180,9 +192,23 @@ const UserModel = {
     );
   },
 
+  async setIsStudentIfIncomplete(userId, isStudent) {
+    const { rows } = await query(
+      `UPDATE users
+       SET is_student = $2::boolean
+       WHERE id = $1 AND student_completed = FALSE AND role NOT IN ('ambassador', 'co_developer', 'manager')
+       RETURNING ${PUBLIC_USER_COLUMNS}, token_version`,
+      [userId, Boolean(isStudent)]
+    );
+    return rows[0] || null;
+  },
+
   async findStudentIdPathById(userId) {
     const { rows } = await query(
-      `SELECT id, role, is_student, student_completed, student_id_storage_path, student_id_uploaded_at
+      `SELECT
+         id, role, is_student, student_completed,
+         student_id_storage_path, student_id_uploaded_at, govt_id_type,
+         organization_name, years_of_experience, admission_year, passout_year
        FROM users
        WHERE id = $1
        LIMIT 1`,
@@ -191,23 +217,44 @@ const UserModel = {
     return rows[0] || null;
   },
 
-  async updateStudentIdPath(userId, storagePath) {
+  async updateStudentIdPath(userId, storagePath, govtIdType = null) {
     const { rows } = await query(
       `UPDATE users
        SET student_id_storage_path = $2::text,
-           student_id_uploaded_at = CASE WHEN $2::text IS NULL THEN NULL ELSE NOW() END
+           student_id_uploaded_at = CASE WHEN $2::text IS NULL THEN NULL ELSE NOW() END,
+           govt_id_type = CASE WHEN $2::text IS NULL THEN NULL ELSE $3::text END
        WHERE id = $1
-       RETURNING id, (student_id_storage_path IS NOT NULL) AS has_student_id, student_id_uploaded_at`,
-      [userId, storagePath || null]
+       RETURNING id, (student_id_storage_path IS NOT NULL) AS has_student_id, student_id_uploaded_at, govt_id_type`,
+      [userId, storagePath || null, govtIdType || null]
     );
     return rows[0] || null;
   },
 
   async updateProfile(
     userId,
-    { fullName, isStudent, stream, college, branch, yearOfStudy, studentCompleted }
+    {
+      fullName,
+      isStudent,
+      stream,
+      college,
+      branch,
+      yearOfStudy,
+      admissionYear,
+      passoutYear,
+      organizationName,
+      yearsOfExperience,
+      studentCompleted,
+    }
   ) {
     if (isStudent === false) {
+      const orgVal =
+        String(organizationName || '').trim() || 'Fyvora Technology';
+      const expVal =
+        yearsOfExperience !== undefined &&
+        yearsOfExperience !== null &&
+        yearsOfExperience !== ''
+          ? Math.max(0, Math.min(60, Number(yearsOfExperience)))
+          : 0;
       const { rows } = await query(
         `UPDATE users
          SET full_name = COALESCE($2, full_name),
@@ -216,12 +263,18 @@ const UserModel = {
              college = NULL,
              branch = NULL,
              year_of_study = NULL,
-             student_completed = COALESCE($3, TRUE)
+             admission_year = NULL,
+             passout_year = NULL,
+             organization_name = $3,
+             years_of_experience = $4,
+             student_completed = COALESCE($5, TRUE)
          WHERE id = $1
          RETURNING ${PUBLIC_USER_COLUMNS}`,
         [
           userId,
           fullName !== undefined ? fullName.trim() : null,
+          orgVal,
+          expVal,
           studentCompleted !== undefined ? Boolean(studentCompleted) : true,
         ]
       );
@@ -236,7 +289,11 @@ const UserModel = {
            college = COALESCE($5, college),
            branch = COALESCE($6, branch),
            year_of_study = COALESCE($7, year_of_study),
-           student_completed = COALESCE($8, student_completed)
+           admission_year = COALESCE($8, admission_year),
+           passout_year = COALESCE($9, passout_year),
+           organization_name = NULL,
+           years_of_experience = NULL,
+           student_completed = COALESCE($10, student_completed)
        WHERE id = $1
        RETURNING ${PUBLIC_USER_COLUMNS}`,
       [
@@ -247,6 +304,8 @@ const UserModel = {
         college !== undefined ? college.trim() : null,
         branch !== undefined ? branch.trim() : null,
         yearOfStudy !== undefined ? yearOfStudy.trim() : null,
+        admissionYear !== undefined && admissionYear !== null ? Number(admissionYear) : null,
+        passoutYear !== undefined && passoutYear !== null ? Number(passoutYear) : null,
         studentCompleted !== undefined ? Boolean(studentCompleted) : null,
       ]
     );

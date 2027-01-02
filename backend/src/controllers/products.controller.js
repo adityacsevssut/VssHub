@@ -82,7 +82,13 @@ export const listDevProducts = asyncHandler(async (req, res) => {
   sendSuccess(res, {
     message: 'Developer catalog loaded',
     data: {
-      products: rows.map((r) => serializeProduct(r, { includePrivate: true })),
+      products: rows.map((r) =>
+        serializeProduct(r, {
+          includePrivate: true,
+          viewerUserId: req.user.id,
+          viewerIsDeveloper: true,
+        })
+      ),
     },
   });
 });
@@ -94,7 +100,11 @@ export const createDevProduct = asyncHandler(async (req, res) => {
     statusCode: 201,
     message: 'Template added successfully',
     data: {
-      product: serializeProduct(created, { includePrivate: true }),
+      product: serializeProduct(created, {
+        includePrivate: true,
+        viewerUserId: req.user.id,
+        viewerIsDeveloper: true,
+      }),
     },
   });
 });
@@ -122,7 +132,11 @@ export const updateDevProduct = asyncHandler(async (req, res) => {
   sendSuccess(res, {
     message: 'Template updated successfully',
     data: {
-      product: serializeProduct(updated, { includePrivate: true }),
+      product: serializeProduct(updated, {
+        includePrivate: true,
+        viewerUserId: req.user.id,
+        viewerIsDeveloper: true,
+      }),
     },
   });
 });
@@ -174,6 +188,117 @@ export const uploadDevProductImage = asyncHandler(async (req, res) => {
       sizeBytes: uploaded.sizeBytes,
       mimeType: uploaded.mimeType,
     },
+  });
+});
+
+/* ==================== STORE MANAGER SCOPED ENDPOINTS ==================== */
+
+export const listManagerProducts = asyncHandler(async (req, res) => {
+  const rows = await ProductModel.listAll({
+    categoryId: req.query.category || null,
+  });
+  sendSuccess(res, {
+    message: 'Manager catalog loaded',
+    data: {
+      products: rows.map((r) =>
+        serializeProduct(r, {
+          includePrivate: true,
+          viewerUserId: req.user.id,
+          viewerIsDeveloper: false,
+        })
+      ),
+    },
+  });
+});
+
+export const createManagerProduct = asyncHandler(async (req, res) => {
+  const created = await ProductModel.create(req.user.id, req.body);
+  await cacheInvalidatePrefix('products:');
+  sendSuccess(res, {
+    statusCode: 201,
+    message: 'Store item added successfully',
+    data: {
+      product: serializeProduct(created, {
+        includePrivate: true,
+        viewerUserId: req.user.id,
+        viewerIsDeveloper: false,
+      }),
+    },
+  });
+});
+
+export const updateManagerProduct = asyncHandler(async (req, res) => {
+  const existing = await ProductModel.findById(req.params.productId, {
+    includeDrafts: true,
+  });
+  if (!existing) {
+    throw new AppError('Template not found.', 404, 'PRODUCT_NOT_FOUND');
+  }
+  if (!existing.created_by || existing.created_by !== req.user.id) {
+    throw new AppError(
+      'You can only edit store items that you created.',
+      403,
+      'OWNERSHIP_REQUIRED'
+    );
+  }
+
+  const updated = await ProductModel.update(req.params.productId, req.body);
+  if (!updated) {
+    throw new AppError('Template not found.', 404, 'PRODUCT_NOT_FOUND');
+  }
+
+  const oldZip = existing.zip_storage_path || '';
+  const newZip = updated.zip_storage_path || '';
+  if (oldZip && oldZip !== newZip) {
+    await deletePrivateStorageObject(oldZip);
+  }
+  await cacheInvalidatePrefix('products:');
+
+  sendSuccess(res, {
+    message: 'Store item updated successfully',
+    data: {
+      product: serializeProduct(updated, {
+        includePrivate: true,
+        viewerUserId: req.user.id,
+        viewerIsDeveloper: false,
+      }),
+    },
+  });
+});
+
+export const deleteManagerProduct = asyncHandler(async (req, res) => {
+  const existing = await ProductModel.findById(req.params.productId, {
+    includeDrafts: true,
+  });
+  if (!existing) {
+    throw new AppError('Template not found.', 404, 'PRODUCT_NOT_FOUND');
+  }
+  if (!existing.created_by || existing.created_by !== req.user.id) {
+    throw new AppError(
+      'You can only delete store items that you created.',
+      403,
+      'OWNERSHIP_REQUIRED'
+    );
+  }
+
+  const deleted = await ProductModel.deleteById(req.params.productId);
+  if (!deleted) {
+    throw new AppError('Template not found.', 404, 'PRODUCT_NOT_FOUND');
+  }
+  const paths = Array.isArray(deleted.image_storage_paths)
+    ? deleted.image_storage_paths
+    : [];
+  for (const storagePath of paths) {
+    await deleteFreelancerAvatarObject(storagePath);
+  }
+  if (deleted.zip_storage_path) {
+    await deletePrivateStorageObject(deleted.zip_storage_path);
+  }
+  await cacheInvalidatePrefix('products:');
+
+  sendSuccess(res, {
+    message: 'Store item deleted successfully',
+    data: { id: deleted.id },
   });
 });
 

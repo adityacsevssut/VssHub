@@ -1,5 +1,6 @@
 const PKCE_VERIFIER_KEY = 'fyvora_supabase_pkce_verifier';
 const REDIRECT_AFTER_KEY = 'fyvora_supabase_post_auth_redirect';
+const ACCOUNT_TYPE_KEY = 'fyvora_supabase_account_type';
 
 function getSupabaseConfig() {
   const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || '')
@@ -44,7 +45,10 @@ function sanitizeRedirectPath(target) {
 /**
  * Initiates Supabase Google OAuth 2.0 PKCE flow without requiring an extra SDK package.
  */
-export async function startSupabaseGoogleLogin({ redirectAfter = '/' } = {}) {
+export async function startSupabaseGoogleLogin({
+  redirectAfter = '/',
+  accountType = null,
+} = {}) {
   const { url, anonKey } = getSupabaseConfig();
   if (!url || !anonKey) {
     throw new Error(
@@ -62,6 +66,11 @@ export async function startSupabaseGoogleLogin({ redirectAfter = '/' } = {}) {
     REDIRECT_AFTER_KEY,
     sanitizeRedirectPath(redirectAfter)
   );
+  if (accountType === 'student' || accountType === 'user') {
+    window.sessionStorage.setItem(ACCOUNT_TYPE_KEY, accountType);
+  } else {
+    window.sessionStorage.removeItem(ACCOUNT_TYPE_KEY);
+  }
 
   const callbackUrl = `${window.location.origin}/auth/callback`;
   const params = new URLSearchParams({
@@ -104,18 +113,22 @@ export async function completeSupabaseGoogleCallback() {
   const redirectAfter = sanitizeRedirectPath(
     window.sessionStorage.getItem(REDIRECT_AFTER_KEY) || '/'
   );
+  const rawType = window.sessionStorage.getItem(ACCOUNT_TYPE_KEY);
+  const accountType = rawType === 'student' || rawType === 'user' ? rawType : null;
 
   const implicitAccessToken = hashParams.get('access_token');
   if (implicitAccessToken) {
     window.sessionStorage.removeItem(PKCE_VERIFIER_KEY);
     window.sessionStorage.removeItem(REDIRECT_AFTER_KEY);
-    return { accessToken: implicitAccessToken, redirectAfter };
+    window.sessionStorage.removeItem(ACCOUNT_TYPE_KEY);
+    return { accessToken: implicitAccessToken, redirectAfter, accountType };
   }
 
   const authCode = searchParams.get('code');
   const codeVerifier = window.sessionStorage.getItem(PKCE_VERIFIER_KEY);
   window.sessionStorage.removeItem(PKCE_VERIFIER_KEY);
   window.sessionStorage.removeItem(REDIRECT_AFTER_KEY);
+  window.sessionStorage.removeItem(ACCOUNT_TYPE_KEY);
 
   if (!authCode || !codeVerifier) {
     throw new Error(
@@ -154,5 +167,5 @@ export async function completeSupabaseGoogleCallback() {
     );
   }
 
-  return { accessToken: payload.access_token, redirectAfter };
+  return { accessToken: payload.access_token, redirectAfter, accountType };
 }

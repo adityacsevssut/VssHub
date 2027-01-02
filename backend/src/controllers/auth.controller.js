@@ -28,6 +28,7 @@ function clearAuthCookies(res) {
 export const googleLogin = asyncHandler(async (req, res) => {
   const result = await AuthService.loginWithGoogle({
     supabaseAccessToken: req.body.supabaseAccessToken,
+    accountType: req.body.accountType,
     userAgent: req.get('user-agent'),
     ipAddress: req.ip,
   });
@@ -43,6 +44,7 @@ export const login = asyncHandler(async (req, res) => {
   const result = await AuthService.loginWithPassword({
     email: req.body.email,
     password: req.body.password,
+    accountType: req.body.accountType,
     userAgent: req.get('user-agent'),
     ipAddress: req.ip,
   });

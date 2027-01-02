@@ -2,7 +2,18 @@
 
 import React, { useEffect, useState } from 'react';
 import PasswordStrengthMeter from '@/components/common/PasswordStrengthMeter';
-import { ArrowLeft, Eye, EyeOff, KeyRound, Loader2, Lock, Mail, X } from 'lucide-react';
+import {
+  ArrowLeft,
+  Eye,
+  EyeOff,
+  GraduationCap,
+  KeyRound,
+  Loader2,
+  Lock,
+  Mail,
+  User,
+  X,
+} from 'lucide-react';
 
 const fieldLabelClass = 'block text-xs font-semibold text-slate-700 mb-1.5';
 const inputBoxClass =
@@ -46,8 +57,9 @@ export default function AuthModal({
   onVerifyResetOtp,
   onConfirmResetPassword,
 }) {
-  // 'login' | 'forgot_email' | 'forgot_otp' | 'forgot_reset'
-  const [step, setStep] = useState('login');
+  // 'choose_type' | 'login' | 'forgot_email' | 'forgot_otp' | 'forgot_reset'
+  const [step, setStep] = useState('choose_type');
+  const [selectedAccountType, setSelectedAccountType] = useState(null); // 'student' | 'user'
   const [showPassword, setShowPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -60,7 +72,8 @@ export default function AuthModal({
 
   useEffect(() => {
     if (!isOpen) {
-      setStep('login');
+      setStep('choose_type');
+      setSelectedAccountType(null);
       setShowPassword(false);
       setShowNewPassword(false);
       setShowConfirmPassword(false);
@@ -149,13 +162,19 @@ export default function AuthModal({
   };
 
   const headerTitle =
-    step === 'login'
-      ? 'Welcome to FYVORA'
-      : step === 'forgot_email'
-      ? 'Forgot Password'
-      : step === 'forgot_otp'
-      ? 'Enter Email OTP'
-      : 'Set New Password';
+    step === 'choose_type'
+      ? 'Continue to FYVORA'
+      : step === 'login'
+        ? selectedAccountType === 'student'
+          ? 'Student Login'
+          : selectedAccountType === 'user'
+            ? 'User Login'
+            : 'Welcome to FYVORA'
+        : step === 'forgot_email'
+          ? 'Forgot Password'
+          : step === 'forgot_otp'
+            ? 'Enter Email OTP'
+            : 'Set New Password';
 
   const activeInputClass = transparent ? glassInputBoxClass : inputBoxClass;
   const activeLabelClass = transparent
@@ -231,12 +250,107 @@ export default function AuthModal({
         </div>
 
         <div className="p-6 sm:p-7">
+          {step === 'choose_type' && (
+            <div className="space-y-5">
+              <div className="grid grid-cols-2 gap-3.5 sm:gap-4">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedAccountType('student');
+                    setStep('login');
+                  }}
+                  className={`group rounded-2xl border p-5 sm:p-6 flex flex-col items-center justify-center gap-3.5 transition-all duration-200 cursor-pointer hover:-translate-y-0.5 shadow-[0_6px_18px_-12px_rgba(15,23,42,0.16)] ${
+                    transparent
+                      ? 'bg-white/75 hover:bg-white/95 border-white/80 hover:border-[#2f7572]'
+                      : 'bg-white hover:bg-[#f7fbfa] border-[#e2ecea] hover:border-[#2f7572]'
+                  }`}
+                >
+                  <span className="w-14 h-14 rounded-full bg-[#ebf6f5] border border-[#cfe5e2] text-[#2f7572] flex items-center justify-center transition-transform duration-200 group-hover:scale-105">
+                    <GraduationCap className="w-7 h-7" strokeWidth={1.9} />
+                  </span>
+                  <div className="text-center">
+                    <span className="block text-sm sm:text-base font-bold text-slate-900">
+                      Student
+                    </span>
+                    <span className="block text-[11px] text-slate-500 mt-0.5 leading-tight">
+                      College ID &amp; campus
+                    </span>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedAccountType('user');
+                    setStep('login');
+                  }}
+                  className={`group rounded-2xl border p-5 sm:p-6 flex flex-col items-center justify-center gap-3.5 transition-all duration-200 cursor-pointer hover:-translate-y-0.5 shadow-[0_6px_18px_-12px_rgba(15,23,42,0.16)] ${
+                    transparent
+                      ? 'bg-white/75 hover:bg-white/95 border-white/80 hover:border-amber-500'
+                      : 'bg-white hover:bg-[#fffaf5] border-[#e2ecea] hover:border-amber-400'
+                  }`}
+                >
+                  <span className="w-14 h-14 rounded-full bg-amber-50 border border-amber-200/80 text-amber-600 flex items-center justify-center transition-transform duration-200 group-hover:scale-105">
+                    <User className="w-7 h-7" strokeWidth={1.9} />
+                  </span>
+                  <div className="text-center">
+                    <span className="block text-sm sm:text-base font-bold text-slate-900">
+                      User
+                    </span>
+                    <span className="block text-[11px] text-slate-500 mt-0.5 leading-tight">
+                      Open to everyone
+                    </span>
+                  </div>
+                </button>
+              </div>
+
+              <p
+                className={`text-center text-[11px] sm:text-xs leading-relaxed ${
+                  transparent
+                    ? 'text-slate-900 font-medium [text-shadow:0_1px_2px_rgba(255,255,255,0.7)]'
+                    : 'text-slate-500'
+                }`}
+              >
+                Choose how you&apos;d like to sign in. Both Student and User accounts can shop, hire freelancers, or apply to freelance after ID verification.
+              </p>
+            </div>
+          )}
+
           {step === 'login' && (
             <div className="space-y-4">
+              <div className="flex items-center justify-between gap-2 pb-1">
+                <button
+                  type="button"
+                  onClick={() => setStep('choose_type')}
+                  className={`inline-flex items-center gap-1 text-xs font-semibold hover:text-[#2f7572] transition-colors cursor-pointer ${
+                    transparent ? 'text-slate-900' : 'text-slate-600'
+                  }`}
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>Change</span>
+                </button>
+                <span
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
+                    selectedAccountType === 'user'
+                      ? 'bg-amber-50 border-amber-200 text-amber-800'
+                      : 'bg-[#ebf6f5] border-[#cfe5e2] text-[#2f7572]'
+                  }`}
+                >
+                  {selectedAccountType === 'user' ? (
+                    <User className="w-3 h-3" />
+                  ) : (
+                    <GraduationCap className="w-3 h-3" />
+                  )}
+                  <span>
+                    {selectedAccountType === 'user' ? 'User Account' : 'Student Account'}
+                  </span>
+                </span>
+              </div>
+
               <button
                 type="button"
                 disabled={isBusy}
-                onClick={onGoogleLogin}
+                onClick={() => onGoogleLogin?.(selectedAccountType)}
                 className={`w-full py-2.5 px-4 rounded-full border text-slate-800 text-sm font-semibold inline-flex items-center justify-center gap-2.5 transition-colors shadow-xs cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
                   transparent
                     ? 'border-white/70 hover:border-[#2f7572] bg-white/75 hover:bg-white/95 backdrop-blur-sm'
@@ -273,7 +387,10 @@ export default function AuthModal({
                 />
               </div>
 
-              <form onSubmit={onSubmit} className="space-y-4">
+              <form
+                onSubmit={(e) => onSubmit?.(e, selectedAccountType)}
+                className="space-y-4"
+              >
                 <div>
                   <label className={activeLabelClass}>Email Address</label>
                   <div className="relative">

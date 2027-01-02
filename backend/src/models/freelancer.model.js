@@ -1,14 +1,28 @@
+import { env } from '../config/env.js';
 import { query, withTransaction } from '../config/db.js';
 import { DOMAIN_TO_CATEGORY_MAP } from '../validators/freelancer.validator.js';
+import {
+  DEFAULT_USER_ORGANIZATION,
+  computeStudentYearLabel,
+  formatExperienceLabel,
+} from '../utils/academicYear.js';
 
 const FREELANCER_SELECT = `
   fp.id,
   fp.user_id,
   u.full_name,
+  u.email AS owner_email,
+  u.role AS owner_role,
+  u.is_student,
   u.college,
   u.branch,
   u.year_of_study,
+  u.admission_year,
+  u.passout_year,
   u.stream,
+  u.organization_name,
+  u.years_of_experience,
+  u.govt_id_type,
   fp.role_title,
   fp.domain,
   fp.role_count,
@@ -52,9 +66,47 @@ const FREELANCER_RATING_JOIN = `
 
 export function serializeFreelancer(row, { includePrivate = false, viewerUserId = null } = {}) {
   if (!row) return null;
-  const college = row.college || 'University Campus';
-  const yearBranch = [row.year_of_study, row.branch].filter(Boolean).join(' ') || row.stream || '';
+  const isStudentAccount = row.is_student !== false;
+  const ownerRole = String(row.owner_role || '').trim().toLowerCase();
+  const ownerEmail = String(row.owner_email || row.email || '').trim().toLowerCase();
+  const isOwnerDeveloper =
+    Boolean(ownerEmail) &&
+    Array.isArray(env.DEVELOPER_EMAILS) &&
+    env.DEVELOPER_EMAILS.includes(ownerEmail);
+  const badgeVariant =
+    isOwnerDeveloper ||
+    ['admin', 'co_developer', 'manager', 'ambassador'].includes(ownerRole)
+      ? 'staff'
+      : isStudentAccount
+        ? 'student'
+        : 'user';
+  const dynamicYear = isStudentAccount
+    ? computeStudentYearLabel({
+        admissionYear: row.admission_year,
+        passoutYear: row.passout_year,
+        fallbackYear: row.year_of_study || '',
+      })
+    : '';
+  const organizationName = isStudentAccount
+    ? ''
+    : String(row.organization_name || '').trim() || DEFAULT_USER_ORGANIZATION;
+  const yearsOfExperience =
+    !isStudentAccount &&
+    row.years_of_experience !== null &&
+    row.years_of_experience !== undefined
+      ? Number(row.years_of_experience)
+      : null;
+  const experienceLabel = !isStudentAccount
+    ? formatExperienceLabel(yearsOfExperience)
+    : '';
+  const college = isStudentAccount
+    ? row.college || 'University Campus'
+    : organizationName;
+  const yearBranch = isStudentAccount
+    ? [dynamicYear, row.branch].filter(Boolean).join(' ') || row.stream || ''
+    : experienceLabel;
   const responseTime = row.response_time || '~15m';
+  const statusLabel = isStudentAccount ? 'On Campus' : 'Available';
   const ratingCount = Number(row.rating_count ?? 0);
   const rawRoleEntries = Array.isArray(row.role_entries) ? row.role_entries : [];
   const normalizedRoleEntries = rawRoleEntries
@@ -95,10 +147,27 @@ export function serializeFreelancer(row, { includePrivate = false, viewerUserId 
   const base = {
     id: row.id,
     isMine: Boolean(viewerUserId && row.user_id === viewerUserId),
-    name: row.full_name || 'University Student',
+    isStudent: isStudentAccount,
+    ownerRole: ownerRole || (isStudentAccount ? 'student' : 'user'),
+    isOwnerDeveloper,
+    badgeVariant,
+    name: row.full_name || 'FYVORA Creator',
     college,
     stream: row.stream || '',
     branch: yearBranch,
+    year: dynamicYear,
+    admissionYear:
+      row.admission_year !== null && row.admission_year !== undefined
+        ? Number(row.admission_year)
+        : null,
+    passoutYear:
+      row.passout_year !== null && row.passout_year !== undefined
+        ? Number(row.passout_year)
+        : null,
+    organizationName,
+    yearsOfExperience,
+    experienceLabel,
+    govtIdType: includePrivate ? row.govt_id_type || '' : '',
     role: row.role_title,
     domain: row.domain,
     roleCount: derivedRoleCount,
@@ -114,7 +183,7 @@ export function serializeFreelancer(row, { includePrivate = false, viewerUserId 
     avatarUrl: row.avatar_url || '',
     thumbnail: row.thumbnail_url || '',
     thumbnailUrl: row.thumbnail_url || '',
-    status: 'On Campus',
+    status: statusLabel,
     responseTime,
     hostel: `${college} • Replies in ${responseTime}`,
     price: `₹${Number(row.starting_price) || 99}`,

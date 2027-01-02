@@ -20,9 +20,9 @@ export default function AuthCallbackPage() {
     let target = '/';
     (async () => {
       try {
-        const { accessToken, redirectAfter } =
+        const { accessToken, redirectAfter, accountType } =
           await completeSupabaseGoogleCallback();
-        const ok = await completeGoogleLogin(accessToken);
+        const ok = await completeGoogleLogin(accessToken, accountType);
         target = ok ? redirectAfter || '/' : '/';
       } catch (err) {
         showToast(

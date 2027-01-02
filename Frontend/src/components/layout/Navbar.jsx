@@ -22,6 +22,9 @@ import {
   CATEGORIES,
   CUSTOM_TEMPLATE_CATEGORIES,
 } from '@/data/categories';
+import VerifiedBadge, {
+  getVerifiedBadgeVariant,
+} from '@/components/common/VerifiedBadge';
 import { QUICK_SEARCH_TOPICS, searchCatalog } from '@/lib/catalogService';
 import { useDebounce } from '@/hooks/useDebounce';
 
@@ -45,6 +48,8 @@ export default function Navbar({
   openFreelancersChatPage,
   openDevPortalPage,
   openAmbassadorPortalPage,
+  openCoDeveloperPortalPage,
+  openManagerPortalPage,
   openAboutPage,
   openCategoryPage,
   openCustomTemplatePage,
@@ -1015,8 +1020,19 @@ export default function Navbar({
                         isGlassOnHero ? 'border-white/35' : 'border-slate-100'
                       }`}
                     >
-                      <p className="text-sm font-semibold text-slate-900 break-words leading-snug">
-                        {currentUser.name}
+                      <p className="text-sm font-semibold text-slate-900 break-words leading-snug inline-flex items-center gap-1.5 flex-wrap">
+                        <span>{currentUser.name}</span>
+                        {(currentUser.isDeveloper ||
+                          ['admin', 'co_developer', 'manager', 'ambassador'].includes(
+                            currentUser.role
+                          ) ||
+                          currentUser.freelancerProfile?.verificationStatus ===
+                            'verified') && (
+                          <VerifiedBadge
+                            variant={getVerifiedBadgeVariant(currentUser)}
+                            size="xs"
+                          />
+                        )}
                       </p>
                       <p
                         className={`text-xs font-medium mt-0.5 ${
@@ -1024,9 +1040,19 @@ export default function Navbar({
                         }`}
                       >
                         Account Type :{' '}
-                        {currentUser.role === 'freelancer'
-                          ? 'Freelancer'
-                          : 'Student'}
+                        {currentUser.isDeveloper
+                          ? 'Developer'
+                          : currentUser.role === 'co_developer'
+                            ? 'Co-Developer'
+                            : currentUser.role === 'manager'
+                              ? 'Manager'
+                              : currentUser.role === 'ambassador'
+                                ? 'Ambassador'
+                                : currentUser.role === 'freelancer'
+                                  ? 'Freelancer'
+                                  : currentUser.isStudent === false
+                                    ? 'User'
+                                    : 'Student'}
                       </p>
                     </div>
 
@@ -1186,6 +1212,42 @@ export default function Navbar({
                             strokeWidth={2}
                           />
                           <span>Ambassador Portal</span>
+                        </button>
+                      )}
+
+                      {currentUser.role === 'co_developer' && (
+                        <button
+                          type="button"
+                          onClick={openCoDeveloperPortalPage}
+                          className={`w-full flex items-center gap-3 px-4 py-2.5 text-sm font-semibold transition-colors text-left border-y ${
+                            isGlassOnHero
+                              ? 'text-[#1f4f4d] bg-white/25 hover:bg-white/40 border-white/35'
+                              : 'text-[#2f7572] bg-[#f4fbfa]/70 hover:bg-[#ebf6f5] border-[#e7f2f0]'
+                          }`}
+                        >
+                          <ShieldCheck
+                            className="w-4 h-4 text-[#2f7572] shrink-0"
+                            strokeWidth={2}
+                          />
+                          <span>Co-Developer Portal</span>
+                        </button>
+                      )}
+
+                      {currentUser.role === 'manager' && (
+                        <button
+                          type="button"
+                          onClick={openManagerPortalPage}
+                          className={`w-full flex items-center gap-3 px-4 py-2.5 text-sm font-semibold transition-colors text-left border-y ${
+                            isGlassOnHero
+                              ? 'text-[#1f4f4d] bg-white/25 hover:bg-white/40 border-white/35'
+                              : 'text-[#2f7572] bg-[#f4fbfa]/70 hover:bg-[#ebf6f5] border-[#e7f2f0]'
+                          }`}
+                        >
+                          <ShieldCheck
+                            className="w-4 h-4 text-[#2f7572] shrink-0"
+                            strokeWidth={2}
+                          />
+                          <span>Manager Portal</span>
                         </button>
                       )}
 

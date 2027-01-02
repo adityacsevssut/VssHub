@@ -11,18 +11,23 @@ import {
   ImagePlus,
   Layers,
   Loader2,
+  Lock,
   MessageSquareText,
   Pencil,
   Plus,
   Search,
   Star,
+  Store,
   Terminal,
   Trash2,
   Upload,
+  UserCheck,
   X,
 } from 'lucide-react';
 import BackButton from '@/components/common/BackButton';
+import VerifiedBadge from '@/components/common/VerifiedBadge';
 import AmbassadorManagerTab from '@/components/dev/AmbassadorManagerTab';
+import CoDevelopersTab from '@/components/dev/CoDevelopersTab';
 import UserFeedbacksTab from '@/components/dev/UserFeedbacksTab';
 import {
   AI_PRODUCT_TYPES,
@@ -351,8 +356,13 @@ export default function DevPortalView({
   goBack,
   backLabel = 'Back to Home',
   showToast,
+  portalMode = 'developer', // 'developer' | 'manager'
+  apiBasePath = '/products/dev',
+  currentUserName = '',
 }) {
-  const [portalTab, setPortalTab] = useState('templates'); // 'templates' | 'ambassadors'
+  const isManagerMode = portalMode === 'manager';
+  const [portalTab, setPortalTab] = useState('templates'); // 'templates' | 'ambassadors' | 'co-developers' | 'feedbacks'
+  const [ownershipFilter, setOwnershipFilter] = useState('all'); // 'all' | 'mine'
   const [filterCategory, setFilterCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [mode, setMode] = useState('list'); // 'list' | 'form'
@@ -385,12 +395,16 @@ export default function DevPortalView({
     const published = products.filter((p) => p.isPublished !== false).length;
     const drafts = total - published;
     const freeCount = products.filter((p) => Number(p.price) === 0).length;
-    return { total, published, drafts, freeCount };
+    const myItems = products.filter((p) => p.canEdit === true).length;
+    return { total, published, drafts, freeCount, myItems };
   }, [products]);
 
   const filteredProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return products.filter((p) => {
+      if (isManagerMode && ownershipFilter === 'mine' && p.canEdit !== true) {
+        return false;
+      }
       if (filterCategory !== 'all' && p.categoryId !== filterCategory) return false;
       if (!q) return true;
       return (
@@ -399,7 +413,7 @@ export default function DevPortalView({
         String(p.format || '').toLowerCase().includes(q)
       );
     });
-  }, [products, filterCategory, searchQuery]);
+  }, [products, filterCategory, searchQuery, isManagerMode, ownershipFilter]);
 
   const activeDsaGroup = DSA_FILTER_GROUPS.find(
     (g) => g.id === form.dsaMainFilter
@@ -413,6 +427,10 @@ export default function DevPortalView({
   };
 
   const openEditForm = (product) => {
+    if (isManagerMode && product.canEdit !== true) {
+      showToast?.('You can only edit store items that you created.');
+      return;
+    }
     setEditingId(product.id);
     setForm(productToForm(product));
     setZipStatusText('');
@@ -452,7 +470,7 @@ export default function DevPortalView({
       targetBytes: 140 * 1024,
       maxHardBytes: 190 * 1024,
     });
-    const res = await apiRequest('/products/dev/upload-image', {
+    const res = await apiRequest(`${apiBasePath}/upload-image`, {
       method: 'POST',
       body: { dataUrl: compressed.dataUrl },
     });
@@ -552,7 +570,7 @@ export default function DevPortalView({
         `Uploading ${pkg.fileName} (${formatBytes(pkg.compressedSize)})...`
       );
 
-      const signRes = await apiRequest('/products/dev/zip-upload-url', {
+      const signRes = await apiRequest(`${apiBasePath}/zip-upload-url`, {
         method: 'POST',
         body: {
           fileName: pkg.fileName,
@@ -703,8 +721,8 @@ export default function DevPortalView({
     setSaving(true);
     try {
       const endpoint = editingId
-        ? `/products/dev/${encodeURIComponent(editingId)}`
-        : '/products/dev';
+        ? `${apiBasePath}/${encodeURIComponent(editingId)}`
+        : apiBasePath;
       const method = editingId ? 'PUT' : 'POST';
       const res = await apiRequest(endpoint, { method, body: payload });
       showToast?.(
@@ -725,7 +743,7 @@ export default function DevPortalView({
   const handleDelete = async (productId) => {
     setDeletingId(productId);
     try {
-      await apiRequest(`/products/dev/${encodeURIComponent(productId)}`, {
+      await apiRequest(`${apiBasePath}/${encodeURIComponent(productId)}`, {
         method: 'DELETE',
       });
       setConfirmDeleteId(null);
@@ -752,29 +770,52 @@ export default function DevPortalView({
           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <BackButton onClick={goBack} label={backLabel} variant="box" />
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#ebf6f5] border border-[#cde4e1] text-[11px] font-semibold uppercase tracking-[0.14em] text-[#2f7572]">
-              <Terminal className="w-3.5 h-3.5" />
-              <span>Dev Mode</span>
+              {isManagerMode ? (
+                <Store className="w-3.5 h-3.5" />
+              ) : (
+                <Terminal className="w-3.5 h-3.5" />
+              )}
+              <span>{isManagerMode ? 'Manager Mode' : 'Dev Mode'}</span>
+              <VerifiedBadge variant="staff" size="xs" />
             </span>
           </div>
 
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#5cbdb9]">
-                FYVORA · Developer Portal
+                {isManagerMode
+                  ? `FYVORA · Store Manager${currentUserName ? ` · ${currentUserName}` : ''}`
+                  : 'FYVORA · Developer Portal'}
               </p>
               <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 mt-0.5">
-                {portalTab === 'ambassadors'
-                  ? 'Student Ambassadors'
-                  : mode === 'form'
+                {isManagerMode
+                  ? mode === 'form'
                     ? editingId
-                      ? 'Edit Template'
-                      : 'Add New Template'
-                    : 'Template Manager'}
+                      ? 'Edit My Store Item'
+                      : 'Add Store Item'
+                    : 'Store Manager Catalog'
+                  : portalTab === 'ambassadors'
+                    ? 'Student Ambassadors'
+                    : portalTab === 'co-developers'
+                      ? 'Co-Developers'
+                      : portalTab === 'feedbacks'
+                        ? 'Users Feedback'
+                        : mode === 'form'
+                          ? editingId
+                            ? 'Edit Template'
+                            : 'Add New Template'
+                          : 'Template Manager'}
               </h1>
               <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                {portalTab === 'ambassadors'
-                  ? 'Assign one Student Ambassador per college (via ScholarDB) to verify campus freelancers.'
-                  : 'Upload compressed thumbnails and ZIP archives tailored to each category layout.'}
+                {isManagerMode
+                  ? 'Add new items to any store category. You can only edit or delete items created by you.'
+                  : portalTab === 'ambassadors'
+                    ? 'Assign one Student Ambassador per college (via ScholarDB) to verify campus freelancers.'
+                    : portalTab === 'co-developers'
+                      ? 'Add Co-Developers who verify general user Government IDs and manage Store Managers.'
+                      : portalTab === 'feedbacks'
+                        ? 'Review ratings and feedback submitted by Fyvora users.'
+                        : 'Upload compressed thumbnails and ZIP archives tailored to each category layout.'}
               </p>
             </div>
 
@@ -803,55 +844,77 @@ export default function DevPortalView({
               ))}
           </div>
 
-          {/* Portal Section Tabs */}
-          <div className="mt-5 flex flex-wrap gap-2 border-t border-[#edf3f2] pt-4">
-            <button
-              type="button"
-              onClick={() => setPortalTab('templates')}
-              className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center gap-2 border transition-all cursor-pointer ${
-                portalTab === 'templates'
-                  ? 'bg-[#2f7572] border-[#2f7572] text-white shadow-sm'
-                  : 'bg-white border-[#dceae8] text-slate-700 hover:border-[#5cbdb9] hover:text-[#2f7572]'
-              }`}
-            >
-              <Layers className="w-4 h-4" />
-              <span>Store Templates</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setPortalTab('ambassadors')}
-              className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center gap-2 border transition-all cursor-pointer ${
-                portalTab === 'ambassadors'
-                  ? 'bg-[#2f7572] border-[#2f7572] text-white shadow-sm'
-                  : 'bg-white border-[#dceae8] text-slate-700 hover:border-[#5cbdb9] hover:text-[#2f7572]'
-              }`}
-            >
-              <GraduationCap className="w-4 h-4" />
-              <span>Add Student Ambassador</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setPortalTab('feedbacks')}
-              className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center gap-2 border transition-all cursor-pointer ${
-                portalTab === 'feedbacks'
-                  ? 'bg-[#2f7572] border-[#2f7572] text-white shadow-sm'
-                  : 'bg-white border-[#dceae8] text-slate-700 hover:border-[#5cbdb9] hover:text-[#2f7572]'
-              }`}
-            >
-              <MessageSquareText className="w-4 h-4" />
-              <span>See Users Feedback</span>
-            </button>
-          </div>
+          {/* Portal Section Tabs (Developer Only) */}
+          {!isManagerMode && (
+            <div className="mt-5 flex flex-wrap gap-2 border-t border-[#edf3f2] pt-4">
+              <button
+                type="button"
+                onClick={() => setPortalTab('templates')}
+                className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center gap-2 border transition-all cursor-pointer ${
+                  portalTab === 'templates'
+                    ? 'bg-[#2f7572] border-[#2f7572] text-white shadow-sm'
+                    : 'bg-white border-[#dceae8] text-slate-700 hover:border-[#5cbdb9] hover:text-[#2f7572]'
+                }`}
+              >
+                <Layers className="w-4 h-4" />
+                <span>Store Templates</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setPortalTab('ambassadors')}
+                className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center gap-2 border transition-all cursor-pointer ${
+                  portalTab === 'ambassadors'
+                    ? 'bg-[#2f7572] border-[#2f7572] text-white shadow-sm'
+                    : 'bg-white border-[#dceae8] text-slate-700 hover:border-[#5cbdb9] hover:text-[#2f7572]'
+                }`}
+              >
+                <GraduationCap className="w-4 h-4" />
+                <span>Add Student Ambassador</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setPortalTab('co-developers')}
+                className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center gap-2 border transition-all cursor-pointer ${
+                  portalTab === 'co-developers'
+                    ? 'bg-[#2f7572] border-[#2f7572] text-white shadow-sm'
+                    : 'bg-white border-[#dceae8] text-slate-700 hover:border-[#5cbdb9] hover:text-[#2f7572]'
+                }`}
+              >
+                <UserCheck className="w-4 h-4" />
+                <span>Co-Developers</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setPortalTab('feedbacks')}
+                className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center gap-2 border transition-all cursor-pointer ${
+                  portalTab === 'feedbacks'
+                    ? 'bg-[#2f7572] border-[#2f7572] text-white shadow-sm'
+                    : 'bg-white border-[#dceae8] text-slate-700 hover:border-[#5cbdb9] hover:text-[#2f7572]'
+                }`}
+              >
+                <MessageSquareText className="w-4 h-4" />
+                <span>See Users Feedback</span>
+              </button>
+            </div>
+          )}
 
           {/* Summary Stat Strip */}
           {portalTab === 'templates' && mode === 'list' && (
             <div className="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-3">
-              {[
-                { label: 'Total Templates', value: stats.total },
-                { label: 'Published', value: stats.published },
-                { label: 'Drafts', value: stats.drafts },
-                { label: 'Free Items', value: stats.freeCount },
-              ].map((stat) => (
+              {(isManagerMode
+                ? [
+                    { label: 'My Items', value: stats.myItems },
+                    { label: 'All Store Items', value: stats.total },
+                    { label: 'Published', value: stats.published },
+                    { label: 'Free Items', value: stats.freeCount },
+                  ]
+                : [
+                    { label: 'Total Templates', value: stats.total },
+                    { label: 'Published', value: stats.published },
+                    { label: 'Drafts', value: stats.drafts },
+                    { label: 'Free Items', value: stats.freeCount },
+                  ]
+              ).map((stat) => (
                 <div
                   key={stat.label}
                   className="rounded-xl border border-[#e5eeee] bg-[#fafdfd] px-4 py-3"
@@ -871,12 +934,35 @@ export default function DevPortalView({
 
       {/* Main Content */}
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
-        {portalTab === 'ambassadors' ? (
+        {!isManagerMode && portalTab === 'ambassadors' ? (
           <AmbassadorManagerTab showToast={showToast} />
-        ) : portalTab === 'feedbacks' ? (
+        ) : !isManagerMode && portalTab === 'co-developers' ? (
+          <CoDevelopersTab showToast={showToast} />
+        ) : !isManagerMode && portalTab === 'feedbacks' ? (
           <UserFeedbacksTab showToast={showToast} />
         ) : mode === 'list' ? (
           <div className="space-y-5">
+            {isManagerMode && (
+              <div className="flex flex-wrap items-center gap-2">
+                {[
+                  { id: 'all', label: `All Store Items (${stats.total})` },
+                  { id: 'mine', label: `My Editable Items (${stats.myItems})` },
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setOwnershipFilter(opt.id)}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                      ownershipFilter === opt.id
+                        ? 'bg-[#1f4f4d] border-[#1f4f4d] text-white'
+                        : 'bg-white border-[#dceae8] text-slate-700 hover:border-[#5cbdb9]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            )}
             {/* Category Filter Tabs + Search */}
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
@@ -1007,6 +1093,26 @@ export default function DevPortalView({
                                   : 'No ZIP'}
                               </span>
                             </span>
+                            {item.ownerName && (
+                              <span
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                                  isManagerMode && item.canEdit
+                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                    : 'bg-slate-100 text-slate-600 border-slate-200'
+                                }`}
+                              >
+                                {isManagerMode && !item.canEdit && (
+                                  <Lock className="w-2.5 h-2.5" />
+                                )}
+                                <span>
+                                  {isManagerMode && item.canEdit
+                                    ? 'Created by You'
+                                    : `By ${item.ownerName}${
+                                        item.ownerIsDeveloper ? ' (Dev)' : ''
+                                      }`}
+                                </span>
+                              </span>
+                            )}
                           </div>
                           <h3 className="text-sm sm:text-base font-bold text-slate-900 line-clamp-1">
                             {item.title}
@@ -1026,7 +1132,12 @@ export default function DevPortalView({
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-[#edf4f3]">
-                        {isConfirming ? (
+                        {isManagerMode && item.canEdit !== true ? (
+                          <span className="px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-medium text-slate-500 inline-flex items-center gap-1.5">
+                            <Lock className="w-3 h-3" />
+                            <span>View Only</span>
+                          </span>
+                        ) : isConfirming ? (
                           <>
                             <button
                               type="button"

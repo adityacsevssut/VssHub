@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import {
+  Briefcase,
   Building2,
   Calendar,
   ExternalLink,
@@ -12,8 +13,10 @@ import {
   Star,
 } from 'lucide-react';
 import BackButton from '@/components/common/BackButton';
-import VerifiedBadge from '@/components/common/VerifiedBadge';
+import VerifiedBadge, { getVerifiedBadgeVariant } from '@/components/common/VerifiedBadge';
 import {
+  DEFAULT_USER_ORGANIZATION,
+  formatExperienceLabel,
   formatWorkExperiencePeriod,
   normalizePortfolioUrl,
   parseHostelInfo,
@@ -42,7 +45,14 @@ export default function FreelancerDetailsView({
 
   const detailHostel = parseHostelInfo(freelancer.hostel);
   const responseTime = freelancer.responseTime || detailHostel?.responseTime || '';
-  const collegeName = freelancer.college || detailHostel?.hall || '';
+  const isStudentCreator = freelancer.isStudent !== false;
+  const collegeName = isStudentCreator
+    ? freelancer.college || detailHostel?.hall || ''
+    : freelancer.organizationName || freelancer.college || DEFAULT_USER_ORGANIZATION;
+  const secondaryMeta = isStudentCreator
+    ? freelancer.branch || ''
+    : freelancer.experienceLabel || formatExperienceLabel(freelancer.yearsOfExperience) || freelancer.branch || 'Fresher';
+  const statusTitle = isStudentCreator ? 'On Campus' : 'Available';
   const lowestCostDigits = String(
     freelancer.lowestProjectCost ?? freelancer.price ?? '99'
   ).replace(/\D/g, '');
@@ -186,7 +196,7 @@ export default function FreelancerDetailsView({
                   </div>
                 )}
                 <span
-                  title="On Campus"
+                  title={statusTitle}
                   className="absolute bottom-1.5 right-1.5 w-4 h-4 rounded-full bg-emerald-500 ring-2 ring-white"
                 />
               </div>
@@ -196,7 +206,7 @@ export default function FreelancerDetailsView({
                   <h1 className="text-2xl sm:text-[26px] font-bold text-slate-900 leading-[30px] sm:leading-[32px] inline-flex items-center gap-2">
                     <span>{freelancer.name}</span>
                     {(freelancer.isVerified || freelancer.verificationStatus === 'verified') && (
-                      <VerifiedBadge />
+                      <VerifiedBadge variant={getVerifiedBadgeVariant(freelancer)} />
                     )}
                   </h1>
                   {allDomainBadges.map((dom) => (
@@ -235,14 +245,22 @@ export default function FreelancerDetailsView({
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs sm:text-[13px] text-slate-600 pt-0.5">
                   {collegeName && (
                     <span className="inline-flex items-center gap-1.5 min-w-0">
-                      <MapPin className="w-3.5 h-3.5 text-[#2f7572] shrink-0" />
+                      {isStudentCreator ? (
+                        <MapPin className="w-3.5 h-3.5 text-[#2f7572] shrink-0" />
+                      ) : (
+                        <Building2 className="w-3.5 h-3.5 text-[#2f7572] shrink-0" />
+                      )}
                       <span className="truncate">{collegeName}</span>
                     </span>
                   )}
-                  {freelancer.branch && (
+                  {secondaryMeta && (
                     <span className="inline-flex items-center gap-1.5 min-w-0">
-                      <GraduationCap className="w-3.5 h-3.5 text-[#2f7572] shrink-0" />
-                      <span className="truncate">{freelancer.branch}</span>
+                      {isStudentCreator ? (
+                        <GraduationCap className="w-3.5 h-3.5 text-[#2f7572] shrink-0" />
+                      ) : (
+                        <Briefcase className="w-3.5 h-3.5 text-[#2f7572] shrink-0" />
+                      )}
+                      <span className="truncate">{secondaryMeta}</span>
                     </span>
                   )}
                 </div>

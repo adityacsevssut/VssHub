@@ -26,7 +26,7 @@ import {
 } from 'lucide-react';
 import BackButton from '@/components/common/BackButton';
 import FreelancerCard from '@/components/common/FreelancerCard';
-import VerifiedBadge from '@/components/common/VerifiedBadge';
+import VerifiedBadge, { getVerifiedBadgeVariant } from '@/components/common/VerifiedBadge';
 import {
   FREELANCER_DOMAIN_OPTIONS,
   FREELANCER_RESPONSE_OPTIONS,
@@ -36,7 +36,11 @@ import {
 } from '@/data/categories';
 import { apiRequest } from '@/lib/apiClient';
 import {
+  DEFAULT_USER_ORGANIZATION,
+  GOVT_ID_TYPES,
   compressProfileImageFile,
+  computeStudentYearLabel,
+  formatExperienceLabel,
   getFreelancerDomainOption,
   resolveFreelancerPortrait,
   resolveFreelancerThumbnail,
@@ -99,8 +103,31 @@ export default function ManageAccountView({
   const isActiveFreelancer = currentUser.role === 'freelancer';
   const isSavedStudent =
     Boolean(currentUser.studentCompleted) && currentUser.isStudent === true;
-  const isSavedNonStudent =
+  const isSavedUser =
     Boolean(currentUser.studentCompleted) && currentUser.isStudent === false;
+  const isUserAccountMode = studentForm.isStudent === false;
+  const liveComputedYear = computeStudentYearLabel({
+    admissionYear: studentForm.admissionYear,
+    passoutYear: studentForm.passoutYear,
+  });
+  const liveOrgLabel =
+    String(studentForm.organizationName || currentUser.organizationName || '').trim() ||
+    DEFAULT_USER_ORGANIZATION;
+  const liveExpLabel = formatExperienceLabel(
+    studentForm.yearsOfExperience !== '' && studentForm.yearsOfExperience !== undefined
+      ? studentForm.yearsOfExperience
+      : currentUser.yearsOfExperience
+  );
+  const currentCalYear = new Date().getFullYear();
+  const admissionYearOptions = Array.from(
+    { length: 20 },
+    (_, i) => currentCalYear + 1 - i
+  );
+  const selectedAdmNum = Number(studentForm.admissionYear) || currentCalYear;
+  const passoutYearOptions = Array.from(
+    { length: 9 },
+    (_, i) => selectedAdmNum + i
+  );
 
   useEffect(() => {
     const handleOutside = (event) => {
@@ -294,9 +321,15 @@ export default function ManageAccountView({
       setStudentIdMeta({ sizeKB: kb, format: compressed.format });
 
       if (onUploadStudentId) {
-        const previewUrl = await onUploadStudentId(compressed.dataUrl);
+        const previewUrl = await onUploadStudentId(compressed.dataUrl, {
+          govtIdType: isUserAccountMode ? freelancerForm.govtIdType || 'Aadhaar' : undefined,
+        });
         if (previewUrl) {
-          showToast?.(`Student ID uploaded securely (${kb} KB ${compressed.format})`);
+          showToast?.(
+            isUserAccountMode
+              ? `${freelancerForm.govtIdType || 'Government ID'} uploaded securely (${kb} KB ${compressed.format})`
+              : `Student ID uploaded securely (${kb} KB ${compressed.format})`
+          );
           return;
         }
       }
@@ -306,9 +339,16 @@ export default function ManageAccountView({
         hasStudentId: true,
         studentIdPreviewUrl: compressed.dataUrl,
       }));
-      showToast?.(`Student ID prepared (${kb} KB ${compressed.format})`);
+      showToast?.(
+        isUserAccountMode
+          ? `${freelancerForm.govtIdType || 'Government ID'} prepared (${kb} KB ${compressed.format})`
+          : `Student ID prepared (${kb} KB ${compressed.format})`
+      );
     } catch (err) {
-      showToast?.(err?.message || 'Could not upload Student ID card');
+      showToast?.(
+        err?.message ||
+          (isUserAccountMode ? 'Could not upload Government ID' : 'Could not upload Student ID card')
+      );
     } finally {
       setStudentIdUploading(false);
     }
@@ -327,9 +367,12 @@ export default function ManageAccountView({
         }));
       }
       setStudentIdMeta(null);
-      showToast?.('Student ID card removed');
+      showToast?.(isUserAccountMode ? 'Government ID removed' : 'Student ID card removed');
     } catch (err) {
-      showToast?.(err?.message || 'Could not remove Student ID card');
+      showToast?.(
+        err?.message ||
+          (isUserAccountMode ? 'Could not remove Government ID' : 'Could not remove Student ID card')
+      );
     } finally {
       setStudentIdUploading(false);
     }
@@ -448,11 +491,15 @@ export default function ManageAccountView({
 
   const accountTypeLabel = isActiveFreelancer
     ? 'Freelancer'
-    : isSavedNonStudent
-      ? 'Non-Student'
+    : isSavedUser
+      ? 'User'
       : isSavedStudent
         ? 'Student'
-        : 'Pending Setup';
+        : studentForm.isStudent === false
+          ? 'User'
+          : studentForm.isStudent === true
+            ? 'Student'
+            : 'Pending Setup';
 
   return (
     <main className="flex-1 py-8 sm:py-12 px-4 bg-[#f5f6f6]">
@@ -487,8 +534,10 @@ export default function ManageAccountView({
             <div className="min-w-0">
               <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight inline-flex items-center gap-1.5 break-words">
                 <span>{currentUser.name}</span>
-                {currentUser.freelancerProfile?.verificationStatus === 'verified' && (
-                  <VerifiedBadge />
+                {(currentUser.freelancerProfile?.verificationStatus === 'verified' ||
+                  currentUser.isDeveloper ||
+                  ['admin', 'co_developer', 'manager', 'ambassador'].includes(currentUser.role)) && (
+                  <VerifiedBadge variant={getVerifiedBadgeVariant(currentUser)} />
                 )}
               </h1>
               <p className="text-xs sm:text-sm text-slate-500 truncate">
@@ -500,12 +549,12 @@ export default function ManageAccountView({
             {isSavedStudent ? (
               <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 font-medium">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />
-                Your Student Account is Ready
+                Student Account Ready
               </span>
-            ) : isSavedNonStudent ? (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-slate-100 border border-slate-200 text-slate-700 font-medium">
-                <CheckCircle2 className="w-3.5 h-3.5 text-slate-600" />
-                Non-Student Account · Store Active
+            ) : isSavedUser ? (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-amber-50 border border-amber-200 text-amber-800 font-medium">
+                <CheckCircle2 className="w-3.5 h-3.5 text-amber-700" />
+                User Account Ready
               </span>
             ) : (
               <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-amber-50 border border-amber-200 text-amber-800 font-medium">
@@ -524,7 +573,9 @@ export default function ManageAccountView({
                 Basic Account Information
               </h2>
               <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                Confirm whether you are a student. Only student accounts can register as a freelancer.
+                {studentForm.isStudent === false
+                  ? 'Fill in your name, organization, and years of experience.'
+                  : 'Complete your college details with admission & passout years so your current year updates automatically.'}
               </p>
             </div>
             {currentUser.studentCompleted && (
@@ -536,88 +587,75 @@ export default function ManageAccountView({
           </div>
 
           <form onSubmit={handleSaveStudentInfo} className="mt-6 space-y-6">
-            {/* Step 1: Classic Radio Choice */}
-            <div className="space-y-3">
-              <p className="text-xs font-semibold text-slate-700">
-                1. Are you a Student?
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setStudentForm((p) => ({ ...p, isStudent: true }))
-                  }
-                  aria-pressed={studentForm.isStudent === true}
-                  className={`p-4 rounded-md border text-left transition-colors cursor-pointer flex items-start gap-3 ${
-                    studentForm.isStudent === true
-                      ? 'border-[#1f4f4d] bg-[#f4f8f7]'
-                      : 'border-slate-300 bg-white hover:border-slate-400'
-                  }`}
-                >
+            {/* Automatic Account Type Banner (set during Student / User login) */}
+            {studentForm.isStudent !== null ? (
+              <div
+                className={`p-3.5 sm:p-4 rounded-md border flex items-center justify-between gap-3 ${
+                  studentForm.isStudent === false
+                    ? 'bg-amber-50/60 border-amber-200'
+                    : 'bg-[#f4f8f7] border-[#cde4e1]'
+                }`}
+              >
+                <div className="flex items-center gap-3 min-w-0">
                   <span
-                    className={`mt-0.5 w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                      studentForm.isStudent === true
-                        ? 'border-[#1f4f4d]'
-                        : 'border-slate-400'
-                    }`}
-                  >
-                    {studentForm.isStudent === true && (
-                      <span className="w-2 h-2 rounded-full bg-[#1f4f4d]" />
-                    )}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-slate-900">
-                      Yes, I&apos;m a Student
-                    </p>
-                    <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
-                      Fill college details. Unlocks Store & Freelancer registration.
-                    </p>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={isActiveFreelancer}
-                  onClick={() => {
-                    if (isActiveFreelancer) {
-                      showToast?.('Active freelancer accounts must remain student accounts.');
-                      return;
-                    }
-                    setStudentForm((p) => ({ ...p, isStudent: false }));
-                  }}
-                  aria-pressed={studentForm.isStudent === false}
-                  className={`p-4 rounded-md border text-left transition-colors flex items-start gap-3 ${
-                    isActiveFreelancer
-                      ? 'border-slate-200 bg-slate-50 opacity-60 cursor-not-allowed'
-                      : studentForm.isStudent === false
-                        ? 'border-[#1f4f4d] bg-[#f4f8f7] cursor-pointer'
-                        : 'border-slate-300 bg-white hover:border-slate-400 cursor-pointer'
-                  }`}
-                >
-                  <span
-                    className={`mt-0.5 w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                    className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 border ${
                       studentForm.isStudent === false
-                        ? 'border-[#1f4f4d]'
-                        : 'border-slate-400'
+                        ? 'bg-white border-amber-200 text-amber-700'
+                        : 'bg-white border-[#cde4e1] text-[#1f4f4d]'
                     }`}
                   >
-                    {studentForm.isStudent === false && (
-                      <span className="w-2 h-2 rounded-full bg-[#1f4f4d]" />
+                    {studentForm.isStudent === false ? (
+                      <User className="w-4 h-4" />
+                    ) : (
+                      <GraduationCap className="w-4 h-4" />
                     )}
                   </span>
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-slate-900">
-                      No, I&apos;m not a Student
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+                      Step 1 · Account Type
                     </p>
-                    <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
-                      {isActiveFreelancer
-                        ? 'Locked while you have an active freelancer profile.'
-                        : 'Enter name only. Store access enabled; cannot become a freelancer.'}
+                    <p className="text-sm font-bold text-slate-900">
+                      {studentForm.isStudent === false ? 'User Account' : 'Student Account'}
                     </p>
                   </div>
-                </button>
+                </div>
+                <span className="text-[11px] font-medium text-slate-600 hidden sm:inline">
+                  {studentForm.isStudent === false
+                    ? 'Set automatically from User login'
+                    : 'Set automatically from Student login'}
+                </span>
               </div>
-            </div>
+            ) : (
+              <div className="space-y-3">
+                <p className="text-xs font-semibold text-slate-700">
+                  1. Choose Your Account Type
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setStudentForm((p) => ({ ...p, isStudent: true }))}
+                    className="p-4 rounded-md border border-slate-300 hover:border-[#1f4f4d] bg-white hover:bg-[#f4f8f7] text-left transition-colors cursor-pointer flex items-center gap-3"
+                  >
+                    <GraduationCap className="w-5 h-5 text-[#1f4f4d] shrink-0" />
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">Student Account</p>
+                      <p className="text-xs text-slate-500">College details + Student ID</p>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStudentForm((p) => ({ ...p, isStudent: false }))}
+                    className="p-4 rounded-md border border-slate-300 hover:border-amber-400 bg-white hover:bg-amber-50/50 text-left transition-colors cursor-pointer flex items-center gap-3"
+                  >
+                    <User className="w-5 h-5 text-amber-600 shrink-0" />
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">User Account</p>
+                      <p className="text-xs text-slate-500">Org &amp; experience + Govt ID</p>
+                    </div>
+                  </button>
+                </div>
+              </div>
+            )}
 
             {studentForm.isStudent === null && (
               <div className="p-3.5 rounded-md border border-slate-200 bg-slate-50 text-xs sm:text-sm text-slate-600">
@@ -625,32 +663,89 @@ export default function ManageAccountView({
               </div>
             )}
 
-            {/* Non-student path: Name only */}
+            {/* User path: Name, Organization (default Fyvora Technology) & Years of Experience */}
             {studentForm.isStudent === false && (
-              <div className="space-y-4 pt-2 border-t border-[#edf3f2]">
+              <div className="space-y-5 pt-2 border-t border-[#edf3f2]">
                 <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#2f7572]">
-                  Step 2 · Your Basic Details
+                  Step 2 · User Details
                 </p>
-                <div className="max-w-md">
-                  <label className={fieldLabelClass}>
-                    Full Name <span className="text-[#2f7572]">*</span>
-                  </label>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                  <div>
+                    <label className={fieldLabelClass}>
+                      Full Name <span className="text-[#2f7572]">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={studentForm.name}
+                      onChange={(e) =>
+                        setStudentForm((p) => ({ ...p, name: e.target.value }))
+                      }
+                      placeholder="Your full name"
+                      className={inputBoxClass}
+                    />
+                  </div>
+
+                  <div>
+                    <label className={fieldLabelClass}>
+                      Years of Experience <span className="text-[#2f7572]">*</span>
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={60}
+                      step={0.5}
+                      required
+                      value={studentForm.yearsOfExperience}
+                      onChange={(e) =>
+                        setStudentForm((p) => ({
+                          ...p,
+                          yearsOfExperience: e.target.value,
+                        }))
+                      }
+                      placeholder="e.g. 0, 2, 5"
+                      className={inputBoxClass}
+                    />
+                    <p className="text-[11px] text-slate-500 mt-1">
+                      Shown on your public card as{' '}
+                      <span className="font-semibold text-slate-700">
+                        {liveExpLabel || 'Fresher'}
+                      </span>
+                    </p>
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <label className="block text-[12px] font-semibold text-slate-700 tracking-[0.01em]">
+                      Organization Name
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setStudentForm((p) => ({
+                          ...p,
+                          organizationName: DEFAULT_USER_ORGANIZATION,
+                        }))
+                      }
+                      className="text-xs font-medium text-[#2f7572] hover:underline cursor-pointer"
+                    >
+                      Use default ({DEFAULT_USER_ORGANIZATION})
+                    </button>
+                  </div>
                   <input
                     type="text"
-                    required
-                    value={studentForm.name}
+                    value={studentForm.organizationName}
                     onChange={(e) =>
-                      setStudentForm((p) => ({ ...p, name: e.target.value }))
+                      setStudentForm((p) => ({
+                        ...p,
+                        organizationName: e.target.value,
+                      }))
                     }
-                    placeholder="Your full name"
+                    placeholder={`Leave blank to use ${DEFAULT_USER_ORGANIZATION}`}
                     className={inputBoxClass}
                   />
-                </div>
-                <div className="p-3.5 rounded-lg border border-[#e5eeee] bg-[#f7faf9] flex items-start gap-2.5 text-xs text-slate-600">
-                  <Lock className="w-4 h-4 text-[#2f7572] shrink-0 mt-0.5" />
-                  <span>
-                    Non-student accounts can use the Fyvora Store and send project requests to freelancers. Only Student Accounts can register as freelancers.
-                  </span>
                 </div>
               </div>
             )}
@@ -825,9 +920,9 @@ export default function ManageAccountView({
                     )}
                 </div>
 
-                {/* Row 3: Branch + Academic Year */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                  <div>
+                {/* Row 3: Branch + Dynamic Admission/Passout Year */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+                  <div className="sm:col-span-1">
                     <label className={fieldLabelClass}>
                       Branch <span className="text-[#2f7572]">*</span>
                     </label>
@@ -871,55 +966,82 @@ export default function ManageAccountView({
 
                   <div>
                     <label className={fieldLabelClass}>
-                      Academic Year <span className="text-[#2f7572]">*</span>
+                      Admission Year <span className="text-[#2f7572]">*</span>
                     </label>
-                    {!isCustomStream && (
-                      <div className="relative">
-                        <select
-                          value={studentForm.year}
-                          onChange={(e) =>
-                            setStudentForm((p) => ({
-                              ...p,
-                              year: e.target.value,
-                            }))
-                          }
-                          className={selectBoxClass}
-                        >
-                          {activeYearOptions.map((opt) => (
-                            <option key={opt} value={opt}>
-                              {opt}
-                            </option>
-                          ))}
-                        </select>
-                        <ChevronDown className="w-4 h-4 text-slate-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
-                      </div>
-                    )}
-                    {(isCustomStream || studentForm.year === 'Other') && (
-                      <input
-                        type="text"
+                    <div className="relative">
+                      <select
                         required
-                        value={studentForm.customYear || ''}
+                        value={studentForm.admissionYear || ''}
+                        onChange={(e) => {
+                          const nextAdm = e.target.value;
+                          setStudentForm((p) => ({
+                            ...p,
+                            admissionYear: nextAdm,
+                            passoutYear:
+                              p.passoutYear && Number(p.passoutYear) >= Number(nextAdm)
+                                ? p.passoutYear
+                                : nextAdm
+                                  ? String(Number(nextAdm) + 4)
+                                  : '',
+                          }));
+                        }}
+                        className={selectBoxClass}
+                      >
+                        <option value="">Select year</option>
+                        {admissionYearOptions.map((yr) => (
+                          <option key={yr} value={yr}>
+                            {yr}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown className="w-4 h-4 text-slate-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className={fieldLabelClass}>
+                      Passout Year <span className="text-[#2f7572]">*</span>
+                    </label>
+                    <div className="relative">
+                      <select
+                        required
+                        value={studentForm.passoutYear || ''}
                         onChange={(e) =>
                           setStudentForm((p) => ({
                             ...p,
-                            customYear: e.target.value,
+                            passoutYear: e.target.value,
                           }))
                         }
-                        placeholder="Enter your academic year (e.g. 5th Year, Final)"
-                        className={`${inputBoxClass} ${!isCustomStream ? 'mt-2.5' : ''}`}
-                      />
-                    )}
+                        className={selectBoxClass}
+                      >
+                        <option value="">Select year</option>
+                        {passoutYearOptions.map((yr) => (
+                          <option key={yr} value={yr}>
+                            {yr}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown className="w-4 h-4 text-slate-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+                    </div>
                   </div>
                 </div>
+
+                {liveComputedYear && (
+                  <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-[#f4f8f7] border border-[#cde4e1] text-xs text-[#1f4f4d]">
+                    <GraduationCap className="w-3.5 h-3.5 shrink-0" />
+                    <span>
+                      Current Academic Year (auto-updated):{' '}
+                      <strong className="font-semibold">{liveComputedYear}</strong>
+                    </span>
+                  </div>
+                )}
               </div>
             )}
 
             {studentForm.isStudent !== null && (
               <div className="pt-5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
                 <p className="text-xs text-slate-500">
-                  {studentForm.isStudent
-                    ? 'You can use the Store and apply as a freelancer after saving.'
-                    : 'You can use the Store and request freelancers after saving.'}
+                  You can use the Store and apply as a freelancer after saving.
                 </p>
                 <button
                   type="submit"
@@ -934,9 +1056,9 @@ export default function ManageAccountView({
                         ? isSavedStudent
                           ? 'Update Student Information'
                           : 'Save Student Information'
-                        : isSavedNonStudent
-                          ? 'Update Account Name'
-                          : 'Save Account Details'}
+                        : isSavedUser
+                          ? 'Update User Details'
+                          : 'Save User Details'}
                   </span>
                 </button>
               </div>
@@ -954,7 +1076,9 @@ export default function ManageAccountView({
                   : 'Want to be a Freelancer?'}
               </h2>
               <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                Upload your Student ID, add up to 4 roles, and set individual prices for each service.
+                {isSavedUser
+                  ? 'Upload your Government ID (Aadhaar, Voter ID, or Driving Licence), add up to 5 roles, and set prices.'
+                  : 'Upload your Student ID, add up to 5 roles, and set individual prices for each service.'}
               </p>
             </div>
             {isActiveFreelancer && (
@@ -964,18 +1088,11 @@ export default function ManageAccountView({
             )}
           </div>
 
-          {isSavedNonStudent ? (
-            <div className="mt-5 p-4 rounded-lg border border-[#ebd2d6] bg-[#fffafb] flex items-start gap-3 text-xs sm:text-sm text-rose-800">
-              <Lock className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-              <span>
-                Only <strong>Student Accounts</strong> can register as a freelancer on Fyvora. Your non-student account can still use the <strong>Store</strong> and <strong>request freelancers for projects</strong>.
-              </span>
-            </div>
-          ) : !isSavedStudent ? (
+          {!currentUser.studentCompleted ? (
             <div className="mt-5 p-4 rounded-lg border border-[#dceae8] bg-[#fafcfc] flex items-center gap-3 text-xs sm:text-sm text-slate-600">
               <Lock className="w-4 h-4 text-[#2f7572] shrink-0" />
               <span>
-                Complete <strong>Step 1 (Are you a Student? → Yes)</strong> and save your Student Details above first to register as a Freelancer.
+                Complete and save your <strong>Basic Account Information</strong> above first to register as a Freelancer.
               </span>
             </div>
           ) : currentUser.freelancerProfile?.verificationStatus === 'pending' ? (
@@ -987,7 +1104,16 @@ export default function ManageAccountView({
                 Your account is under verification
               </h3>
               <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto leading-relaxed">
-                Your Student Ambassador at <strong>{currentUser.college}</strong> is reviewing your Student ID and submitted profile details. Once approved, your account will go live with a green verified badge.
+                {isSavedUser ? (
+                  <>
+                    A Fyvora Co-Developer is reviewing your{' '}
+                    <strong>{currentUser.govtIdType || 'Government ID'}</strong> and submitted profile details. Once approved, your account will go live with a blue verified badge.
+                  </>
+                ) : (
+                  <>
+                    Your Student Ambassador at <strong>{currentUser.college}</strong> is reviewing your Student ID and submitted profile details. Once approved, your account will go live with a green verified badge.
+                  </>
+                )}
               </p>
             </div>
           ) : (
@@ -1003,10 +1129,12 @@ export default function ManageAccountView({
                       <div className="min-w-0">
                         <h3 className="text-sm sm:text-base font-bold text-emerald-950 inline-flex items-center gap-1.5">
                           <span>Your freelancer account is ready</span>
-                          <VerifiedBadge title="Verified Freelancer" />
+                          <VerifiedBadge variant={getVerifiedBadgeVariant(currentUser)} />
                         </h3>
                         <p className="text-xs text-emerald-800 mt-0.5">
-                          Verified by your college Student Ambassador. Your profile is live across Fyvora.
+                          {isSavedUser
+                            ? 'Verified by a Fyvora Co-Developer. Your profile is live across Fyvora with a blue verified badge.'
+                            : 'Verified by your college Student Ambassador. Your profile is live across Fyvora with a green verified badge.'}
                         </p>
                       </div>
                     </div>
@@ -1023,8 +1151,10 @@ export default function ManageAccountView({
                         </h3>
                         <p className="text-xs text-rose-800">
                           {vNote
-                            ? `Ambassador note: ${vNote}`
-                            : 'Please double-check your Student ID photo and profile details below, then save again to request re-verification.'}
+                            ? `${isSavedUser ? 'Co-Developer' : 'Ambassador'} note: ${vNote}`
+                            : isSavedUser
+                              ? 'Please double-check your Government ID photo and profile details below, then save again to request re-verification.'
+                              : 'Please double-check your Student ID photo and profile details below, then save again to request re-verification.'}
                         </p>
                       </div>
                     </div>
@@ -1034,7 +1164,7 @@ export default function ManageAccountView({
                 return null;
               })()}
 
-              {/* Read-only Student Identity Ledger */}
+              {/* Read-only Identity Ledger (Student: College/Year & Branch · User: Organization/Experience) */}
               <div className="px-4 py-3 rounded-lg bg-[#f6fbfa] border border-[#dfecea] grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                 <div>
                   <span className="text-slate-500 block">Card Display Name</span>
@@ -1042,26 +1172,47 @@ export default function ManageAccountView({
                     {currentUser.name}
                   </span>
                 </div>
-                <div>
-                  <span className="text-slate-500 block">College</span>
-                  <span className="font-semibold text-slate-900 text-sm">
-                    {currentUser.college}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-slate-500 block">Year & Branch</span>
-                  <span className="font-semibold text-slate-900 text-sm">
-                    {currentUser.yearBranch}
-                  </span>
-                </div>
+                {isSavedUser ? (
+                  <>
+                    <div>
+                      <span className="text-slate-500 block">Organization</span>
+                      <span className="font-semibold text-slate-900 text-sm">
+                        {liveOrgLabel}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 block">Experience</span>
+                      <span className="font-semibold text-slate-900 text-sm">
+                        {liveExpLabel || 'Fresher'}
+                      </span>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div>
+                      <span className="text-slate-500 block">College</span>
+                      <span className="font-semibold text-slate-900 text-sm">
+                        {currentUser.college}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 block">Year & Branch</span>
+                      <span className="font-semibold text-slate-900 text-sm">
+                        {currentUser.yearBranch}
+                      </span>
+                    </div>
+                  </>
+                )}
               </div>
 
-              {/* STEP 1: UPLOAD STUDENT ID CARD (PRIVATE STORAGE) */}
+              {/* STEP 1: UPLOAD VERIFICATION ID (STUDENT ID OR GOVT ID — PRIVATE STORAGE) */}
               <div className="space-y-4">
                 <div className="pb-2 border-b border-[#edf3f2] flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h3 className="text-sm font-bold text-slate-900">
-                      Step 1 · Upload Student ID Card{' '}
+                      {isSavedUser
+                        ? 'Step 1 · Upload Government ID (Aadhaar, Voter ID, or DL)'
+                        : 'Step 1 · Upload Student ID Card'}{' '}
                       <span className="text-[#2f7572]">*</span>
                     </h3>
                     <p className="text-xs text-slate-500 mt-0.5">
@@ -1074,19 +1225,46 @@ export default function ManageAccountView({
                   </span>
                 </div>
 
+                {isSavedUser && (
+                  <div className="max-w-xs">
+                    <label className={fieldLabelClass}>
+                      Government ID Type <span className="text-[#2f7572]">*</span>
+                    </label>
+                    <div className="relative">
+                      <select
+                        value={freelancerForm.govtIdType || 'Aadhaar'}
+                        onChange={(e) =>
+                          setFreelancerForm((p) => ({
+                            ...p,
+                            govtIdType: e.target.value,
+                          }))
+                        }
+                        className={selectBoxClass}
+                      >
+                        {GOVT_ID_TYPES.map((type) => (
+                          <option key={type} value={type}>
+                            {type}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown className="w-4 h-4 text-slate-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+                    </div>
+                  </div>
+                )}
+
                 <div className="flex flex-col sm:flex-row sm:items-center gap-5 sm:gap-6 p-4 sm:p-5 rounded-xl border border-[#dfecea] bg-[#fafdfd]">
                   <div className="relative w-full sm:w-64 aspect-[16/10] rounded-xl overflow-hidden border border-[#cfe2df] bg-white shadow-sm shrink-0 flex items-center justify-center">
                     {freelancerForm.studentIdPreviewUrl ? (
                       <img
                         src={freelancerForm.studentIdPreviewUrl}
-                        alt="Uploaded Student ID card preview"
+                        alt={isSavedUser ? 'Uploaded Government ID preview' : 'Uploaded Student ID card preview'}
                         className="w-full h-full object-cover object-center"
                       />
                     ) : freelancerForm.hasStudentId ? (
                       <div className="text-center px-4 space-y-1.5">
                         <ShieldCheck className="w-8 h-8 text-[#2f7572] mx-auto" />
                         <p className="text-xs font-semibold text-slate-800">
-                          Student ID on file
+                          {isSavedUser ? `${freelancerForm.govtIdType || 'Government ID'} on file` : 'Student ID on file'}
                         </p>
                         <p className="text-[11px] text-slate-500">
                           Stored securely in private vault
@@ -1118,7 +1296,9 @@ export default function ManageAccountView({
 
                   <div className="flex-1 min-w-0 space-y-2.5">
                     <p className="text-xs text-slate-600 leading-relaxed">
-                      Upload a clear photo of the front of your college/university Student ID card. It is auto-compressed (under 160 KB target, max 220 KB) for readable verification and stored inside a private bucket—never shown publicly.
+                      {isSavedUser
+                        ? `Upload a clear photo of your ${freelancerForm.govtIdType || 'Government ID'} (Aadhaar, Voter ID, or Driving Licence). It is auto-compressed (under 160 KB target, max 220 KB) and stored inside a private vault—never shown publicly.`
+                        : 'Upload a clear photo of the front of your college/university Student ID card. It is auto-compressed (under 160 KB target, max 220 KB) for readable verification and stored inside a private bucket—never shown publicly.'}
                     </p>
                     <input
                       ref={studentIdInputRef}
@@ -1126,7 +1306,7 @@ export default function ManageAccountView({
                       accept="image/png,image/jpeg,image/webp"
                       onChange={handleStudentIdUploadChange}
                       className="hidden"
-                      aria-label="Upload Student ID card"
+                      aria-label={isSavedUser ? 'Upload Government ID' : 'Upload Student ID card'}
                     />
                     <div className="flex flex-wrap items-center gap-2.5 pt-1">
                       <button
@@ -1146,8 +1326,12 @@ export default function ManageAccountView({
                           {studentIdUploading
                             ? 'Compressing & Uploading...'
                             : freelancerForm.hasStudentId
-                              ? 'Change Student ID Card'
-                              : 'Upload Student ID Card'}
+                              ? isSavedUser
+                                ? `Change ${freelancerForm.govtIdType || 'Government ID'}`
+                                : 'Change Student ID Card'
+                              : isSavedUser
+                                ? `Upload ${freelancerForm.govtIdType || 'Government ID'}`
+                                : 'Upload Student ID Card'}
                         </span>
                       </button>
 
@@ -1643,8 +1827,16 @@ export default function ManageAccountView({
                           activeCategoryId={previewDomainOpt?.id || ''}
                           freelancer={{
                             id: currentUser?.freelancerProfile?.id || 'preview',
+                            isStudent: !isSavedUser,
                             name: currentUser.name || 'Your Name',
-                            college: currentUser.college || 'Your College',
+                            college: isSavedUser
+                              ? liveOrgLabel
+                              : currentUser.college || 'Your College',
+                            organizationName: isSavedUser ? liveOrgLabel : '',
+                            experienceLabel: isSavedUser ? liveExpLabel || 'Fresher' : '',
+                            branch: isSavedUser
+                              ? liveExpLabel || 'Fresher'
+                              : currentUser.yearBranch || '',
                             role: previewRoleEntry.role || 'Your Role Title',
                             domain: previewRoleEntry.domain || 'Graphic Design',
                             roleEntries: visibleRoleEntries.map((r) => ({
@@ -2016,10 +2208,14 @@ export default function ManageAccountView({
               <div className="pt-5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
                 <p className="text-xs text-slate-500">
                   {!freelancerForm.hasStudentId
-                    ? 'Upload your Student ID card in Step 1 above before submitting.'
+                    ? isSavedUser
+                      ? `Upload your ${freelancerForm.govtIdType || 'Government ID'} in Step 1 above before submitting.`
+                      : 'Upload your Student ID card in Step 1 above before submitting.'
                     : currentUser.freelancerProfile?.verificationStatus === 'verified'
                       ? `Updates reflect across all ${roleCount} selected ${roleCount === 1 ? 'domain' : 'domains'}.`
-                      : `Submitted to your college Student Ambassador for verification (${roleCount} ${roleCount === 1 ? 'domain' : 'domains'}).`}
+                      : isSavedUser
+                        ? `Submitted to a Fyvora Co-Developer for verification (${roleCount} ${roleCount === 1 ? 'domain' : 'domains'}).`
+                        : `Submitted to your college Student Ambassador for verification (${roleCount} ${roleCount === 1 ? 'domain' : 'domains'}).`}
                 </p>
                 <button
                   type="submit"

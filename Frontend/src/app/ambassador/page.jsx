@@ -6,7 +6,7 @@ import AmbassadorPortalView from '@/components/ambassador/AmbassadorPortalView';
 import { useFyvora } from '@/context/FyvoraContext';
 
 export default function AmbassadorPage() {
-  const { currentUser, openLoginPage, showToast, handleLogout } = useFyvora();
+  const { currentUser, openLoginPage, showToast, handleLogout, goHome } = useFyvora();
 
   if (!currentUser) {
     return (
@@ -51,6 +51,7 @@ export default function AmbassadorPage() {
       currentUser={currentUser}
       showToast={showToast}
       onLogout={handleLogout}
+      goBack={goHome}
     />
   );
 }

@@ -160,6 +160,7 @@ export const getMyFreelancerProfile = asyncHandler(async (req, res) => {
         hasStudentId: Boolean(userMeta?.student_id_storage_path),
         previewUrl: studentIdPreviewUrl,
         uploadedAt: userMeta?.student_id_uploaded_at || null,
+        govtIdType: userMeta?.govt_id_type || '',
       },
       isStudent:
         userMeta?.is_student === true
@@ -173,11 +174,21 @@ export const getMyFreelancerProfile = asyncHandler(async (req, res) => {
 
 export const uploadMyStudentId = asyncHandler(async (req, res) => {
   const userMeta = await UserModel.findStudentIdPathById(req.user.id);
-  if (!userMeta || !userMeta.student_completed || userMeta.is_student !== true) {
+  if (!userMeta || !userMeta.student_completed) {
     throw new AppError(
-      'Only verified Student Accounts can upload a Student ID card to register as a freelancer.',
+      'Please save your basic account details before uploading your verification ID.',
       403,
-      'ONLY_STUDENTS_CAN_FREELANCE'
+      'BASIC_INFO_REQUIRED'
+    );
+  }
+
+  const isNonStudent = userMeta.is_student === false;
+  const resolvedGovtIdType = isNonStudent ? req.body.govtIdType || null : null;
+  if (isNonStudent && !resolvedGovtIdType) {
+    throw new AppError(
+      'Please select your Government ID type (Aadhaar, Voter ID, or Driving Licence) before uploading.',
+      400,
+      'GOVT_ID_TYPE_REQUIRED'
     );
   }
 
@@ -186,15 +197,18 @@ export const uploadMyStudentId = asyncHandler(async (req, res) => {
     dataUrl: req.body.dataUrl,
   });
 
-  await UserModel.updateStudentIdPath(req.user.id, uploaded.storagePath);
+  await UserModel.updateStudentIdPath(req.user.id, uploaded.storagePath, resolvedGovtIdType);
   if (userMeta.student_id_storage_path) {
     deletePrivateStudentIdObject(userMeta.student_id_storage_path);
   }
 
   sendSuccess(res, {
-    message: 'Student ID card uploaded securely',
+    message: isNonStudent
+      ? `${resolvedGovtIdType} uploaded securely`
+      : 'Student ID card uploaded securely',
     data: {
       hasStudentId: true,
+      govtIdType: resolvedGovtIdType || '',
       previewUrl: uploaded.signedPreviewUrl,
       sizeBytes: uploaded.sizeBytes,
       mimeType: uploaded.mimeType,
@@ -206,7 +220,7 @@ export const removeMyStudentId = asyncHandler(async (req, res) => {
   const existingProfile = await FreelancerModel.findByUserId(req.user.id);
   if (existingProfile) {
     throw new AppError(
-      'Active freelancers must keep a Student ID card on file. Upload a replacement image instead.',
+      'Active freelancers must keep a verification ID on file. Upload a replacement image instead.',
       409,
       'STUDENT_ID_REQUIRED_FOR_ACTIVE'
     );
@@ -216,11 +230,11 @@ export const removeMyStudentId = asyncHandler(async (req, res) => {
   if (userMeta?.student_id_storage_path) {
     await deletePrivateStudentIdObject(userMeta.student_id_storage_path);
   }
-  await UserModel.updateStudentIdPath(req.user.id, null);
+  await UserModel.updateStudentIdPath(req.user.id, null, null);
 
   sendSuccess(res, {
-    message: 'Student ID card removed',
-    data: { hasStudentId: false, previewUrl: '' },
+    message: 'Verification ID removed',
+    data: { hasStudentId: false, govtIdType: '', previewUrl: '' },
   });
 });
 
@@ -228,23 +242,26 @@ export const upsertMyFreelancerProfile = asyncHandler(async (req, res) => {
   const userMeta = await UserModel.findStudentIdPathById(req.user.id);
   if (!userMeta || !userMeta.student_completed) {
     throw new AppError(
-      'Please save Basic Student Information before registering as a freelancer.',
+      'Please save your basic account details before registering as a freelancer.',
       400,
       'STUDENT_INFO_REQUIRED'
     );
   }
-  if (userMeta.is_student !== true) {
-    throw new AppError(
-      'Only Student Accounts can register as a freelancer.',
-      403,
-      'ONLY_STUDENTS_CAN_FREELANCE'
-    );
-  }
+  const isNonStudent = userMeta.is_student === false;
   if (!userMeta.student_id_storage_path) {
     throw new AppError(
-      'Please upload your Student ID card as Step 1 before registering as a freelancer.',
+      isNonStudent
+        ? 'Please upload your Government ID (Aadhaar, Voter ID, or Driving Licence) as Step 1 before registering as a freelancer.'
+        : 'Please upload your Student ID card as Step 1 before registering as a freelancer.',
       400,
       'STUDENT_ID_REQUIRED'
+    );
+  }
+  if (isNonStudent && !userMeta.govt_id_type) {
+    throw new AppError(
+      'Please select and upload your Government ID type (Aadhaar, Voter ID, or Driving Licence).',
+      400,
+      'GOVT_ID_TYPE_REQUIRED'
     );
   }
 
@@ -261,11 +278,11 @@ export const upsertMyFreelancerProfile = asyncHandler(async (req, res) => {
 
 export const uploadMyAvatar = asyncHandler(async (req, res) => {
   const userMeta = await UserModel.findStudentIdPathById(req.user.id);
-  if (!userMeta || !userMeta.student_completed || userMeta.is_student !== true) {
+  if (!userMeta || !userMeta.student_completed) {
     throw new AppError(
-      'Only Student Accounts can upload a freelancer profile picture.',
+      'Please save your basic account details before uploading a profile picture.',
       403,
-      'ONLY_STUDENTS_CAN_FREELANCE'
+      'BASIC_INFO_REQUIRED'
     );
   }
   const existing = await FreelancerModel.findByUserId(req.user.id);
@@ -315,11 +332,11 @@ export const removeMyAvatar = asyncHandler(async (req, res) => {
 
 export const uploadMyThumbnail = asyncHandler(async (req, res) => {
   const userMeta = await UserModel.findStudentIdPathById(req.user.id);
-  if (!userMeta || !userMeta.student_completed || userMeta.is_student !== true) {
+  if (!userMeta || !userMeta.student_completed) {
     throw new AppError(
-      'Only Student Accounts can upload a freelancer role banner.',
+      'Please save your basic account details before uploading a role banner.',
       403,
-      'ONLY_STUDENTS_CAN_FREELANCE'
+      'BASIC_INFO_REQUIRED'
     );
   }
   const existing = await FreelancerModel.findByUserId(req.user.id);

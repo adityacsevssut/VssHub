@@ -104,6 +104,7 @@ export const listAmbassadors = asyncHandler(async (_req, res) => {
      FROM users a
      LEFT JOIN users s
        ON s.is_active = TRUE
+       AND COALESCE(s.is_student, TRUE) = TRUE
        AND s.college IS NOT NULL
        AND lower(btrim(s.college)) = lower(btrim(a.ambassador_college))
      LEFT JOIN freelancer_profiles fp
@@ -240,6 +241,7 @@ export const listCollegeApplications = asyncHandler(async (req, res) => {
        INNER JOIN users u ON u.id = fp.user_id
        WHERE fp.is_active = TRUE
          AND u.is_active = TRUE
+         AND COALESCE(u.is_student, TRUE) = TRUE
          AND u.college IS NOT NULL
          AND lower(btrim(u.college)) = lower(btrim($1))`,
       [college]
@@ -251,6 +253,7 @@ export const listCollegeApplications = asyncHandler(async (req, res) => {
            INNER JOIN users u ON u.id = fp.user_id
            WHERE fp.is_active = TRUE
              AND u.is_active = TRUE
+             AND COALESCE(u.is_student, TRUE) = TRUE
              AND u.college IS NOT NULL
              AND lower(btrim(u.college)) = lower(btrim($1))
            ORDER BY
@@ -268,6 +271,7 @@ export const listCollegeApplications = asyncHandler(async (req, res) => {
            INNER JOIN users u ON u.id = fp.user_id
            WHERE fp.is_active = TRUE
              AND u.is_active = TRUE
+             AND COALESCE(u.is_student, TRUE) = TRUE
              AND u.college IS NOT NULL
              AND lower(btrim(u.college)) = lower(btrim($1))
              AND fp.verification_status = $2
@@ -302,6 +306,7 @@ export const getCollegeApplicationById = asyncHandler(async (req, res) => {
      WHERE fp.id = $1
        AND fp.is_active = TRUE
        AND u.is_active = TRUE
+       AND COALESCE(u.is_student, TRUE) = TRUE
        AND u.college IS NOT NULL
        AND lower(btrim(u.college)) = lower(btrim($2))
      LIMIT 1`,
@@ -350,6 +355,7 @@ export const reviewCollegeApplication = asyncHandler(async (req, res) => {
        AND fp.user_id = u.id
        AND fp.is_active = TRUE
        AND u.is_active = TRUE
+       AND COALESCE(u.is_student, TRUE) = TRUE
        AND u.college IS NOT NULL
        AND lower(btrim(u.college)) = lower(btrim($5))
      RETURNING ${AMBASSADOR_APP_SELECT}`,

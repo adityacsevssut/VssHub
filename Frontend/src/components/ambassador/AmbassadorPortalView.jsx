@@ -15,7 +15,8 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import VerifiedBadge from '@/components/common/VerifiedBadge';
+import BackButton from '@/components/common/BackButton';
+import VerifiedBadge, { getVerifiedBadgeVariant } from '@/components/common/VerifiedBadge';
 import { apiRequest } from '@/lib/apiClient';
 import {
   formatWorkExperiencePeriod,
@@ -45,6 +46,7 @@ export default function AmbassadorPortalView({
   currentUser,
   showToast,
   onLogout,
+  goBack,
 }) {
   const [filterStatus, setFilterStatus] = useState('pending');
   const [loading, setLoading] = useState(true);
@@ -174,10 +176,13 @@ export default function AmbassadorPortalView({
       <div className="bg-white border-b border-[#e5eeee]">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#ebf6f5] border border-[#cde4e1] text-[11px] font-semibold uppercase tracking-[0.14em] text-[#2f7572]">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>Student Ambassador Portal</span>
-            </span>
+            <div className="flex flex-wrap items-center gap-2.5">
+              {goBack && <BackButton onClick={goBack} label="Back to Home" variant="box" />}
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#ebf6f5] border border-[#cde4e1] text-[11px] font-semibold uppercase tracking-[0.14em] text-[#2f7572]">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>Student Ambassador Portal</span>
+              </span>
+            </div>
 
             {onLogout && (
               <button
@@ -204,6 +209,7 @@ export default function AmbassadorPortalView({
                 <span className="font-semibold text-slate-800">{collegeName}</span>
                 <span className="text-slate-400">·</span>
                 <span>Ambassador: {currentUser?.name}</span>
+                <VerifiedBadge variant="staff" size="xs" title="Verified Student Ambassador" />
               </p>
             </div>
           </div>
@@ -306,7 +312,7 @@ export default function AmbassadorPortalView({
                           <h3 className="text-sm font-bold text-slate-900 truncate group-hover:text-[#2f7572] transition-colors">
                             {app.name}
                           </h3>
-                          {app.isVerified && <VerifiedBadge />}
+                          {app.isVerified && <VerifiedBadge variant={getVerifiedBadgeVariant(app)} />}
                         </div>
                         <p className="text-xs font-medium text-[#2f7572] truncate">
                           {app.role}
@@ -372,7 +378,7 @@ export default function AmbassadorPortalView({
                 </p>
                 <h2 className="text-base sm:text-lg font-bold text-slate-900 truncate flex items-center gap-1.5">
                   <span>{detail?.name || 'Loading application...'}</span>
-                  {detail?.isVerified && <VerifiedBadge />}
+                  {detail?.isVerified && <VerifiedBadge variant={getVerifiedBadgeVariant(detail)} />}
                 </h2>
               </div>
               <button
@@ -437,7 +443,7 @@ export default function AmbassadorPortalView({
                         <div className="min-w-0">
                           <p className="text-base font-bold text-slate-900 truncate flex items-center gap-1.5">
                             <span>{detail.name}</span>
-                            {detail.isVerified && <VerifiedBadge />}
+                            {detail.isVerified && <VerifiedBadge variant={getVerifiedBadgeVariant(detail)} />}
                           </p>
                           <p className="text-xs text-slate-600 inline-flex items-center gap-1 truncate">
                             <Mail className="w-3 h-3 text-[#2f7572]" />
@@ -683,7 +689,7 @@ export default function AmbassadorPortalView({
                       </button>
                     ) : (
                       <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs sm:text-sm font-semibold">
-                        <VerifiedBadge size="xs" />
+                        <VerifiedBadge variant={getVerifiedBadgeVariant(detail)} size="xs" />
                         <span>Verified</span>
                       </span>
                     )}

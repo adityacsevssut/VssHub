@@ -7,17 +7,22 @@ import {
 import {
   createDevProduct,
   createDevZipUploadUrl,
+  createManagerProduct,
   deleteDevProduct,
+  deleteManagerProduct,
   downloadFreeProductFile,
   getPublishedProductById,
   listDevProducts,
+  listManagerProducts,
   listPublishedProducts,
   updateDevProduct,
+  updateManagerProduct,
   uploadDevProductImage,
 } from '../controllers/products.controller.js';
 import {
   authenticate,
   authorizeDeveloper,
+  authorizeRoles,
 } from '../middlewares/auth.middleware.js';
 import { writeLimiter } from '../middlewares/rateLimit.middleware.js';
 import { validate } from '../middlewares/validate.middleware.js';
@@ -89,6 +94,55 @@ router.delete(
   writeLimiter,
   validate(productIdParamsSchema),
   deleteDevProduct
+);
+
+// Store Manager routes (created by Co-Developer; edit/delete strictly own items only)
+router.get(
+  '/manager/all',
+  authenticate,
+  authorizeRoles('manager'),
+  validate(listProductsQuerySchema),
+  listManagerProducts
+);
+router.post(
+  '/manager/upload-image',
+  authenticate,
+  authorizeRoles('manager'),
+  writeLimiter,
+  validate(uploadProductImageSchema),
+  uploadDevProductImage
+);
+router.post(
+  '/manager/zip-upload-url',
+  authenticate,
+  authorizeRoles('manager'),
+  writeLimiter,
+  validate(zipUploadUrlSchema),
+  createDevZipUploadUrl
+);
+router.post(
+  '/manager',
+  authenticate,
+  authorizeRoles('manager'),
+  writeLimiter,
+  validate(createProductSchema),
+  createManagerProduct
+);
+router.put(
+  '/manager/:productId',
+  authenticate,
+  authorizeRoles('manager'),
+  writeLimiter,
+  validate(updateProductSchema),
+  updateManagerProduct
+);
+router.delete(
+  '/manager/:productId',
+  authenticate,
+  authorizeRoles('manager'),
+  writeLimiter,
+  validate(productIdParamsSchema),
+  deleteManagerProduct
 );
 
 // Public single product & product ratings (kept below static /ratings/mine and /dev/*)

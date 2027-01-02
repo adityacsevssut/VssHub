@@ -23,6 +23,11 @@ import {
 } from './email.service.js';
 import { isDeveloperEmail } from '../middlewares/auth.middleware.js';
 import { verifySupabaseGoogleToken } from './supabaseAuth.service.js';
+import {
+  DEFAULT_USER_ORGANIZATION,
+  computeStudentYearLabel,
+  formatExperienceLabel,
+} from '../utils/academicYear.js';
 
 const LOCK_AFTER_ATTEMPTS = 5;
 const LOCK_MINUTES = 15;
@@ -39,9 +44,44 @@ function cleanIp(ipAddress) {
 
 export function serializeUser(row) {
   if (!row) return null;
-  const year = row.year_of_study || '';
+  const isStudentFlag =
+    row.is_student === true
+      ? true
+      : row.is_student === false
+        ? false
+        : null;
+  const admissionYear =
+    row.admission_year !== null && row.admission_year !== undefined
+      ? Number(row.admission_year)
+      : null;
+  const passoutYear =
+    row.passout_year !== null && row.passout_year !== undefined
+      ? Number(row.passout_year)
+      : null;
+  const year = isStudentFlag === false
+    ? ''
+    : computeStudentYearLabel({
+        admissionYear,
+        passoutYear,
+        fallbackYear: row.year_of_study || '',
+      });
   const branch = row.branch || '';
-  const yearBranch = [year, branch].filter(Boolean).join(' ');
+  const yearBranch = isStudentFlag === false
+    ? ''
+    : [year, branch].filter(Boolean).join(' ');
+  const organizationName =
+    isStudentFlag === false
+      ? String(row.organization_name || '').trim() || DEFAULT_USER_ORGANIZATION
+      : '';
+  const yearsOfExperience =
+    isStudentFlag === false &&
+    row.years_of_experience !== null &&
+    row.years_of_experience !== undefined
+      ? Number(row.years_of_experience)
+      : null;
+  const experienceLabel =
+    isStudentFlag === false ? formatExperienceLabel(yearsOfExperience) : '';
+
   return {
     id: row.id,
     email: row.email,
@@ -49,20 +89,21 @@ export function serializeUser(row) {
     fullName: row.full_name,
     role: row.role,
     ambassadorCollege: row.ambassador_college || '',
-    isStudent:
-      row.is_student === true
-        ? true
-        : row.is_student === false
-          ? false
-          : null,
+    isStudent: isStudentFlag,
     hasStudentId: Boolean(row.has_student_id),
+    govtIdType: row.govt_id_type || '',
     isDeveloper: isDeveloperEmail(row.email),
     stream: row.stream || '',
     college: row.college || '',
     branch,
     year,
     yearOfStudy: year,
+    admissionYear,
+    passoutYear,
     yearBranch,
+    organizationName,
+    yearsOfExperience,
+    experienceLabel,
     avatar: row.avatar_url || '',
     avatarUrl: row.avatar_url || '',
     authProvider: row.auth_provider || 'google',
@@ -105,10 +146,13 @@ async function issueSession({ user, userAgent = null, ipAddress = null, familyId
 }
 
 const AuthService = {
-  async loginWithGoogle({ supabaseAccessToken, userAgent, ipAddress }) {
+  async loginWithGoogle({ supabaseAccessToken, accountType, userAgent, ipAddress }) {
     const googleProfile = await verifySupabaseGoogleToken(supabaseAccessToken);
 
-    const user = await UserModel.upsertGoogleUser(googleProfile);
+    const user = await UserModel.upsertGoogleUser({
+      ...googleProfile,
+      accountType: accountType || null,
+    });
     if (!user.is_active) {
       throw new AppError(
         'Your account has been deactivated. Contact support for help.',
@@ -125,7 +169,7 @@ const AuthService = {
     };
   },
 
-  async loginWithPassword({ email, password, userAgent, ipAddress }) {
+  async loginWithPassword({ email, password, accountType, userAgent, ipAddress }) {
     const user = await UserModel.findByEmail(email);
 
     if (!user) {
@@ -165,7 +209,20 @@ const AuthService = {
       throw new AppError('Invalid email or password.', 401, 'INVALID_CREDENTIALS');
     }
 
-    const updatedUser = await UserModel.recordLoginSuccess(user.id);
+    let updatedUser = await UserModel.recordLoginSuccess(user.id);
+    if (
+      !updatedUser.student_completed &&
+      updatedUser.role !== 'ambassador' &&
+      updatedUser.role !== 'co_developer' &&
+      updatedUser.role !== 'manager' &&
+      (accountType === 'student' || accountType === 'user')
+    ) {
+      const patched = await UserModel.setIsStudentIfIncomplete(
+        updatedUser.id,
+        accountType === 'student'
+      );
+      if (patched) updatedUser = patched;
+    }
     const session = await issueSession({ user: updatedUser, userAgent, ipAddress });
 
     return {
@@ -208,7 +265,9 @@ const AuthService = {
       const { rows } = await client.query(
         `SELECT id, email, full_name, role, ambassador_college, is_student,
                 (student_id_storage_path IS NOT NULL) AS has_student_id,
-                stream, college, branch, year_of_study,
+                govt_id_type,
+                stream, college, branch, year_of_study, admission_year, passout_year,
+                organization_name, years_of_experience,
                 auth_provider, avatar_url, student_completed,
                 (password_hash IS NOT NULL) AS has_password,
                 is_email_verified, is_active, token_version,
@@ -490,20 +549,30 @@ const AuthService = {
       payload.isStudent !== undefined ? Boolean(payload.isStudent) : existing.is_student;
 
     if (nextIsStudent === false) {
-      if (existing.role === 'freelancer') {
-        throw new AppError(
-          'Active freelancer accounts must remain student accounts.',
-          409,
-          'FREELANCER_MUST_BE_STUDENT'
-        );
-      }
       const nextName = String(payload.name ?? existing.full_name ?? '').trim();
       if (nextName.length < 2) {
         throw new AppError('Please enter your full name.', 400, 'NAME_REQUIRED');
       }
+      const nextOrg =
+        String(payload.organizationName ?? existing.organization_name ?? '').trim() ||
+        DEFAULT_USER_ORGANIZATION;
+      const rawExp =
+        payload.yearsOfExperience !== undefined
+          ? payload.yearsOfExperience
+          : existing.years_of_experience ?? 0;
+      const nextExp = Number(rawExp);
+      if (!Number.isFinite(nextExp) || nextExp < 0 || nextExp > 60) {
+        throw new AppError(
+          'Years of experience must be between 0 and 60.',
+          400,
+          'INVALID_EXPERIENCE'
+        );
+      }
       const updated = await UserModel.updateProfile(userId, {
         fullName: nextName,
         isStudent: false,
+        organizationName: nextOrg,
+        yearsOfExperience: nextExp,
         studentCompleted: true,
       });
       return serializeUser(updated);
@@ -513,10 +582,36 @@ const AuthService = {
       const nextStream = String(payload.stream ?? existing.stream ?? '').trim();
       const nextCollege = String(payload.college ?? existing.college ?? '').trim();
       const nextBranch = String(payload.branch ?? existing.branch ?? '').trim();
-      const nextYear = String(payload.year ?? existing.year_of_study ?? '').trim();
+      const nextAdm =
+        payload.admissionYear !== undefined
+          ? Number(payload.admissionYear)
+          : existing.admission_year !== null && existing.admission_year !== undefined
+            ? Number(existing.admission_year)
+            : null;
+      const nextPass =
+        payload.passoutYear !== undefined
+          ? Number(payload.passoutYear)
+          : existing.passout_year !== null && existing.passout_year !== undefined
+            ? Number(existing.passout_year)
+            : null;
+
+      if (nextAdm !== null && nextPass !== null && nextPass < nextAdm) {
+        throw new AppError(
+          'Passout year must be equal to or after admission year.',
+          400,
+          'INVALID_YEAR_RANGE'
+        );
+      }
+
+      const computedYear =
+        nextAdm !== null && nextPass !== null
+          ? computeStudentYearLabel({ admissionYear: nextAdm, passoutYear: nextPass })
+          : '';
+      const nextYear = computedYear || String(payload.year ?? existing.year_of_study ?? '').trim();
+
       if (!nextStream || !nextCollege || !nextBranch || !nextYear) {
         throw new AppError(
-          'Please complete Stream, College Name, Branch, and Academic Year.',
+          'Please complete Stream, College Name, Branch, Admission Year, and Passout Year.',
           400,
           'STUDENT_DETAILS_REQUIRED'
         );
@@ -528,6 +623,8 @@ const AuthService = {
         college: nextCollege,
         branch: nextBranch,
         yearOfStudy: nextYear,
+        admissionYear: nextAdm,
+        passoutYear: nextPass,
         studentCompleted: true,
       });
       return serializeUser(updated);

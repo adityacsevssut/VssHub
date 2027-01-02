@@ -26,12 +26,12 @@ const PLATFORM_HIGHLIGHTS = [
     id: 'h2',
     num: '02',
     eyebrow: '02 · Creators',
-    title: 'Campus Talent',
-    note: 'Designers, developers, video editors & AI model engineers.',
+    title: 'Verified Talent for Everyone',
+    note: 'Designers, developers, video editors & AI engineers—students and independent professionals together.',
     points: [
-      { label: 'ID-Verified Students', text: 'Real, genuine students verified through their official college Student ID card.' },
-      { label: 'Genuine Project Delivery', text: 'Original, reliable projects delivered directly by campus freelancers.' },
-      { label: 'Domain-Specific Delivery', text: 'Get work built by student specialists matched to your exact project domain.' },
+      { label: 'Dual ID Verification', text: 'Students verify via official College Student ID; independent users verify via Government ID (Aadhaar, Voter ID, or Driving Licence).' },
+      { label: 'Genuine Project Delivery', text: 'Original, reliable projects delivered directly by verified campus creators and experienced professionals.' },
+      { label: 'Domain-Specific Delivery', text: 'Get work built by specialists matched to your exact project domain, showing college/year or organization/experience.' },
     ],
     image: '/images/about/about-h2-talent.webp',
     imageAlt: 'Connected emblems for graphic designers, developers, video editors, and AI model engineers',
@@ -41,14 +41,14 @@ const PLATFORM_HIGHLIGHTS = [
     num: '03',
     eyebrow: '03 · Workspaces',
     title: 'Role Clarity',
-    note: 'Clear access for Student and Normal accounts, with built-in real-time project chat.',
+    note: 'Open to both Student and User accounts, with built-in real-time project chat.',
     points: [
-      { label: 'Student & Normal Accounts', text: 'Both can use the Digital Store and send project requests to freelancers.' },
-      { label: 'Freelancers: Students Only', text: 'Only users with a verified Student account can register as a freelancer.' },
-      { label: 'Organized Project Views', text: 'Track received builds in My Project, downloads in My Product, and chat in one place.' },
+      { label: 'Open to Everyone', text: 'Both Student and User accounts can shop the Digital Store and hire freelancers directly.' },
+      { label: 'Freelancers for Both', text: 'Students (with Student ID) and Users (with Govt ID) can both register as freelancers once verified.' },
+      { label: 'Fair Request Rule', text: 'Active freelancer accounts can buy store resources anytime, while only client accounts send project requests.' },
     ],
     image: '/images/about/about-h3-roles.webp',
-    imageAlt: 'Student request panel sending a paper plane into a separate client checklist and chat workspace',
+    imageAlt: 'Student and user request panel sending a paper plane into a separate client checklist and chat workspace',
   },
   {
     id: 'h4',
@@ -99,15 +99,15 @@ const STORE_FLOW = [
     id: 's3',
     num: '03',
     eyebrow: '03 · One-Time Setup',
-    title: 'Save Student Info',
-    note: 'Set up your account once—students enter College, Branch & Year, while normal users just enter their name.',
+    title: 'Choose Student or User Login',
+    note: 'Pick Student or User right at sign-in—students add college & batch years, while users add organization & experience.',
     points: [
-      { label: 'Student or Normal Account', text: 'Students can register as freelancers; normal accounts can still buy and hire.' },
-      { label: 'Quick College Setup', text: 'Pick your university, stream, branch, and year from the list or type it in.' },
+      { label: 'Student Accounts', text: 'Add college, branch, admission year & passout year so your current academic year updates automatically.' },
+      { label: 'User Accounts', text: 'Add your name, organization (or default Fyvora Technology), and years of experience.' },
       { label: 'Saved Automatically', text: 'Enter your details once and stay ready every time you sign in on any device.' },
     ],
     image: '/images/about/about-s3-profile.webp',
-    imageAlt: 'Verified student ID card displaying graduation cap, avatar, and academic details',
+    imageAlt: 'Verified student ID and user profile card displaying academic and organization details',
   },
   {
     id: 's4',
@@ -131,14 +131,14 @@ const FREELANCER_FLOW = [
     num: '01',
     eyebrow: '01 · Reach Out',
     title: 'Send Request',
-    note: 'Both Student and Normal accounts can send project requests to freelancers.',
+    note: 'Both Student and User accounts can send project requests to verified freelancers.',
     points: [
-      { label: 'Dedicated Creator Pages', text: 'Review each freelancer’s full profile, services, and starting cost first.' },
-      { label: 'Signed-In Requests', text: 'Any signed-in Student or Normal account can submit a project brief in seconds.' },
-      { label: 'Direct Domain Match', text: 'Connect with talent across design, web dev, video, and AI modeling.' },
+      { label: 'Dedicated Creator Pages', text: 'Review each freelancer’s full profile, organization or college, services, and starting cost first.' },
+      { label: 'Open Client Requests', text: 'Any signed-in Student or User client account can submit a project brief in seconds.' },
+      { label: 'Direct Domain Match', text: 'Connect with talent across design, web dev, apps, video, and AI builds.' },
     ],
     image: '/images/about/about-f1-request.webp',
-    imageAlt: 'Student sending a custom project request to a campus creator',
+    imageAlt: 'Student or user sending a custom project request to a verified creator',
   },
   {
     id: 'f2',
@@ -346,7 +346,7 @@ export default function AboutFyvoraView({
                 About Fyvora
               </h1>
               <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-2xl">
-                Ready-to-edit store templates and campus freelancing in one hub.
+                Ready-to-edit digital templates and verified freelancing—built for students and open to everyone.
               </p>
             </div>
 

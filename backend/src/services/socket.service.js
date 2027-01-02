@@ -334,9 +334,6 @@ export function initSocketServer(httpServer) {
       if (Number(user.token_version) !== Number(payload.tv ?? -1)) {
         return next(new Error('TOKEN_REVOKED'));
       }
-      if (user.role === 'ambassador') {
-        return next(new Error('FORBIDDEN_ROLE'));
-      }
 
       socket.data.user = {
         id: user.id,
